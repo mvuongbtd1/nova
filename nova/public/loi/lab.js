@@ -12,6 +12,7 @@ import { apKhuon, noiDap, dungMach, LOAI_DAP } from './cach-noi.js'
 import { taiHopLe, miengHopLe } from './tai-mieng.js'
 import { locGiaoAn, tachDong, yeuCauSoan } from './huan-luyen.js'
 import { TaiNoRon } from './tai-no-ron.js'
+import { giaiDeBai } from './dong-co.js'
 import { timKhoangTrong, capNhatThacMac, thacMacDangHien, traLoiThacMac, ketHop, thuNghiem, loaiSuy, loaiSuyQuanHe, chuyenPhuongPhap, GIOI_HAN, donKhoYTuong } from './to-mo.js'
 
 function ok(dk, ly) { if (!dk) throw new Error(ly || 'sai') }
@@ -632,6 +633,21 @@ export const BAI = [
     k.dat('kh:thu', { noi: '{X} cư trú ở đâu', y: '{X} ở đâu' }, 'khuôn', '', 'thay')
     ok(TaiNoRon.dauDuLieu(k) !== t.dau, 'có khuôn mới mà không học lại')
     return `nghe đúng ${Math.round(t.dung * 100)}% câu thử, ${dung}/${CAP.length} câu tự nhiên, ${t.coKB} KB trọng số`
+  } },
+  { gd: 'thêm', so: 25, ten: 'Bài toán đố: "10 con bò có mấy chân?" (số con × số chân), cộng nhiều nhóm, đề bài viết trước câu hỏi (có hoặc không có dấu chấm), đề không ghi vào não', chay() {
+    const k = moi(); daySo(k, ['Chim có 2 chân.', 'Gà là chim.', 'Chó có 4 chân.', 'Rắn không có chân.'])
+    const h = (c) => hoiCau(k, c).chu
+    ok(/2 con gà có 4 chân \(2 × 2 = 4\)/.test(h('Hai con gà có mấy chân?')), h('Hai con gà có mấy chân?'))
+    ok(/2 con gà và 3 con chó có 16 chân \(2 × 2 \+ 3 × 4 = 16\)/.test(h('2 con gà và 3 con chó có bao nhiêu chân?')), h('2 con gà và 3 con chó có bao nhiêu chân?'))
+    ok(/không có chân nào/.test(h('3 con rắn có mấy chân?')), h('3 con rắn có mấy chân?'))
+    const truoc = k.menhDe().length
+    for (const c of ['con bò có 4 chân 10 con bò có mấy chân', 'Con bò có 4 chân. 10 con bò có mấy chân?']) {
+      const r = giaiDeBai(k, c); ok(r && /Theo đề bài: con bò có 4 chân/.test(r.chu) && /10 con bò có 40 chân \(10 × 4 = 40\)/.test(r.chu), `“${c}” → ${r && r.chu}`)
+    }
+    const x = giaiDeBai(k, 'xe đạp có 2 bánh 5 xe đạp có mấy bánh'); ok(x && /5 xe đạp có 10 bánh/.test(x.chu), x && x.chu)
+    ok(k.menhDe().length === truoc && !k.biet('bò'), 'đề bài bị ghi vào não')
+    ok(!giaiDeBai(k, 'con gà mấy chân') && !giaiDeBai(k, 'Hà Nội ở Việt Nam'), 'bắt nhầm câu không phải bài toán')
+    return 'nhân, cộng nhiều nhóm, đọc được đề viết liền, đề chỉ là giả sử'
   } },
 ]
 

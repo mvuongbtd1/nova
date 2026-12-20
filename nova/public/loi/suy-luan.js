@@ -5,6 +5,7 @@
 import { suyDien, tuongTu, quyNap, gop, kyVong, chuTin, BAC, TEN_BAC, TEN_TT } from './chan-tri.js'
 import { tv, khoaBoBa } from './kho.js'
 import { noiDap } from './cach-noi.js'
+import { soLuong } from './tinh-toan.js'
 import { khoa, cauCua, hoa, QH_CHUAN, tenFn, docDem } from './ngon-ngu.js'
 
 export const NGAN_SACH = { buoc: 2000, sau: 5, ms: 300, san: 0.2 }
@@ -323,6 +324,7 @@ export function nguonChu(p) {
   if (n.k === 'thay') return `thầy AI dạy${ngay ? ' ngày ' + ngay : ''} (2 AI cùng đồng ý)`
   if (n.k === 'nova') return 'NOVA suy ra, chưa ai xác nhận'
   if (n.k === 'gia_su') return 'giả sử'
+  if (n.k === 'de_bai') return 'theo đề bài'
   return 'nguồn không rõ'
 }
 
@@ -421,6 +423,23 @@ export function hoi(D, pt, nsTuy) {
   const K = (x) => (D.khoaCua ? D.khoaCua(x) : khoa(x))
   const kk = (v) => ({ ct: K(v.ct), qh: v.qh, dt: K(v.dt), phu: !!v.phu })
   if (pt.kieu === 'dem') {
+    // "10 con bò có mấy chân?", "2 con gà và 3 con chó có bao nhiêu chân?": số con × số chân mỗi con, rồi cộng.
+    const phan = String(pt.ct).split(/\s*,\s*|\s+(?:và|với|cộng với|thêm)\s+/).map((c) => ({ c, sl: soLuong(c) }))
+    if (phan.some((p) => p.sl)) {
+      const ds = []
+      for (const p of phan) {
+        const sl = p.sl || { n: 1, x: p.c }, x = K(sl.x), d = demCua(D, x, pt.dv, ns)
+        if (!d) return { chu: `Mình chưa biết ${thuong(sl.x)} có mấy ${pt.dv}.`, tt: 'chua_biet', chua_biet: true, ly_do: [] }
+        ds.push({ sl, x, d })
+      }
+      const tong = ds.reduce((a, o) => a + o.sl.n * o.d.n, 0)
+      const chac = ds.every((o) => o.d.r.tt === 'da_xac_minh') ? 'da_xac_minh' : ds.some((o) => o.d.r.tt === 'gia_thuyet') ? 'gia_thuyet' : 'chua_chac'
+      const T = tenOf(D), ten = (o) => `${o.sl.n} ${o.sl.lop ? o.sl.lop + ' ' : ''}${T(o.x)}`
+      const phep = ds.map((o) => `${o.sl.n} × ${o.d.n}`).join(' + ') + ` = ${tong}`
+      const dap = tong ? `${hoa(ds.map(ten).join(' và '))} có ${tong} ${pt.dv}` : `${hoa(ds.map(ten).join(' và '))} không có ${pt.dv} nào`
+      const ly = ds.map((o) => `• Mỗi ${o.sl.lop ? o.sl.lop + ' ' : ''}${T(o.x)} có ${o.d.n} ${pt.dv}: ${o.sl.n}${o.sl.lop ? ' ' + o.sl.lop : ''} có ${o.sl.n} × ${o.d.n} = ${o.sl.n * o.d.n} ${pt.dv}.`)
+      return { chu: `${chac === 'da_xac_minh' ? '' : chac === 'chua_chac' ? 'Có lẽ ' : 'Mình đoán '}${chac === 'da_xac_minh' ? dap : dap.replace(/^./, (c) => c.toLowerCase())} (${phep}).`, tt: chac, ly_do: [...ly, ...ds.flatMap((o) => giaiThich(D, o.d.t, o.d.r))].filter((x, i, m) => m.indexOf(x) === i) }
+    }
     const x = K(pt.ct), d = demCua(D, x, pt.dv, ns)
     if (!d) return { chu: `Mình chưa biết ${thuong(pt.ct)} có mấy ${pt.dv}.`, tt: 'chua_biet', chua_biet: true, ly_do: [] }
     return { chu: noiDem(D, x, pt.dv, d), tt: d.r.tt, ly_do: giaiThich(D, d.t, d.r), t: d.t, r: d.r }

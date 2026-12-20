@@ -75,6 +75,13 @@ function chuThanhSo(s) {
   return ra.join(' ')
 }
 
+// "10 con bò" / "hai con mèo" → { n: 10, x: 'bò' }; không có số đếm ở đầu thì null.
+export function soLuong(s) {
+  const t = chuThanhSo(String(s || '').normalize('NFC').toLowerCase().replace(/\s+/g, ' ').trim())
+  const m = t.match(/^(\d+)\s+(?:(con|cái|chiếc|quả|trái|người|bạn|cây|bông|chú|cô|anh|chị|em)\s+)?(\S.*)$/)
+  return m && Number(m[1]) <= 1e9 ? { n: Number(m[1]), lop: m[2] || '', x: m[3] } : null
+}
+
 // ---------- chuẩn hóa câu ----------
 const BO_DAU_CAU = [
   /^(?:nova|bạn|em|cậu)\s+ơi\s*,?\s*/, /^(?:cho\s+(?:mình|tôi|em|tớ)\s+hỏi|hỏi\s+chút)\s*,?\s*/, /^(?:hãy\s+|làm ơn\s+)?(?:tính\s+(?:giúp|hộ|cho)\s+(?:mình|tôi|em|tớ)|tính\s+giùm|tính\s+thử|tính\s+nhẩm|tính)\s*:?\s*/,

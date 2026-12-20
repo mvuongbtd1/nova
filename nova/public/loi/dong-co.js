@@ -4,14 +4,14 @@ import { moKho, saoLuuNgay, daBenVung, docTai, luuTai } from './luu.js'
 import { TaiNoRon } from './tai-no-ron.js'
 import { Kho, tv } from './kho.js'
 import { phanTich, goiY, cauCua, hoa, tenFn, chuVoNghia } from './ngon-ngu.js'
-import { hoi, nguonChu } from './suy-luan.js'
+import { hoi, nguonChu, LopTam } from './suy-luan.js'
 import { TEN_TT } from './chan-tri.js'
 import { GOI_GOC } from './goi-goc.js'
 import { thacMacDangHien, traLoiThacMac, ghiCauChuaBiet, nhip, TEN_PHEP } from './to-mo.js'
 import { chayLab } from './lab.js'
 import { traLoiGiaoTiep, coXungHo, viDuGT, dapTheoY, doanGiaoTiep } from './giao-tiep.js'
 import { apKhuon, dungMach } from './cach-noi.js'
-import { tinhToan } from './tinh-toan.js'
+import { tinhToan, soLuong } from './tinh-toan.js'
 import { taiHopLe, miengHopLe } from './tai-mieng.js'
 import { locGiaoAn } from './huan-luyen.js'
 
@@ -243,6 +243,40 @@ async function hieuCau(cau, choDoan = true) {
   return { chu: r.chu, tt: r.tt, ly_do: r.ly_do, chon: goiChon(r.chon) }
 }
 
+// Bài toán có đề: "Con bò có 4 chân. 10 con bò có mấy chân?" (hoặc viết liền không dấu chấm).
+// Câu đề là điều GIẢ SỬ của bài (thế giới tạm), không ghi nhớ vào não; câu cuối là câu hỏi.
+const LA_HOI = ['dem', 'so_dem', 'tim_dem', 'co_khong', 'la_gi', 'o_dau', 'thuoc_tinh']
+function tachDeBai(kho, cau) {
+  const pt = (c) => phanTich(c, (t) => kho.biet(t))
+  const laDe = (c) => { const p = pt(c); return p.kieu === 'day' && !p.dk?.length && !HOI_TU.test(c) ? p : null }
+  const laHoi = (c) => { const p = pt(c); return LA_HOI.includes(p.kieu) ? p : null }
+  const cauSach = String(cau).trim()
+  const phan = cauSach.split(/(?<=[.!;,])\s+/).map((x) => x.trim()).filter(Boolean)
+  if (phan.length >= 2) {
+    const q = laHoi(phan.at(-1)), de = phan.slice(0, -1).map((c) => laDe(c.replace(/[,;]$/, '')))
+    if (q && de.every(Boolean)) return { de, q, chu: phan.slice(0, -1).map((c) => c.replace(/[.,;!]+$/, '')) }
+  }
+  const w = cauSach.replace(/[?]+$/, '').split(/\s+/)
+  for (let i = w.length - 3; i >= 3; i--) {
+    const a = w.slice(0, i).join(' '), b = w.slice(i).join(' ')
+    if (!soLuong(b) || /\s(?:và|với|cộng|thêm|,)$/.test(a)) continue
+    const de = laDe(a), q = de && laHoi(b + '?')
+    if (q) return { de: [de], q, chu: [a] }
+  }
+  return null
+}
+export function giaiDeBai(kho, cau) {
+  const d = tachDeBai(kho, cau); if (!d) return null
+  const L = new LopTam(kho)
+  for (const p of d.de) {
+    const v = p.ve, t = { ct: kho.khoaCua(v.ct), qh: v.qh, dt: kho.khoaCua(v.dt) }
+    const m = L.themMd(t, v.phu ? { d: 0, t: 9 } : { d: 9, t: 9 }, [{ k: 'de_bai' }]); m.tt = 'da_xac_minh'
+  }
+  const r = hoi(L, d.q)
+  if (r.tt === 'chua_hieu') return null
+  return { chu: `(Theo đề bài: ${d.chu.map((c) => c.replace(/^\p{Lu}(?=\p{Ll})/u, (x) => x.toLowerCase())).join('; ')})\n` + r.chu, tt: r.tt, ly_do: r.ly_do }
+}
+
 export const API = {
   ping() { return 'pong' },
   // opts.chu: mở bằng link có ?vai=chu (máy của chủ) → máy này được dạy.
@@ -270,6 +304,7 @@ export const API = {
     if (laKhach(kho) && /^khi (?:tôi|mình|em|ai đó|người ta|có người) (?:nói|chào|hỏi|bảo)\s/i.test(String(cau).trim())) { return { chu: KHACH_CHU } }
     // Phép tính, đổi đơn vị, chẵn lẻ: bộ tính toán trả lời luôn (chính xác, không cần học, khách cũng dùng được).
     const tinh = tinhToan(cau); if (tinh) return tinh
+    const deBai = giaiDeBai(kho, cau); if (deBai) return deBai
     const gt = traLoiGiaoTiep(kho, cau)
     // "Nó có cánh không?", "Còn gà thì sao?": hiểu theo câu hỏi vừa rồi.
     let theoMach = gt ? cau : dungMach(cau, mach)
