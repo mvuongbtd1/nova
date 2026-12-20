@@ -111,14 +111,15 @@ async function thuDoan(cau, chiTen = false) {
   return { doan: { goc: cau, cau: d.cau, ds: d.ds && d.ds.length > 1 ? d.ds : [d.cau], cach: d.cach } }
 }
 function chuaHieu(cau, pt) {
-  if (pt.kieu === 'thieu_dau') return { chu: 'Bạn gõ có dấu giúp mình nhé (ví dụ: “Chim có cánh.”). Mình chưa đoán chữ không dấu.' }
-  if (pt.viec) return { chu: 'Mình chưa biết vật được nói tới trong câu “Cách …”. Dạy mình vật đó trước nhé (ví dụ: “Cây xoài là cây.”).' }
+  // Khung chỉ có câu ngắn (chủ 20/12); gợi ý mẫu câu và cách dạy nằm trong phần chạm để xem (ly_do).
+  if (pt.kieu === 'thieu_dau') return { chu: 'Bạn gõ có dấu giúp mình nhé.', ly_do: ['Mình chưa đoán được chữ không dấu. Ví dụ: “Chim có cánh.”'] }
+  if (pt.viec) return { chu: 'Mình chưa biết vật được nói tới trong câu này.', ly_do: ['Dạy mình vật đó trước nhé, ví dụ: “Cây xoài là cây.”'] }
   const hoiCau = /\?\s*$/.test(cau), chu = !laKhach(kho)
-  const dayNoi = chu ? ` Bạn có thể dạy mình cách đáp: Khi tôi nói “${cau.replace(/[.!?]+$/, '')}” thì trả lời “…”.` : ''
-  // Câu nói chuyện (có xưng hô) mà không hiểu: nói thật, gợi ý câu mình hiểu được, không đưa mẫu kiến thức lạc đề.
-  if (coXungHo(cau)) return { chu: 'Mình chưa biết trả lời câu này. Mình hiểu tốt câu ngắn theo mẫu, như “Sẻ có bay không?”, “Huế ở đâu?”, hoặc phép tính như “15 nhân 7 bằng mấy?”. Gõ “Bạn làm được gì?” để xem thêm.' + dayNoi }
-  const m = goiY(cau, hoiCau)
-  return { chu: `Mình chưa hiểu câu này. Mẫu gần nhất: “${m[0]}”, ví dụ: “${m[1]}”.` + (hoiCau ? '' : dayNoi.replace(' Bạn có thể', ' Nếu đây là câu nói chuyện, bạn')) }
+  const ly = []
+  if (coXungHo(cau)) ly.push('Mình hiểu tốt câu ngắn theo mẫu, như “Sẻ có bay không?”, “Huế ở đâu?”, hoặc phép tính như “15 nhân 7 bằng mấy?”. Gõ “Bạn làm được gì?” để xem thêm.')
+  else { const m = goiY(cau, hoiCau); ly.push(`Mẫu gần nhất: “${m[0]}”, ví dụ: “${m[1]}”.`) }
+  if (chu) ly.push(`Dạy mình cách đáp: Khi tôi nói “${cau.replace(/[.!?]+$/, '')}” thì trả lời “…”.`)
+  return { chu: 'Mình chưa hiểu câu này.', ly_do: ly }
 }
 // Khuôn hỏi học từ thầy ("{X} {Y} được hông" = "{X} có {Y} không"): đổi câu về mẫu rồi hiểu.
 // Ưu tiên câu đổi ra mà NOVA trả lời được.

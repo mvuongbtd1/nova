@@ -29,7 +29,9 @@
   .cham { position: absolute; top: 3px; left: 55%; background: var(--xau); color: #fff; border-radius: 9px; font-size: 10px;
     padding: 0 5px; min-width: 16px; line-height: 16px; display: none; }
   /* Trò chuyện */
-  #dong { display: flex; flex-direction: column; gap: 8px; padding-bottom: 8px; }
+  /* Trò chuyện: tin nhắn dồn xuống cuối màn hình, sát ô gõ (chủ 20/12) */
+  #t-chat.hien { display: flex; flex-direction: column; min-height: 100%; box-sizing: border-box; }
+  #dong { display: flex; flex-direction: column; justify-content: flex-end; flex: 1; gap: 8px; padding-bottom: 8px; }
   .bong { padding: 8px 11px; border-radius: 12px; max-width: 88%; white-space: pre-wrap; word-wrap: break-word; }
   .toi { align-self: flex-end; background: var(--chinh); color: #fff; border-bottom-right-radius: 4px; }
   .nova { align-self: flex-start; background: var(--the); border: 1px solid var(--vien); border-bottom-left-radius: 4px; }
@@ -88,7 +90,7 @@
   <section class="trang hien" id="t-chat">
     <div id="dong"></div>
     <form id="o-go" autocomplete="off">
-      <input id="cau" placeholder="Ví dụ: Sẻ có bay không?" enterkeyhint="send">
+      <input id="cau" enterkeyhint="send" aria-label="Gõ câu">
       <button class="nut">Gửi</button>
     </form>
   </section>

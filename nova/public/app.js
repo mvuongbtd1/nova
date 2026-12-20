@@ -23,7 +23,6 @@ function capNhatTom(t) {
   $('chamThac').textContent = t.soThac; $('chamThac').style.display = t.soThac ? 'block' : 'none'
   if (t.khach !== undefined && t.khach !== laKhach) {
     laKhach = t.khach
-    $('cau').placeholder = laKhach ? 'Ví dụ: Cá voi có phải là cá không?' : 'Ví dụ: Sẻ có bay không?'
   }
 }
 let laKhach = false

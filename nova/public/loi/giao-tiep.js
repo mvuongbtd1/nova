@@ -70,6 +70,8 @@ export const GIAO_TIEP_GOC = [
     dap: ['Mình chỉ hiểu tiếng Việt thôi. Tên nước ngoài mình viết theo kiểu sách giáo khoa, ví dụ Tô-ky-ô, Pa-ri.'] },
   { y: 'hoc_the_nao', mau: [r('{B} học (?:bằng cách nào|thế nào|như thế nào|ở đâu|từ đâu|từ ai|của ai)'), r('ai dạy {B}'), r('làm sao {B} (?:biết|học)(?: được)?(?: vậy)?'), r('{B} có (?:tự )?học (?:được )?(?:thêm )?không'), r('{B} (?:tự )?học (?:mỗi ngày|hằng ngày|hàng ngày) không')],
     dap: ['Mình học từ ba nguồn: gói kiến thức gốc, thầy AI (cứ 15 phút soạn bài một lần, mỗi câu phải được hai AI cùng đồng ý) và người dạy mình. Mình còn tự suy ra điều mới từ điều đã biết, và tự thắc mắc chỗ chưa rõ. Hiện mình biết {so} điều.'] },
+  { y: 'hoc_hom_nay', mau: [r('(?:hôm nay|nay|bữa nay|ngày hôm nay) {B} (?:đã )?(?:học|biết) (?:được )?(?:thêm )?(?:những |các )?(?:gì|điều gì|cái gì|thứ gì|bài gì|được gì|gì mới|những gì)(?: rồi| mới| vậy| thế)*'), r('{B} (?:hôm nay|nay|bữa nay) (?:đã )?(?:học|biết) (?:được )?(?:thêm )?(?:những |các )?(?:gì|điều gì|cái gì|thứ gì|bài gì|gì mới|những gì|bao nhiêu)(?: rồi| mới| vậy| thế)*'), r('(?:hôm nay|nay) {B} (?:đã )?học (?:được )?(?:thêm )?(?:bao nhiêu|mấy) (?:điều|câu|bài|thứ)(?: mới)?(?: rồi)?'), r('{B} vừa học (?:được )?(?:thêm )?(?:những |các )?(?:gì|điều gì)(?: vậy| thế)?')],
+    dap: ['{hom_nay}'] },
   { y: 'biet_bao_nhieu', mau: [r('{B} biết (?:được )?(?:bao nhiêu|mấy) (?:điều|thứ|câu|cái)(?: rồi)?'), r('{B} (?:đã )?học (?:được )?(?:bao nhiêu|mấy) (?:điều|thứ|câu|bài)(?: rồi)?')],
     dap: ['Hiện mình biết {so} điều, và mỗi ngày thầy AI dạy thêm.'] },
   { y: 'tinh_toan_hoi', mau: [r('{B} (?:có )?(?:biết|giỏi|làm được|làm) (?:làm )?(?:toán|tính|tính toán|tính nhẩm|phép tính)(?: (?:không|hông|ko|được không|chưa))?'), r('{B} (?:có )?(?:biết )?(?:cộng trừ nhân chia|đổi đơn vị)(?: (?:không|được không))?')],
@@ -156,6 +158,7 @@ const VI_DU = {
   tieng_viet: ['bạn hiểu tiếng Việt không', 'bạn nói được tiếng Việt không', 'bạn biết tiếng Việt không', 'bạn có hiểu tôi nói gì không'],
   tieng_anh: ['bạn biết tiếng Anh không', 'bạn nói được tiếng Anh không'],
   hoc_the_nao: ['bạn học bằng cách nào', 'ai dạy bạn', 'bạn học từ đâu', 'làm sao bạn biết được', 'bạn có tự học không'],
+  hoc_hom_nay: ['hôm nay bạn học được những gì', 'hôm nay bạn học được gì', 'bạn học được gì mới hôm nay', 'hôm nay bạn biết thêm gì'],
   biet_bao_nhieu: ['bạn biết bao nhiêu điều', 'bạn học được bao nhiêu rồi'],
   tinh_toan_hoi: ['bạn biết làm toán không', 'bạn biết tính toán không', 'bạn có giỏi toán không'],
   chatgpt: ['bạn có phải ChatGPT không', 'bạn khác ChatGPT thế nào', 'bạn dùng AI gì'],
@@ -200,6 +203,25 @@ function tuoiNova(kho, ngay) {
   const ngayTuoi = Math.floor((ngay.getTime() - dau) / 864e5)
   return ngayTuoi < 1 ? 'mới chưa được một ngày tuổi' : ngayTuoi < 60 ? `đã được ${ngayTuoi} ngày tuổi` : `đã được khoảng ${Math.round(ngayTuoi / 30)} tháng tuổi`
 }
+// Hôm nay học được gì: đọc thẳng nhật ký (câu mới hôm nay theo nguồn) + vài câu ví dụ.
+function homNay(kho, ngay) {
+  const d0 = new Date(ngay); d0.setHours(0, 0, 0, 0)
+  const dem = { thay: 0, chu: 0, nova: 0 }, vd = []
+  for (let i = kho.nk.length - 1; i >= 0; i--) {
+    const d = kho.nk[i]
+    if (!d.luc || d.luc < d0.getTime()) break
+    if (!d.k || !d.k.startsWith('md:') || d.viec !== 'tạo' || !d.sau) continue
+    const n = d.ai === 'thay' ? 'thay' : d.ai === 'chu' || d.ai === 'chu_xn' ? 'chu' : d.ai === 'nova' || d.ai === 'suy' ? 'nova' : null
+    if (!n) continue
+    dem[n]++
+    const c = d.sau.cau || d.ly_do
+    if (c && vd.length < 3 && !vd.includes(c) && /\.$/.test(c) && !/ không /.test(c)) vd.push(c)
+  }
+  const tong = dem.thay + dem.chu + dem.nova
+  if (!tong) return 'Hôm nay mình chưa học thêm điều mới. Vào thẻ 📈 Học rồi kéo xuống để mình tải bài của thầy AI nhé.'
+  const phan = [dem.thay && `${dem.thay} từ thầy AI`, dem.chu && `${dem.chu} do bạn dạy`, dem.nova && `${dem.nova} tự suy ra`].filter(Boolean).join(', ')
+  return `Hôm nay mình học được ${tong} điều mới (${phan}).` + (vd.length ? ` Ví dụ: ${vd.map((c) => '“' + c + '”').join(', ')}` : '')
+}
 function dien(mau, kho, ngay) {
   const tenChu = kho.cauHinh('ten_chu', '')
   const ten = tenChu || 'bạn'
@@ -207,6 +229,7 @@ function dien(mau, kho, ngay) {
     .replace('{gio}', `Bây giờ là ${ngay.getHours()} giờ ${String(ngay.getMinutes()).padStart(2, '0')}, ${THU[ngay.getDay()].toLowerCase()}, ngày ${ngay.getDate()} tháng ${ngay.getMonth() + 1} năm ${ngay.getFullYear()}.`)
     .replace('{ten_chu}', tenChu ? `Bạn là ${tenChu}. Mình nhớ mà!` : 'Mình chưa biết tên bạn. Bạn gõ: “Tôi tên là …” nhé.')
     .replace('{tuoi}', tuoiNova(kho, ngay))
+    .replace('{hom_nay}', () => homNay(kho, ngay))
     .replace('{day}', kho.cauHinh('vai', 'chu') === 'khach' ? '' : '\n• Dạy mình: “Chim có cánh.”, “Cách chăm sóc cây: tưới nước, bón phân.”\n• Dạy mình nói chuyện: Khi tôi nói “…” thì trả lời “…”\n• Trả lời thắc mắc của mình ở thẻ Thắc mắc.')
     .replace(/\{buoi\}/g, buoi(ngay.getHours())).replace(/\{so\}/g, String(kho.nhom.get('md:')?.size || 0))
     .replace(/\{Ten\}/g, hoaDau(ten)).replace(/\{ten\}/g, ten)
