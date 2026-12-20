@@ -162,4 +162,17 @@ await t('lô cách nói: lọc khuôn bằng mã NOVA, giám khảo chấm, ph�
   assert.equal(r2.bai.khuon_hoi.length + r2.bai.khuon_dap.length + r2.bai.gv.length, 0)
   assert.equal(r2.noi.pv_hieu, 4)
 })
+await t('/tai và /mieng: gemma tắt suy nghĩ, giới hạn lượt, không ghi KV', async () => {
+  const goiAIx = []
+  let cho = true
+  const env3 = { KHO: { async get() { return null }, async put() { throw new Error('không được ghi KV') } },
+    GIOI_HAN: { async limit() { return { success: cho } } },
+    AI: { async run(m, x) { goiAIx.push([m, x]); return { usage: { neurons: 2 }, choices: [{ message: { content: x.messages[0].content.includes('"tai"') ? '{"cau":"Chim cánh cụt có bay không?"}' : 'Hình như chim cánh cụt không bay đâu.' } }] } } } }
+  const g = (d, b) => W.fetch(new Request('https://x' + d, { method: 'POST', headers: { origin: 'https://nova.mvuongweb.online', 'content-type': 'application/json' }, body: JSON.stringify(b) }), env3, {}).then((r) => r.json())
+  assert.equal((await g('/tai', { cau: 'con chim cánh cụt nó bay được hông dạ' })).cau, 'Chim cánh cụt có bay không?')
+  assert.equal((await g('/mieng', { hoi: 'chim cánh cụt bay được hông', dap: 'Có lẽ không: chim cánh cụt không bay (khá chắc).' })).chu, 'Hình như chim cánh cụt không bay đâu.')
+  assert.ok(goiAIx.every(([m, x]) => m === AI_CHAM && x.chat_template_kwargs.enable_thinking === false))
+  cho = false
+  assert.equal((await g('/tai', { cau: 'xin chào bạn nhé' })).loi, 'qua_nhanh')
+})
 console.log(`Xong: ${ok} bài đạt`)

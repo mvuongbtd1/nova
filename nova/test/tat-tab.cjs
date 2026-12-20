@@ -69,8 +69,8 @@ const docNhatKy = (pg) => pg.evaluate(() => new Promise((ok, loi) => {
     const mat = [...daNho].filter((c) => !coCau.has(c))
     if (!lien || mat.length) { sai++; console.log(`✗ lần ${lan}: nhật ký ${lien ? 'liền' : 'ĐỨT'}; mất ${mat.length} câu đã báo nhớ`, mat.slice(0, 3)) }
     // Theo dõi câu trả lời "Đã nhớ: …" ngay khi hiện ra.
-    await pg.exposeFunction('__nho', (t) => { const m = t.match(/^Đã nhớ: (.+?\.) \(/); if (m) daNho.add(m[1]) }).catch(() => {})
-    await pg.evaluate(() => new MutationObserver((ds) => { for (const d of ds) for (const n of d.addedNodes) if (n.classList && n.classList.contains('nova')) window.__nho(n.textContent) }).observe(document.getElementById('dong'), { childList: true }))
+    await pg.exposeFunction('__nho', (t) => { const m = t.match(/^Đã nhớ: (.+?\.)(?=\s|$)/); if (m) daNho.add(m[1]) }).catch(() => {})
+    await pg.evaluate(() => new MutationObserver((ds) => { for (const d of ds) for (const n of d.addedNodes) if (n.classList && n.classList.contains('nova')) window.__nho(n.firstChild ? n.firstChild.textContent : n.textContent) }).observe(document.getElementById('dong'), { childList: true }))
     // Dạy dồn dập rồi giết trình duyệt ở thời điểm ngẫu nhiên.
     const giet = 80 + Math.random() * 700, t0 = Date.now()
     // Mỗi đợt gửi 8 câu liền nhau, không chờ trả lời: lúc giết luôn có câu đang ghi dở.

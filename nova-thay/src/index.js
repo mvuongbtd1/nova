@@ -1,16 +1,17 @@
-// Worker nova-thay: "thầy AI" của NOVA. CHỈ dạy NOVA, không trả lời người dùng.
+// Worker nova-thay: "thầy AI" của NOVA. Dạy NOVA; /tai, /mieng chỉ giúp NOVA nghe và nói lại câu NOVA trả lời.
 // Mỗi 15 phút: lấy câu NOVA thắc mắc + soạn bài theo chương trình (gpt-oss-120b), lọc theo tiếng Việt có kiểm soát,
 // AI thứ hai (gemma-4) chấm lại, chỉ giữ câu hai AI cùng đồng ý. Điện thoại tải bài khi mở NOVA.
 // Dùng hết hạn mức miễn phí mỗi ngày (10.000 neuron), dừng khi gần hết. Xem SO-TAY.md.
 import { CHUONG_TRINH } from './chuong-trinh.js'
 import { hopLe, maCau, traLoiCho } from './loc.js'
 import { motLoNoi, docKhuon } from './noi.js'
+import { HE_TAI, HE_MIENG } from '../../nova/public/loi/tai-mieng.js'
 
 export const AI_SOAN = '@cf/openai/gpt-oss-120b'
 export const AI_CHAM = '@cf/google/gemma-4-26b-a4b-it'
 const AI_VEC = '@cf/baai/bge-m3' // tạo vector để NOVA đoán ý câu nói tự nhiên (cách B)
 export const GIOI_HAN_NEURON = 10000 // miễn phí mỗi ngày (theo giờ UTC)
-const DUNG_TOI = 9000 // chừa phần cho chắc
+const DUNG_TOI = 8000 // chừa ~2.000 neuron cho "tai / miệng" (người dùng trò chuyện) và cho chắc
 const LO_MOI_LAN = 3 // tối đa số lô mỗi lần cron
 const CAU_MOI_LO = 40
 const HOI_MOI_LO = 8
@@ -298,6 +299,24 @@ async function soNghia(req, env) {
   return { diem: ds.map((_, i) => Math.round(cos(vec[0], vec[i + 1]) * 1000) / 1000) }
 }
 
+// "Tai" và "miệng" của NOVA (mạng nơ-ron, gemma tắt suy nghĩ cho nhanh ~1 giây). Máy NOVA tự kiểm tra kết quả
+// (tai-mieng.js): AI không thêm được điều NOVA không biết. Không ghi KV (gói miễn phí chỉ 1.000 lượt ghi / ngày).
+async function taiMieng(req, env, loai) {
+  if (env.GIOI_HAN) { const { success } = await env.GIOI_HAN.limit({ key: (req.headers.get('cf-connecting-ip') || 'x') + loai }); if (!success) return { loi: 'qua_nhanh' } }
+  const b = await req.json().catch(() => ({}))
+  const tt = await docTT(env)
+  if (tt.het === ngayUTC()) return { loi: 'het_han_muc' }
+  const cat = (x, n) => String(x || '').replace(/\s+/g, ' ').trim().slice(0, n)
+  const dauVao = loai === 'tai'
+    ? [{ role: 'system', content: HE_TAI }, { role: 'user', content: cat(b.cau, 200) }]
+    : [{ role: 'system', content: HE_MIENG }, { role: 'user', content: `Câu hỏi: ${cat(b.hoi, 200)}\nCâu trả lời của NOVA: ${cat(b.dap, 400)}` }]
+  if (!dauVao[1].content || dauVao[1].content.length < 3) return { loi: 'rong' }
+  const ra = await goiAI(env.AI, AI_CHAM, { messages: dauVao, max_tokens: 160, temperature: 0.4, chat_template_kwargs: { enable_thinking: false } }, { neuron: 0 })
+  if (loai === 'mieng') return { chu: cat(ra, 400) }
+  const j = docJSON(ra)
+  return { cau: j && typeof j.cau === 'string' ? cat(j.cau, 150) : null }
+}
+
 async function layBai(url, env) {
   const tu = Math.max(0, parseInt(url.searchParams.get('tu') || '0', 10) || 0)
   const tt = await docTT(env)
@@ -325,6 +344,7 @@ export default {
       if (url.pathname === '/hoi' && req.method === 'POST') return json(req, await nhanHoi(req, env))
       if (url.pathname === '/bai') return json(req, await layBai(url, env))
       if (url.pathname === '/vec' && req.method === 'POST') return json(req, await soNghia(req, env))
+      if ((url.pathname === '/tai' || url.pathname === '/mieng') && req.method === 'POST') return json(req, await taiMieng(req, env, url.pathname.slice(1)))
       if (url.pathname === '/bao-cao') return json(req, await baoCao(env))
       if (url.pathname === '/vinh-danh') return json(req, await vinhDanh(env))
       if (url.pathname === '/gop' && req.method === 'POST') return json(req, await nhanGop(req, env, env._fetch || fetch))
@@ -333,7 +353,7 @@ export default {
         if (!env.MA_CHAY || req.headers.get('x-ma') !== env.MA_CHAY) return json(req, { loi: 'không được phép' }, 403)
         return json(req, await chayCron(env, 1))
       }
-      if (url.pathname === '/') return new Response('Thầy AI của NOVA: chỉ dạy NOVA, không trả lời người dùng.\n', { headers: { 'content-type': 'text/plain; charset=utf-8', ...cors(req) } })
+      if (url.pathname === '/') return new Response('Thầy AI của NOVA: dạy NOVA; /tai và /mieng giúp NOVA nghe và nói (không trả lời thay NOVA).\n', { headers: { 'content-type': 'text/plain; charset=utf-8', ...cors(req) } })
       return json(req, { loi: 'không có' }, 404)
     } catch (e) { return json(req, { loi: String(e?.message || e) }, 500) }
   },

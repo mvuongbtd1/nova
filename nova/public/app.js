@@ -23,7 +23,6 @@ function capNhatTom(t) {
   $('chamThac').textContent = t.soThac; $('chamThac').style.display = t.soThac ? 'block' : 'none'
   if (t.khach !== undefined && t.khach !== laKhach) {
     laKhach = t.khach
-    document.querySelector('.goi-y').firstChild.textContent = laKhach ? 'NOVA đang được thầy AI huấn luyện: bạn hỏi bằng câu có dấu chấm hỏi. Bấm để thử:' : 'Dạy bằng câu mẫu, hỏi bằng câu có dấu chấm hỏi. Bấm để thử:'
     $('cau').placeholder = laKhach ? 'Ví dụ: Cá voi có phải là cá không?' : 'Ví dụ: Sẻ có bay không?'
   }
 }
@@ -120,9 +119,6 @@ function ve() {
 }
 
 // ---------- trò chuyện ----------
-const VI_DU = ['Xin chào!', 'Bạn là ai?', 'Sẻ có bay không?', 'Con sẻ bay được hông?', 'Chim cánh cụt có bay không?', 'Vì sao đường ướt?', 'Cá voi là gì?', 'Sài Gòn ở đâu?', 'Cách chăm sóc cây xoài là gì?', 'Nếu cây thiếu nước thì sao?', 'Pip là một chim cánh cụt.', '15 nhân 7 bằng mấy?', '(3 + 5) x 2 = ?', '3 km bằng bao nhiêu m?', '1/2 + 1/3']
-$('mau-nhanh').innerHTML = VI_DU.map((c) => `<button>${thoat(c)}</button>`).join('')
-$('mau-nhanh').addEventListener('click', (e) => { if (e.target.tagName === 'BUTTON') { $('cau').value = e.target.textContent; gui() } })
 $('o-go').addEventListener('submit', (e) => { e.preventDefault(); gui() })
 let lanGo = 0
 $('cau').addEventListener('input', () => { lanGo = Date.now() })
@@ -139,25 +135,20 @@ async function gui() {
   ve()
 }
 // Lý do dài: hiện 3 bước cuối (gần kết luận nhất), bấm "Xem hết" để mở cả chuỗi.
-const NGAN = 3
 function traLoi(r) {
-  let html = thoat(r.chu)
-  if (r.tt && TEN_TT[r.tt]) html += `<div class="nhan tt-${r.tt}">${TEN_TT[r.tt]}</div>`
-  const d = bong('nova', html)
-  const hang = document.createElement('div')
-  if (r.ly_do && r.ly_do.length) {
-    const iNguon = r.ly_do.indexOf('Nguồn:')
-    const buoc = iNguon < 0 ? r.ly_do : r.ly_do.slice(0, iNguon), nguon = iNguon < 0 ? [] : r.ly_do.slice(iNguon)
-    const ly = document.createElement('div'); ly.className = 'ly'
-    const veLy = (het) => { ly.textContent = (het || buoc.length <= NGAN ? buoc : ['…', ...buoc.slice(-NGAN)]).concat(nguon).join('\n') }
-    veLy(false); d.appendChild(ly)
-    const n = document.createElement('button'); n.className = 'lien'; n.textContent = 'Vì sao?'
-    n.onclick = () => d.classList.toggle('mo-ly'); hang.appendChild(n)
-    if (buoc.length > NGAN) {
-      const x = document.createElement('button'); x.className = 'lien'; x.textContent = `Xem hết ${buoc.length} bước`
-      x.onclick = () => { d.classList.add('mo-ly'); veLy(true); x.remove() }; hang.appendChild(x)
-    }
+  // Khung chỉ có câu trả lời (chủ 20/12). "(Hiểu là …)", độ chắc, "(… c = …)" và lý do: chạm vào khung mới hiện.
+  const phu = [], chinh = []
+  for (const dong of String(r.chu || '').split('\n')) (/^\((?:Hiểu là|Tai AI)/.test(dong) ? phu : chinh).push(dong.replace(/^\((.*)\)$/, '$1'))
+  let chu = chinh.join('\n')
+  chu = chu.replace(/\s*\(([^()]*(?:c = [\d.]+|độ tin [\d.]+)[^()]*)\)/g, (_, x) => { phu.push(x); return '' }).replace(/\s+([.!?])/g, '$1')
+  const d = bong('nova', thoat(chu))
+  if (r.tt && TEN_TT[r.tt]) phu.unshift('Độ chắc: ' + TEN_TT[r.tt])
+  const buoc = [...phu, ...(r.ly_do || [])]
+  if (buoc.length) {
+    const ly = document.createElement('div'); ly.className = 'ly'; ly.textContent = buoc.join('\n'); d.appendChild(ly)
+    d.classList.add('cham-xem'); d.addEventListener('click', (e) => { if (!e.target.closest('button')) d.classList.toggle('mo-ly') })
   }
+  const hang = document.createElement('div')
   if (r.hoanTac) {
     const n = document.createElement('button'); n.className = 'lien'; n.textContent = 'Hoàn tác'
     n.onclick = async () => { if (await goi('hoanTac', r.hoanTac)) { n.textContent = 'Đã hoàn tác'; n.disabled = true; ve() } }
@@ -165,9 +156,6 @@ function traLoi(r) {
   }
   // NOVA đoán ý câu nói tự nhiên: chủ bấm Đúng mới làm theo (và nhớ cách nói này).
   if (r.doan) {
-    const nhan = document.createElement('div'); nhan.className = 'nhan'
-    nhan.textContent = r.doan.cach === 'B' ? 'đoán ý: nhờ AI so nghĩa' : 'đoán ý: so chữ trên máy'
-    d.appendChild(nhan)
     const c = document.createElement('div'); c.className = 'hang-nut'
     const nut = (chu, phu, lam) => { const b = document.createElement('button'); b.className = 'nut nho' + (phu ? ' phu' : ''); b.textContent = chu; b.onclick = async () => { c.remove(); try { traLoi(await lam()) } catch (e) { traLoi({ chu: 'Lỗi: ' + e.message }) } ve() }; c.appendChild(b) }
     if (r.doan.ds.length > 1) for (const c2 of r.doan.ds) nut(c2, false, () => goi('xacNhanY', r.doan.goc, c2))
@@ -344,6 +332,7 @@ async function veHoc() {
   document.querySelectorAll('#cdThay button').forEach((b) => b.classList.toggle('hien', (b.dataset.v === '1') === cd.thay_bat))
   document.querySelectorAll('#cdHuan button').forEach((b) => b.classList.toggle('hien', (b.dataset.v === '1') === cd.huan_luyen))
   document.querySelectorAll('#cdDoan button').forEach((b) => b.classList.toggle('hien', (b.dataset.v === '1') === cd.doan_y_ai))
+  document.querySelectorAll('#cdTM button').forEach((b) => b.classList.toggle('hien', (b.dataset.v === '1') === cd.tai_mieng))
   // Cách nói: tỉ lệ hiểu câu nói tự nhiên (thầy AI phỏng vấn) + số khuôn trên máy này.
   const ngNoi = th && th.ngay ? Object.keys(th.ngay).sort().map((d) => [d, th.ngay[d].noi]).filter((x) => x[1] && x[1].pv_hoi) : []
   const pt = (n) => Math.round((n.pv_hieu / n.pv_hoi) * 100)
@@ -368,7 +357,7 @@ async function veVinhDanh() {
   } catch { o.textContent = 'Không có mạng.' }
 }
 $('bieuDo').addEventListener('click', (e) => { const c = e.target.closest('.cot'); if (c) { ngayXem = c.dataset.ngay; veHoc() } })
-for (const [id, ten] of [['cdThay', 'thay_bat'], ['cdHuan', 'huan_luyen'], ['cdDoan', 'doan_y_ai']])
+for (const [id, ten] of [['cdThay', 'thay_bat'], ['cdHuan', 'huan_luyen'], ['cdDoan', 'doan_y_ai'], ['cdTM', 'tai_mieng']])
   $(id).addEventListener('click', async (e) => { const v = e.target.dataset.v; if (v == null) return; await goi('caiDatThay', ten, v === '1'); if (ten === 'thay_bat' && v === '1') hocThay(true); ve() })
 
 // Kéo xuống ở đầu trang Học quá ~80px rồi thả thì học ngay (không có nút làm mới).

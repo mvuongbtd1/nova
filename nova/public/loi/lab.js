@@ -9,6 +9,7 @@ import { ghiCauChuaBiet } from './to-mo.js'
 import { doanYA, chonTheoNghia, boDau, giongChu } from './doan-y.js'
 import { tinhToan } from './tinh-toan.js'
 import { apKhuon, noiDap, dungMach, LOAI_DAP } from './cach-noi.js'
+import { taiHopLe, miengHopLe } from './tai-mieng.js'
 import { timKhoangTrong, capNhatThacMac, thacMacDangHien, traLoiThacMac, ketHop, thuNghiem, loaiSuy, loaiSuyQuanHe, chuyenPhuongPhap, GIOI_HAN, donKhoYTuong } from './to-mo.js'
 
 function ok(dk, ly) { if (!dk) throw new Error(ly || 'sai') }
@@ -449,7 +450,7 @@ export const BAI = [
     const k = moi(); daySo(k, ['Cá mập là cá.', 'Cá có vây.', 'Sẻ là chim.', 'Chim có cánh.', 'Chim bay.', 'Hà Nội ở Việt Nam.', 'Cá voi là thú.', 'Thủ đô của Nhật Bản là Tô-ky-ô.', 'Tô-ky-ô ở Nhật Bản.'])
     const cap = [['Con cá mập có cái vây hông?', 'Cá mập có vây không?'], ['Hà Nội nằm chỗ nào?', 'Hà Nội ở đâu?'], ['Sẻ bay được không', 'Sẻ có bay không?'],
       ['Tại sao sẻ có cánh?', 'Vì sao sẻ có cánh?'], ['Cá voi là cá phải không?', 'Cá voi có phải là cá không?'], ['Mình muốn biết cá voi là con gì', 'Cá voi là gì?'], ['Cá mập sống ở đâu vậy?', 'Cá mập ở đâu?']]
-    for (const [noi, mau] of cap) { const d = doanYA(k, noi); ok(d.cau === mau && d.cach === 'A', `“${noi}” → ${JSON.stringify(d.cau)}, cần “${mau}”`) }
+    for (const [noi, mau] of cap) { const d = doanYA(k, noi); ok(d.cau && d.cach === 'A' && hoiCau(k, d.cau).chu === hoiCau(k, mau).chu, `“${noi}” → ${JSON.stringify(d.cau)}, cần nghĩa như “${mau}”`) }
     ok(doanYA(k, 'Tokyo ở đâu?', true).cau === 'Tô-ky-ô ở đâu?', 'không nhận ra Tokyo là Tô-ky-ô')
     ok(!doanYA(k, 'Sao Hỏa ở đâu?', true).cau, 'đoán bừa tên chưa biết')
     ok(doanYA(k, 'Cá mập có vây?').cau === 'Cá mập có vây không?', 'không ra câu kế thừa từ loại cha')
@@ -548,9 +549,34 @@ export const BAI = [
     const t = traLoiGiaoTiep(k, 'bạn có rành tiếng Việt chứ')
     ok(t && /hiểu tiếng Việt/.test(t.chu), 'câu trò chuyện thầy dạy không hiểu: ' + (t && t.chu))
     const mach = { ct: 'sẻ', cau: 'Sẻ có bay không?' }
-    const MC = [['Còn gà thì sao?', 'Gà có bay không?'], ['Thế còn đà điểu?', 'Đà điểu có bay không?'], ['Nó có cánh không?', 'Sẻ có cánh không?'], ['Thế giới là gì?', 'Thế giới là gì?'], ['Chúng ta là gì?', 'Chúng ta là gì?'], ['Họ hàng là gì?', 'Họ hàng là gì?']]
+    const MC = [['Còn gà thì sao?', 'Gà có bay không?'], ['Thế còn đà điểu?', 'Đà điểu có bay không?'], ['Nó có cánh không?', 'Sẻ có cánh không?'], ['Thế giới là gì?', 'Thế giới là gì?'], ['Chúng ta là gì?', 'Chúng ta là gì?'], ['Họ hàng là gì?', 'Họ hàng là gì?'], ['Con mèo nó có râu không?', 'Con mèo nó có râu không?'], ['Mèo có bắt nó không?', 'Mèo có bắt nó không?'], ['Thế nó ăn gì?', 'Sẻ ăn gì?']]
     for (const [c, mong] of MC) ok(dungMach(c, mach) === mong, `mạch chuyện “${c}” → ${dungMach(c, mach)} (mong: ${mong})`)
     return '2 khuôn hỏi + 2 khuôn đáp + 1 câu trò chuyện nhớ được, 6 khuôn sai bị loại, câu chắc không rào đón, ' + MC.length + ' câu mạch chuyện đúng'
+  } },
+  { gd: 'thêm', so: 19, ten: 'Tai & miệng AI: nhận câu AI viết lại chỉ khi không thêm vật mới, không đổi có / không, giữ mức chắc chắn, không thêm điều NOVA không biết', chay() {
+    const H = 'con chim cánh cụt nó bay được hông dạ'
+    ok(taiHopLe(H, 'Chim cánh cụt có bay không?') === 'Chim cánh cụt có bay không?', 'tai: câu đúng bị loại')
+    ok(taiHopLe('thủ đô nước pháp tên gì', 'Thủ đô của Pháp là gì?'), 'tai: “Thủ đô của Pháp là gì?” bị loại')
+    for (const x of ['Chim cánh cụt có biết bơi không?', 'Chim sẻ có bay không?', 'Chim cánh cụt có bay không', '', null]) ok(!taiHopLe(H, x), `tai nhận nhầm “${x}”`)
+    const G = 'Có lẽ không: chim cánh cụt không bay (khá chắc, c = 0.75).'
+    ok(miengHopLe(G, 'Hình như là không đâu, chim cánh cụt không biết bay đâu nè.', 'chua_chac', H), 'miệng: câu đúng bị loại')
+    ok(miengHopLe('Có. Sẻ có cánh.', 'Có chứ, sẻ có cánh nhé!', 'da_xac_minh'), 'miệng: câu chắc chắn bị loại')
+    ok(miengHopLe('Mình chưa biết cá voi có hát hay không.', 'Cái này mình chưa biết nha, cá voi có hát hay không thì chưa ai dạy mình.', 'chua_biet'), 'miệng: câu chưa biết bị loại')
+    const SAI = [[G, 'Không, chim cánh cụt không bay.', 'chua_chac', 'bỏ mất “có lẽ”'], [G, 'Chắc chắn là có lẽ chim cánh cụt không bay.', 'chua_chac', 'nói “chắc chắn”'], [G, 'Có lẽ không, chim cánh cụt không bay vì cánh ngắn.', 'chua_chac', 'thêm lý do'],
+      ['Có. Sẻ có cánh.', 'Có lẽ sẻ có cánh.', 'da_xac_minh', 'thêm “có lẽ”'], ['Có. Sẻ có cánh.', 'Không, sẻ không có cánh.', 'da_xac_minh', 'đổi có thành không'], ['Có. Nhện có 8 chân.', 'Có, nhện có 6 chân.', 'da_xac_minh', 'đổi số'],
+      ['Mình chưa biết cá voi có hát hay không.', 'Cá voi có hát đó.', 'chua_biet', 'bịa khi chưa biết']]
+    for (const [g, m, tt, vi] of SAI) ok(!miengHopLe(g, m, tt), `miệng nhận nhầm câu ${vi}: “${m}”`)
+    return `tai: 2 câu đúng nhận, 5 câu sai loại; miệng: 3 câu đúng nhận, ${SAI.length} câu sai loại (bỏ / thêm “có lẽ”, đổi có / không, đổi số, thêm lý do, bịa)`
+  } },
+  { gd: 'thêm', so: 20, ten: 'Từ chỉ loại: “con gà” = “gà”, “cái bàn” = “bàn”, “quyển sách” = “sách”; từ ghép (con người, trái đất) giữ nguyên', chay() {
+    const k = moi()
+    daySo(k, ['Gà là gia cầm.', 'Con chó là thú.', 'Cái bàn có chân.', 'Con thằn lằn là bò sát.', 'Quyển sách có trang.', 'Con người là thú.', 'Trái đất là một hành tinh.'])
+    const DUNG = [['Con gà là gì?', /gia cầm/], ['Chó là gì?', /thú/], ['Bàn có chân không?', /^Có/], ['Chiếc bàn có chân không?', /^Có/], ['Thằn lằn là gì?', /bò sát/], ['Sách có trang không?', /^Có/], ['Cuốn sách có trang không?', /^Có/]]
+    for (const [c, r] of DUNG) { const t = hoiCau(k, c); ok(r.test(t.chu), `“${c}” → ${t.chu}`) }
+    ok(k.khoaCua('con gà') === k.khoaCua('gà') && k.khoaCua('cái bàn') === k.khoaCua('bàn'), 'không gộp tên')
+    ok(k.khoaCua('con người') !== k.khoaCua('người') && k.khoaCua('trái đất') !== k.khoaCua('đất'), 'gộp nhầm từ ghép')
+    ok(!/hành tinh/.test(hoiCau(k, 'Đất là gì?').chu), 'đất bị hiểu là trái đất')
+    return `${DUNG.length} câu hỏi có / không có từ chỉ loại đều hiểu; con người, trái đất không bị gộp`
   } },
 ]
 

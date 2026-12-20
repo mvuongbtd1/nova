@@ -8,6 +8,7 @@
   "workers_dev": true,
   "ai": { "binding": "AI" },
   "kv_namespaces": [{ "binding": "KHO", "id": "<KV_ID_CUA_BAN>" }],
+  "ratelimits": [{ "name": "GIOI_HAN", "namespace_id": "1001", "simple": { "limit": 20, "period": 60 } }],
   "triggers": { "crons": ["*/15 * * * *"] },
   "observability": { "enabled": true }
 }

@@ -19,8 +19,8 @@ export const MAU_DICH = [
   { loai: 'cach', y: 'cách {Y} {X} là gì', vd: { X: 'cây xoài', Y: 'chăm sóc' } },
 ]
 // Loại câu trả lời có khuôn. {cau} = mệnh đề trả lời NOVA đã suy ra. rao: phải / không được có từ rào đón.
-const RAO = /(?:^|\s)(?:có lẽ|chắc là|chắc(?!\s+chắn)|hình như|có thể|đoán|dường như|chắc có lẽ)(?=\s|$|[,.:!])/i
-const CHAC = /(?:^|\s)(?:chắc chắn|đúng vậy|đúng rồi|tất nhiên|dĩ nhiên|nhất định|rõ ràng|chính xác|hẳn nhiên)(?=\s|$|[,.:!])/i
+export const RAO = /(?:^|\s)(?:có lẽ|chắc là|chắc(?!\s+chắn)|hình như|có thể|đoán|dường như|chắc có lẽ)(?=\s|$|[,.:!])/i
+export const CHAC = /(?:^|\s)(?:chắc chắn|đúng vậy|đúng rồi|tất nhiên|dĩ nhiên|nhất định|rõ ràng|chính xác|hẳn nhiên)(?=\s|$|[,.:!])/i
 export const LOAI_DAP = {
   co: { vd: 'Có. Sẻ bay.', cau: 'sẻ bay', mo: 'trả lời CÓ, chắc chắn (đã xác minh)', rao: false },
   khong: { vd: 'Không. Chim cánh cụt không bay.', cau: 'chim cánh cụt không bay', mo: 'trả lời KHÔNG, chắc chắn (đã xác minh)', rao: false },
@@ -130,7 +130,8 @@ export function noiDap(D, loai, cau, macDinh) {
 }
 
 // ---------- mạch chuyện ----------
-const DAI_TU = /(^|\s)(nó|chúng nó|chúng(?!\s(?:ta|tôi|mình|em))|con đó|con này|con ấy|cái đó|cái này|cái ấy|thứ đó|chỗ đó|nơi đó|ông ấy|bà ấy|anh ấy|chị ấy|cô ấy)(?=\s|$|[?.,!])/i
+// Chỉ đại từ ĐỨNG ĐẦU câu (làm chủ ngữ): "con mèo nó có râu không" thì "nó" là con mèo, không thay.
+const DAI_TU = /^((?:thế|vậy|còn|vậy thì|thế thì)\s+)?(nó|chúng nó|con đó|con này|con ấy|cái đó|cái này|cái ấy|thứ đó|chỗ đó|nơi đó|ông ấy|bà ấy|anh ấy|chị ấy|cô ấy)(?=\s|$|[?.,!])/i
 // mach: { ct, cau } của câu hỏi vừa trả lời. Trả về câu đã thay, hoặc câu cũ nếu không có gì để thay.
 export function dungMach(cau, mach) {
   if (!mach || !mach.ct) return cau
@@ -141,6 +142,6 @@ export function dungMach(cau, mach) {
     const i = mach.cau.toLowerCase().indexOf(mach.ct.toLowerCase())
     if (i >= 0 && x.toLowerCase() !== mach.ct.toLowerCase()) return hoaDau(mach.cau.slice(0, i) + x + mach.cau.slice(i + mach.ct.length))
   }
-  if (DAI_TU.test(s)) return hoaDau(s.replace(DAI_TU, (_, a) => a + mach.ct))
+  if (DAI_TU.test(s)) return hoaDau(s.replace(DAI_TU, (_, a) => mach.ct))
   return cau
 }

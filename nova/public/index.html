@@ -36,6 +36,7 @@
   .nova .nhan { font-size: 11px; color: var(--mo); margin-top: 4px; }
   .nova .ly { margin-top: 6px; font-size: 13px; color: var(--mo); border-left: 3px solid var(--vien); padding-left: 8px; display: none; }
   .nova.mo-ly .ly { display: block; }
+  .nova.cham-xem { cursor: pointer; }
   .lien { background: none; border: 0; color: var(--chinh); padding: 4px 0 0; font-size: 13px; text-decoration: underline; margin-right: 12px; }
     .vd-hang { display: flex; justify-content: space-between; gap: 8px; padding: 4px 0; border-bottom: 1px solid var(--vien); font-size: 14px; color: var(--chu); } .vd-hang:last-child { border: 0; }
   .tt-da_xac_minh, .tt-tinh { color: var(--tot); } .tt-chua_chac { color: var(--canh); } .tt-gia_thuyet, .tt-mau_thuan { color: var(--xau); }
@@ -49,8 +50,6 @@
   .the { background: var(--the); border: 1px solid var(--vien); border-radius: 12px; padding: 11px 12px; margin-bottom: 10px; }
   .the h3 { margin: 0 0 6px; font-size: 15px; }
   .mo { color: var(--mo); font-size: 13px; }
-  .goi-y { font-size: 13px; color: var(--mo); margin: 4px 0 10px; }
-  .goi-y button { background: var(--nhat); color: var(--chinh); border: 0; border-radius: 14px; padding: 4px 10px; margin: 3px 4px 0 0; font: inherit; font-size: 13px; }
   .chon3 { display: inline-flex; border: 1px solid var(--vien); border-radius: 9px; overflow: hidden; }
   .chon3 button { border: 0; background: var(--the); padding: 6px 11px; font: inherit; font-size: 13px; color: var(--mo); }
   .chon3 button.hien { background: var(--chinh); color: #fff; }
@@ -87,9 +86,6 @@
 <header><b>NOVA</b><small id="trangThai">đang mở bộ não…</small><button id="chepLink" title="Chép link NOVA để gửi cho người khác">📋 Chép link</button></header>
 <main>
   <section class="trang hien" id="t-chat">
-    <div class="goi-y">Dạy bằng câu mẫu, hỏi bằng câu có dấu chấm hỏi. Bấm để thử:
-      <div id="mau-nhanh"></div>
-    </div>
     <div id="dong"></div>
     <form id="o-go" autocomplete="off">
       <input id="cau" placeholder="Ví dụ: Sẻ có bay không?" enterkeyhint="send">
@@ -170,6 +166,8 @@
       <div class="hang-cd">Học từ thầy AI <span class="chon3" id="cdThay"><button data-v="1">Bật</button><button data-v="0">Tắt</button></span></div>
       <div class="hang-cd">Đang huấn luyện (khác ý thì theo thầy) <span class="chon3" id="cdHuan"><button data-v="1">Bật</button><button data-v="0">Tắt</button></span></div>
       <div class="hang-cd">Nhờ AI đoán ý câu nói tự nhiên (khi có mạng) <span class="chon3" id="cdDoan"><button data-v="1">Bật</button><button data-v="0">Tắt</button></span></div>
+      <div class="hang-cd">Tai &amp; miệng AI (mạng nơ-ron, khi có mạng) <span class="chon3" id="cdTM"><button data-v="1">Bật</button><button data-v="0">Tắt</button></span></div>
+      <div class="mo" style="margin-top:4px">Bật thì AI giúp NOVA nghe câu nói tự nhiên và nói lại câu trả lời cho trôi chảy. NOVA vẫn là bộ não: AI không được thêm điều NOVA không biết, không đổi có / không, không đổi mức chắc chắn (sai thì NOVA dùng lời của mình). Chạm vào câu trả lời để xem lời gốc của NOVA.</div>
       <div class="mo" style="margin-top:4px">NOVA không hiểu câu bạn gõ thì đoán ý: trước hết so chữ ngay trên máy; chưa ra mới gửi riêng câu đó lên AI so nghĩa. Đoán xong luôn hỏi lại “Ý bạn là …?”, bạn bấm Đúng mới tính.</div>
       <div class="mo" id="lanHoc" style="margin-top:8px"></div>
     </div>

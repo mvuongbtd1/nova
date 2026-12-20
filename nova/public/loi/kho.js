@@ -6,6 +6,10 @@
 // 'ki:' kinh nghiệm theo phép, 'ch_hinh' cấu hình.
 import { W_NGUON, tuBangChung, kyVong } from './chan-tri.js'
 import { khoa, chuan } from './ngon-ngu.js'
+const TU_LOAI = /^(con|cái|chiếc|quả|trái|quyển|cuốn|tờ|tấm|bức) (\S.*)$/
+const LOAI_THEM = ['con', 'cái', 'chiếc']
+export const TU_GHEP = new Set(['con người', 'con trai', 'con gái', 'con cái', 'con số', 'con đường', 'con dấu', 'con cháu', 'con nít', 'con ngươi', 'con rối', 'con lắc', 'con chữ', 'con tim', 'con mồi', 'con giống', 'con nuôi', 'con ruột',
+  'cái tôi', 'cái đẹp', 'cái ác', 'cái thiện', 'trái đất', 'trái tim', 'trái cây', 'trái phải', 'quả đất', 'quả tim', 'quả bóng', 'quả cầu', 'quả đấm', 'quả báo', 'tờ báo', 'tấm lòng', 'bức xạ', 'chiếc lá'])
 
 export const PHIEN_BAN_CAU_TRUC = 1
 
@@ -52,7 +56,19 @@ export class Kho {
   toi(dt) { return [...(this.dt.get(dt) || [])].map((id) => this.md(id)).filter(this.conHieuLuc) }
   quyLuat() { return [...this.ql].map((id) => this.md(id)).filter(this.conHieuLuc) }
   // Tên → khóa khái niệm, đi qua bảng tên khác ('bd:'): "Sài Gòn" → "thành phố hồ chí minh".
-  khoaCua(ten) { let k = khoa(ten); for (let i = 0; i < 5; i++) { const b = this.S.get('bd:' + k); if (!b) break; k = b.ve } return k }
+  // Từ chỉ loại ("con gà" = "gà", "cái bàn" = "bàn", chủ 20/12): bỏ khi tên đầy đủ chưa là khái niệm;
+  // ngược lại "thằn lằn" tìm cả "con thằn lằn". Từ ghép cố định (con người, trái đất…) giữ nguyên.
+  khoaCua(ten) {
+    const bd = (k) => { for (let i = 0; i < 5; i++) { const b = this.S.get('bd:' + k); if (!b) break; k = b.ve } return k }
+    const co = (k) => this.S.has('kn:' + k)
+    const k = bd(khoa(ten))
+    if (co(k)) return k
+    const m = k.match(TU_LOAI)
+    const goc = m && !TU_GHEP.has(k) ? bd(m[2]) : k
+    if (goc !== k && co(goc)) return goc
+    for (const l of LOAI_THEM) { const k2 = bd(l + ' ' + goc); if (k2 !== k && co(k2) && !TU_GHEP.has(l + ' ' + goc)) return k2 }
+    return goc
+  }
   biet(ten) { return this.S.has('kn:' + this.khoaCua(ten)) }
   // Tên để đặt giữa câu: tên chỉ gặp ở đầu câu thì viết thường chữ đầu, trừ tên nhiều chữ đều viết hoa (Hà Nội).
   ten(k) {

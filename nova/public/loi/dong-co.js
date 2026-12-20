@@ -11,6 +11,7 @@ import { chayLab } from './lab.js'
 import { traLoiGiaoTiep, coXungHo, viDuGT, dapTheoY, doanGiaoTiep } from './giao-tiep.js'
 import { apKhuon, dungMach } from './cach-noi.js'
 import { tinhToan } from './tinh-toan.js'
+import { taiHopLe, miengHopLe } from './tai-mieng.js'
 
 import { hocCau } from './hoc.js'
 import { THAY_URL, cauHoiChoThay, hocBai, baoCaoHoc } from './thay-ai.js'
@@ -135,15 +136,50 @@ async function thuKhuon(cau) {
   }
   return dau
 }
+// Tai / miệng bằng mạng nơ-ron (cấu hình 'tai_mieng', mặc định TẮT; chỉ khi có mạng). Lỗi / quá 5 giây thì thôi.
+const batTM = () => kho.cauHinh('tai_mieng', false)
+async function goiTM(duong, du) {
+  try {
+    const ct = new AbortController(); const hen = setTimeout(() => ct.abort(), 5000)
+    const r = await fetch(THAY_URL + duong, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(du), signal: ct.signal })
+    clearTimeout(hen)
+    return r.ok ? await r.json() : null
+  } catch (e) { return null }
+}
+// Tai: AI viết lại câu NOVA không hiểu thành câu theo mẫu; máy kiểm tra không có vật / việc nào mới.
+async function thuTai(cau) {
+  if (!batTM()) return null
+  const d = await goiTM('/tai', { cau })
+  const c = taiHopLe(cau, d && d.cau)
+  if (!c) return null
+  const p2 = phanTich(c, (t) => kho.biet(t))
+  if (['chua_hieu', 'thieu_dau', 'rong', 'day', 'ten_khac'].includes(p2.kieu)) return null
+  const sau = await hieuCau(c, false)
+  return { ...sau, chu: `(Tai AI nghe là: “${c}”)\n` + sau.chu }
+}
+// Miệng: AI nói lại câu trả lời kiến thức của NOVA; máy kiểm tra giữ đúng ý, mức chắc chắn, không thêm điều mới.
+async function noiLai(cau, ra) {
+  if (!batTM() || !ra || !['da_xac_minh', 'chua_chac', 'chua_biet'].includes(ra.tt)) return ra
+  const dong = ra.chu.split('\n'), dau = dong.filter((x) => /^\((?:Hiểu là|Tai AI)/.test(x)), loi = dong.filter((x) => !/^\((?:Hiểu là|Tai AI)/.test(x)).join(' ')
+  if (!loi) return ra
+  const d = await goiTM('/mieng', { hoi: cau, dap: loi })
+  const moi = miengHopLe(loi, d && d.chu, ra.tt, cau)
+  if (!moi) return ra
+  return { ...ra, chu: [...dau, moi].join('\n'), mieng: true, ly_do: [...(ra.ly_do || []), `Câu này do “miệng” AI nói lại cho tự nhiên. Lời gốc của NOVA: “${loi}”`] }
+}
 // Mạch chuyện: câu hỏi vừa trả lời (để hiểu "nó", "còn X thì sao?"). Chỉ trong bộ nhớ, tắt app là quên.
 let mach = null
+// Câu kết bằng từ hỏi ("… có râu hông", "… ko") là câu HỎI dù không có dấu "?": không bao giờ ghi nhớ như câu dạy.
+const HOI_CUOI = /(?:^|\s)(?:hông|hôn|hem|ko|kg|không|chưa|hả|hở|chăng)(?:\s+(?:dạ|vậy|ạ|nhỉ|ta|thế|nhở))?\s*[.!]*\s*$/i
 async function hieuCau(cau, choDoan = true) {
-  const pt = phanTich(cau, (t) => kho.biet(t))
+  let pt = phanTich(cau, (t) => kho.biet(t))
+  if ((pt.kieu === 'day' || pt.kieu === 'ten_khac') && HOI_CUOI.test(cau)) pt = { kieu: 'chua_hieu', cau }
   if (pt.kieu === 'thieu_dau' || pt.kieu === 'chua_hieu' || pt.kieu === 'rong') {
     // Câu trò chuyện nói khác mẫu ("bạn rành tiếng Việt hông"): so chữ với câu ví dụ, trả lời luôn.
     const g = pt.kieu === 'chua_hieu' ? doanGiaoTiep(kho, cau, giongChu) : null
     if (g) return g
     if (choDoan && pt.kieu === 'chua_hieu') { const k = await thuKhuon(cau); if (k) return k }
+    if (choDoan && pt.kieu === 'chua_hieu') { const k = await thuTai(cau); if (k) return k }
     const d = choDoan && pt.kieu !== 'rong' && !pt.viec ? await thuDoan(cau) : null
     if (d && d.gt) return dapTheoY(kho, d.gt)
     if (d && d.nho) { const sau = await hieuCau(d.nho, false); return { ...sau, chu: `(Hiểu là: “${d.nho}”)\n` + sau.chu } }
@@ -201,13 +237,15 @@ export const API = {
     const tinh = tinhToan(cau); if (tinh) return tinh
     const gt = traLoiGiaoTiep(kho, cau)
     // "Nó có cánh không?", "Còn gà thì sao?": hiểu theo câu hỏi vừa rồi.
-    const theoMach = gt ? cau : dungMach(cau, mach)
-    if (theoMach !== cau) { const sau = await hieuCau(theoMach); await kho.choLuu(); return { ...sau, chu: (/^\(Hiểu là/.test(sau.chu) ? '' : `(Hiểu là: “${theoMach}”)\n`) + sau.chu } }
+    let theoMach = gt ? cau : dungMach(cau, mach)
+    // Mạch chuyện chỉ dùng cho câu HỎI: không bao giờ biến câu thành câu dạy.
+    if (theoMach !== cau && ['day', 'ten_khac', 'chua_hieu', 'thieu_dau', 'rong'].includes(phanTich(theoMach, (t) => kho.biet(t)).kieu)) theoMach = cau
+    if (theoMach !== cau) { const sau = await noiLai(theoMach, await hieuCau(theoMach)); await kho.choLuu(); return { ...sau, chu: (/^\(Hiểu là/.test(sau.chu) ? '' : `(Hiểu là: “${theoMach}”)\n`) + sau.chu } }
     let ra
     if (gt && gt.con) { const sau = await hieuCau(gt.con); ra = { ...sau, chu: gt.chu ? gt.chu + '\n' + sau.chu : sau.chu } }
     else ra = gt || await hieuCau(cau)
     await kho.choLuu()
-    return ra
+    return gt ? ra : noiLai(cau, ra)
   },
   // Chủ bấm "Đúng" khi NOVA đoán ý: nhớ cách nói này (lần sau hiểu luôn, hoàn tác được) rồi làm theo câu đã đoán.
   async xacNhanY(goc, cau) {
@@ -311,11 +349,11 @@ export const API = {
   async baoCaoHoc(ngayXem) {
     const bc = baoCaoHoc(kho, 7, ngayXem)
     bc.cach_noi = { kh: kho.nhom.get('kh:')?.size || 0, kd: kho.nhom.get('kd:')?.size || 0, gv: kho.nhom.get('gv:')?.size || 0 }
-    bc.cai_dat = { khach: laKhach(kho), thay_bat: kho.cauHinh('thay_bat', true), huan_luyen: kho.cauHinh('huan_luyen', true), doan_y_ai: kho.cauHinh('doan_y_ai', true), lan_cuoi: kho.cauHinh('thay_luc', null) }
+    bc.cai_dat = { khach: laKhach(kho), thay_bat: kho.cauHinh('thay_bat', true), huan_luyen: kho.cauHinh('huan_luyen', true), doan_y_ai: kho.cauHinh('doan_y_ai', true), tai_mieng: kho.cauHinh('tai_mieng', false), lan_cuoi: kho.cauHinh('thay_luc', null) }
     try { const r = await fetch(THAY_URL + '/bao-cao'); if (r.ok) bc.thay = await r.json() } catch (e) { bc.thay = null }
     return bc
   },
-  async caiDatThay(ten, bat) { if (ten === 'thay_bat' || ten === 'huan_luyen' || ten === 'doan_y_ai') { kho.datCauHinh(ten, !!bat); await kho.choLuu() } return true },
+  async caiDatThay(ten, bat) { if (ten === 'thay_bat' || ten === 'huan_luyen' || ten === 'doan_y_ai' || ten === 'tai_mieng') { kho.datCauHinh(ten, !!bat); await kho.choLuu() } return true },
 
   lab() { return chayLab().map((r) => ({ gd: r.gd, so: r.so, ten: r.ten, ket: r.ket, ghi: r.ghi, ms: r.ms ?? null })) },
 }
