@@ -3,10 +3,10 @@
 import { Kho, tv } from './kho.js'
 import { phanTich } from './ngon-ngu.js'
 import { hoi } from './suy-luan.js'
-import { traLoiGiaoTiep } from './giao-tiep.js'
+import { traLoiGiaoTiep, doanGiaoTiep, coXungHo } from './giao-tiep.js'
 import { hocBai, baoCaoHoc, cauHoiChoThay } from './thay-ai.js'
 import { ghiCauChuaBiet } from './to-mo.js'
-import { doanYA, chonTheoNghia, boDau } from './doan-y.js'
+import { doanYA, chonTheoNghia, boDau, giongChu } from './doan-y.js'
 import { tinhToan } from './tinh-toan.js'
 import { timKhoangTrong, capNhatThacMac, thacMacDangHien, traLoiThacMac, ketHop, thuNghiem, loaiSuy, loaiSuyQuanHe, chuyenPhuongPhap, GIOI_HAN, donKhoYTuong } from './to-mo.js'
 
@@ -374,7 +374,7 @@ export const BAI = [
     const thu = { 'Xin chào!': /^(Chào|Xin chào)/, 'chào NOVA': /^(Chào|Xin chào)/, 'Hello': /^(Chào|Xin chào)/, 'Bạn khỏe không?': /[Kk]hỏe|ổn/, 'NOVA ơi, bạn là ai?': /Mình là NOVA/,
       'Cảm ơn bạn nhiều nhé': /Không có gì|vui/, 'Tạm biệt': /Tạm biệt|Hẹn gặp/, 'Bạn làm được gì?': /Dạy mình/, 'Mấy giờ rồi?': /8 giờ 05, chủ nhật, ngày 20 tháng 12/, 'Giỏi quá!': /Cảm ơn|Hihi|khen/, 'Tôi tên gì?': /chưa biết tên/,
       'Chào buổi sáng': /[Bb]uổi sáng/, 'Bạn ăn cơm chưa?': /ăn/, 'Tôi mệt quá': /[Nn]ghỉ/, 'Ai tạo ra bạn?': /Claude/, 'Bạn mấy tuổi?': /tuổi/,
-      'Bạn có cần mạng không?': /mất mạng vẫn chạy/, 'Kể chuyện cười đi': /./, 'Đố vui đi': /Đáp án/, 'Chúc mừng năm mới': /năm mới/, 'Thời tiết hôm nay thế nào?': /không lên mạng/ }
+      'Bạn có cần mạng không?': /mất mạng vẫn/, 'Kể chuyện cười đi': /./, 'Đố vui đi': /Đáp án/, 'Chúc mừng năm mới': /năm mới/, 'Thời tiết hôm nay thế nào?': /không lên mạng/ }
     for (const [c, r] of Object.entries(thu)) { const t = traLoiGiaoTiep(k, c, ngay); ok(t && r.test(t.chu), `“${c}” → ${t ? t.chu : 'không hiểu'}`) }
     for (const c of ['Sẻ có bay không?', 'Chim là động vật.', 'Bạn bè là người thân.', 'Chào mào là chim.', 'Tôi có hai con mèo.', 'Không khí có ô-xi.', 'Thời tiết là trạng thái của khí quyển.', 'Mèo vui.'])
       ok(!traLoiGiaoTiep(k, c, ngay), `câu tri thức bị coi là giao tiếp: ${c}`)
@@ -510,6 +510,23 @@ export const BAI = [
     for (const c of ['Năm 1945, Việt Nam độc lập.', 'Chó có 4 chân không?', 'Hai con mèo có mấy chân?', 'Có mấy con mèo?', 'Một con chó', 'Việt Nam có bao nhiêu tỉnh?', 'Sài Gòn ở đâu?', 'Tôi có 5 quả táo', '3 km là gì', 'mấy giờ rồi', 'Xin chào!'])
       ok(tinhToan(c) === null, `bắt nhầm câu thường “${c}”: ${JSON.stringify(tinhToan(c))}`)
     return `${DUNG.length} phép đúng, có các bước “Vì sao?”, 11 câu thường không bị bắt nhầm`
+  } },
+  { gd: 'thêm', so: 17, ten: 'Câu hỏi về NOVA: hiểu tiếng Việt không, học thế nào, có phải ChatGPT; nói khác mẫu vẫn hiểu; khách không thấy gợi ý dạy', chay() {
+    const k = moi()
+    const thu = { 'bạn hiểu tiếng Việt không?': /hiểu tiếng Việt/, 'Bạn có hiểu tôi nói không': /hiểu tiếng Việt/, 'Bạn biết tiếng Anh không?': /chỉ hiểu tiếng Việt/,
+      'Ai dạy bạn?': /thầy AI/, 'Bạn học bằng cách nào?': /ba nguồn/, 'Bạn biết bao nhiêu điều?': /\d+ điều/, 'Bạn biết làm toán không?': /tính chính xác/,
+      'Bạn có phải ChatGPT không?': /không phải ChatGPT/, 'Bạn khác ChatGPT thế nào?': /mạng nơ-ron/, 'Bạn có bao giờ sai không?': /không bịa/, 'Bạn là mã nguồn mở không?': /github/ }
+    for (const [c, r] of Object.entries(thu)) { const t = traLoiGiaoTiep(k, c); ok(t && r.test(t.chu), `“${c}” → ${t ? t.chu : 'không hiểu'}`) }
+    for (const [c, y] of [['bạn rành tiếng việt hông', 'tieng_viet'], ['bạn hiểu được tiếng việt chứ', 'tieng_viet'], ['bạn biết tiếng việt ko', 'tieng_viet']]) {
+      const g = doanGiaoTiep(k, c, giongChu); ok(g && g.giao_tiep === y, `đoán sai “${c}” → ${g && g.giao_tiep}`)
+    }
+    for (const c of ['Cá voi có hiểu tiếng người không?', 'bạn có biết hà nội không', 'Chó có biết bơi không?', 'tôi có nên đi học không'])
+      ok(!doanGiaoTiep(k, c, giongChu), `bắt nhầm “${c}”`)
+    ok(coXungHo('Bạn ơi') && !coXungHo('Sẻ có bay không?'), 'nhận xưng hô sai')
+    ok(/Dạy mình/.test(traLoiGiaoTiep(k, 'Bạn làm được gì?').chu), 'máy chủ không thấy cách dạy')
+    k.datCauHinh('vai', 'khach')
+    ok(!/Dạy mình|Khi tôi nói/.test(traLoiGiaoTiep(k, 'Bạn làm được gì?').chu), 'máy khách vẫn thấy gợi ý dạy')
+    return `${Object.keys(thu).length} câu hỏi về NOVA, 3 cách nói khác mẫu đoán đúng, 4 câu kiến thức không bị bắt nhầm, khách không thấy gợi ý dạy`
   } },
 ]
 

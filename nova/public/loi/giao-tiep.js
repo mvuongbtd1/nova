@@ -63,15 +63,31 @@ export const GIAO_TIEP_GOC = [
     dap: ['Chúc {ten} ngủ ngon! Mình sẽ nghĩ thêm vài thắc mắc khi máy đang sạc.', 'Ngủ ngon nhé {ten}! Mơ đẹp.'] },
   // ----- về NOVA -----
   { y: 'ban_la_ai', mau: [r('{B} là ai'), r('(?:bạn|cậu|em) tên (?:là )?gì'), r('tên (?:bạn|cậu|em|của bạn) là gì'), r('{B} là gì'), r('giới thiệu (?:về )?(?:bạn|bản thân|nova)(?: đi)?')],
-    dap: ['Mình là NOVA: một trí tuệ tự học chạy ngay trên máy của {ten}, không dùng mạng nơ-ron, không gọi mạng. Mình học từ những gì {ten} dạy, biết mình chắc đến đâu, và hay tự thắc mắc.'] },
+    dap: ['Mình là NOVA: một trí tuệ tự học bằng tiếng Việt, bộ não nằm ngay trên máy của {ten}. Mình không phải mạng nơ-ron nên không bịa: mình học từ thầy AI và người dạy, tự suy ra điều mới, luôn nói mình chắc đến đâu, và hay tự thắc mắc.'] },
+  { y: 'tieng_viet', mau: [r('{B} (?:có )?(?:hiểu|biết|nói|rành|giỏi|đọc|dùng)(?: được)? tiếng việt(?: (?:không|hông|ko|chưa|được không|không vậy))?'), r('{B} (?:có )?biết nói(?: chuyện)?(?: không)?'), r('{B} (?:có )?hiểu (?:được )?(?:{T}|{T} nói gì|lời {T}|{T} nói)(?: (?:không|hông|ko))?'), r('{B} có hiểu không')],
+    dap: ['Có, mình hiểu tiếng Việt. Nhưng mình hiểu tốt nhất là câu ngắn, có dấu, theo mẫu, ví dụ “Sẻ có bay không?” hay “15 nhân 7 bằng mấy?”. Câu dài hay cách nói lạ thì mình còn đang học: mình sẽ đoán ý rồi hỏi lại {ten}.'] },
+  { y: 'tieng_anh', mau: [r('{B} (?:có )?(?:hiểu|biết|nói|rành)(?: được)? tiếng (?:anh|trung|nhật|hàn|pháp|nước ngoài)(?: (?:không|hông|ko|được không))?'), r('(?:do you speak english|can you speak english|speak english)')],
+    dap: ['Mình chỉ hiểu tiếng Việt thôi. Tên nước ngoài mình viết theo kiểu sách giáo khoa, ví dụ Tô-ky-ô, Pa-ri.'] },
+  { y: 'hoc_the_nao', mau: [r('{B} học (?:bằng cách nào|thế nào|như thế nào|ở đâu|từ đâu|từ ai|của ai)'), r('ai dạy {B}'), r('làm sao {B} (?:biết|học)(?: được)?(?: vậy)?'), r('{B} có (?:tự )?học (?:được )?(?:thêm )?không'), r('{B} (?:tự )?học (?:mỗi ngày|hằng ngày|hàng ngày) không')],
+    dap: ['Mình học từ ba nguồn: gói kiến thức gốc, thầy AI (cứ 15 phút soạn bài một lần, mỗi câu phải được hai AI cùng đồng ý) và người dạy mình. Mình còn tự suy ra điều mới từ điều đã biết, và tự thắc mắc chỗ chưa rõ. Hiện mình biết {so} điều.'] },
+  { y: 'biet_bao_nhieu', mau: [r('{B} biết (?:được )?(?:bao nhiêu|mấy) (?:điều|thứ|câu|cái)(?: rồi)?'), r('{B} (?:đã )?học (?:được )?(?:bao nhiêu|mấy) (?:điều|thứ|câu|bài)(?: rồi)?')],
+    dap: ['Hiện mình biết {so} điều, và mỗi ngày thầy AI dạy thêm.'] },
+  { y: 'tinh_toan_hoi', mau: [r('{B} (?:có )?(?:biết|giỏi|làm được|làm) (?:làm )?(?:toán|tính|tính toán|tính nhẩm|phép tính)(?: (?:không|hông|ko|được không|chưa))?'), r('{B} (?:có )?(?:biết )?(?:cộng trừ nhân chia|đổi đơn vị)(?: (?:không|được không))?')],
+    dap: ['Có! Mình tính chính xác: cộng trừ nhân chia, ngoặc, phân số, phần trăm, lũy thừa, căn, đổi đơn vị, chẵn lẻ, số nguyên tố. Thử “(3 + 5) x 2 = ?” hay “3 km bằng bao nhiêu m?”, rồi bấm “Vì sao?” để xem từng bước. Bài toán có lời văn thì mình chưa làm được.'] },
+  { y: 'chatgpt', mau: [r('{B} (?:có )?(?:phải )?(?:là )?(?:chatgpt|chat gpt|gpt|gemini|claude|grok|deepseek|copilot)(?: (?:không|hả|à))?'), r('{B} (?:có )?(?:giống|khác|hơn|bằng|thua) (?:chatgpt|chat gpt|gpt|gemini|claude|grok|deepseek)(?: (?:không|thế nào|ở đâu|chỗ nào|gì))?'), r('{B} (?:dùng|chạy bằng|là) (?:mô hình|ai|trí tuệ nhân tạo) (?:gì|nào)'), r('{B} (?:có )?(?:phải )?là mạng nơ ron(?: không)?')],
+    dap: ['Mình không phải ChatGPT. ChatGPT là mạng nơ-ron rất lớn chạy trên máy chủ, đoán chữ tiếp theo nên đôi khi bịa. Mình là trí tuệ biểu tượng chạy ngay trên máy: chỉ nói điều đã được dạy hoặc suy ra được, luôn nói mình chắc đến đâu, bấm “Vì sao?” là thấy từng bước. Đổi lại, mình biết ít hơn nhiều và chỉ hiểu câu theo mẫu.'] },
+  { y: 'co_sai', mau: [r('{B} có (?:bao giờ )?(?:sai|nhầm|nói dối|bịa)(?: (?:không|bao giờ chưa|chưa))?'), r('{B} (?:có )?(?:đáng tin|chắc chắn|nói đúng)(?: không)?'), r('{B} (?:có )?trả lời đúng không')],
+    dap: ['Mình có thể sai nếu được dạy sai, nhưng mình không bịa: câu trả lời nào cũng ghi mình chắc đến đâu (đã xác minh, chưa chắc, giả thuyết), bấm “Vì sao?” là thấy nguồn. Thấy sai thì {ten} báo để mình học lại nhé.'] },
+  { y: 'ma_nguon', mau: [r('(?:mã nguồn|source code|code) (?:của )?{B} (?:ở đâu|có mở không|có công khai không)'), r('{B} (?:có )?(?:phải )?(?:là )?mã nguồn mở(?: không)?'), r('{B} có trên github không')],
+    dap: ['Mình là mã nguồn mở (giấy phép MIT): github.com/mvuongbtd1/nova. Muốn giúp mình học nhanh hơn thì góp AI ở nova.mvuongweb.online/gop.html.'] },
   { y: 'ai_tao', mau: [r('ai (?:tạo|làm|sinh|viết) ra {B}'), r('{B} do ai (?:tạo|làm|viết)(?: ra)?'), r('{B} từ đâu (?:đến|tới|ra)')],
-    dap: ['{Ten} là chủ của mình, và Claude viết mã cho mình theo ý {ten}. Bộ não của mình nằm ngay trên máy {ten}.'] },
+    dap: ['Chủ của mình nghĩ ra mình, Claude viết mã theo ý chủ, còn thầy AI dạy mình mỗi ngày. Mã nguồn mở ở github.com/mvuongbtd1/nova.'] },
   { y: 'tuoi', mau: [r('{B} (?:bao nhiêu|mấy) tuổi(?: rồi)?'), r('{B} sinh (?:ra )?(?:năm|ngày|lúc) (?:nào|bao nhiêu)'), r('sinh nhật (?:của )?{B} (?:là )?(?:ngày )?(?:nào|bao giờ)')],
     dap: ['Bộ não này của mình {tuoi}, và đang biết {so} điều.'] },
   { y: 'o_dau', mau: [r('{B} (?:đang )?ở đâu'), r('{B} sống ở đâu'), r('nhà {B} ở đâu')],
-    dap: ['Mình ở ngay trong máy của {ten}! Bộ não mình lưu trên máy, không nằm trên mạng.'] },
+    dap: ['Mình ở ngay trong máy của {ten}! Bộ não mình lưu trên máy; trên mạng chỉ có thầy AI soạn bài cho mình.'] },
   { y: 'co_mang', mau: [r('{B} có (?:cần |dùng )?(?:mạng|internet|wifi) không'), r('{B} có (?:lên|vào) mạng (?:được )?không'), r('{B} có tra (?:google|mạng) (?:được )?không')],
-    dap: ['Không, mình suy nghĩ hoàn toàn trên máy, mất mạng vẫn chạy. Vì vậy mình chỉ biết những gì {ten} dạy và gói kiến thức gốc.'] },
+    dap: ['Mình suy nghĩ ngay trên máy, mất mạng vẫn trả lời được những gì đã biết. Có mạng thì mình tải thêm bài học từ thầy AI và nhờ AI đoán ý câu nói lạ. Mình không tra Google.'] },
   { y: 'la_nguoi', mau: [r('{B} (?:có )?(?:phải )?là (?:người|người thật|robot|máy|ai|trí tuệ nhân tạo)(?: không)?'), r('{B} là người hay (?:máy|robot)')],
     dap: ['Mình không phải người. Mình là một chương trình biết suy luận từ những gì được dạy, và luôn nói rõ mình chắc đến đâu.'] },
   { y: 'cam_xuc', mau: [r('{B} có (?:cảm xúc|cảm giác|tình cảm|biết buồn|biết vui|biết giận) không'), r('{B} có buồn không')],
@@ -87,7 +103,7 @@ export const GIAO_TIEP_GOC = [
   { y: 'nguoi_yeu', mau: [r('{B} có người yêu chưa'), r('{B} có (?:gia đình|bạn bè|anh chị em|bố mẹ) không')],
     dap: ['Mình không có, mình chỉ có {ten} là người bạn dạy mình mỗi ngày thôi.'] },
   { y: 'lam_duoc_gi', mau: [r('{B} (?:làm|biết làm) (?:được )?(?:những )?gì'), r('{B} (?:có thể )?giúp (?:gì|được gì)(?: cho {T})?'), r('{B} biết (?:những )?gì'), r('(?:hướng dẫn|cách dùng|dùng thế nào|giúp {T} với|giúp với|trợ giúp|help)')],
-    dap: ['Mình đang biết {so} điều. {Ten} có thể:\n• Dạy mình: “Chim có cánh.”, “Cách chăm sóc cây: tưới nước, bón phân.”\n• Hỏi mình: “Sẻ có bay không?”, “Vì sao đường ướt?”, “Huế ở đâu?”\n• Hỏi giả sử: “Nếu cây thiếu nước thì sao?”\n• Dạy mình nói chuyện: Khi tôi nói “…” thì trả lời “…”\n• Trả lời thắc mắc của mình ở thẻ Thắc mắc.'] },
+    dap: ['Mình đang biết {so} điều. {Ten} có thể:\n• Hỏi mình: “Sẻ có bay không?”, “Vì sao đường ướt?”, “Huế ở đâu?”\n• Hỏi giả sử: “Nếu cây thiếu nước thì sao?”\n• Nhờ mình tính: “15 nhân 7 bằng mấy?”, “3 km bằng bao nhiêu m?”{day}'] },
   // ----- khen, chê, đáp lại -----
   { y: 'khen', mau: [r('(?:{B} )?(?:giỏi|hay|thông minh|tuyệt|tốt|xịn|đỉnh|dễ thương|đáng yêu|ngoan)(?: (?:quá|lắm|thật|ghê|đấy|vậy|thế))*'), r('(?:tuyệt vời|quá hay|quá giỏi|good|great|giỏi lắm|làm tốt lắm|đúng rồi đó)')],
     dap: ['Cảm ơn {ten}! Mình giỏi được là nhờ {ten} dạy đó.', 'Hihi, cảm ơn {ten}!', '{Ten} khen làm mình muốn học thêm nữa!'] },
@@ -133,6 +149,44 @@ export const GIAO_TIEP_GOC = [
     dap: ['{ten_chu}'] },
 ]
 
+// Câu ví dụ cho mỗi ý: dùng để ĐOÁN Ý câu trò chuyện nói khác mẫu (so chữ trên máy, hoặc nhờ AI so nghĩa khi có mạng).
+const VI_DU = {
+  chao: ['xin chào', 'chào bạn'], hoi_tham: ['bạn khỏe không', 'dạo này bạn thế nào'], cam_on: ['cảm ơn bạn'], tam_biet: ['tạm biệt bạn'],
+  ban_la_ai: ['bạn là ai', 'bạn tên gì', 'giới thiệu về bạn đi'],
+  tieng_viet: ['bạn hiểu tiếng Việt không', 'bạn nói được tiếng Việt không', 'bạn biết tiếng Việt không', 'bạn có hiểu tôi nói gì không'],
+  tieng_anh: ['bạn biết tiếng Anh không', 'bạn nói được tiếng Anh không'],
+  hoc_the_nao: ['bạn học bằng cách nào', 'ai dạy bạn', 'bạn học từ đâu', 'làm sao bạn biết được', 'bạn có tự học không'],
+  biet_bao_nhieu: ['bạn biết bao nhiêu điều', 'bạn học được bao nhiêu rồi'],
+  tinh_toan_hoi: ['bạn biết làm toán không', 'bạn biết tính toán không', 'bạn có giỏi toán không'],
+  chatgpt: ['bạn có phải ChatGPT không', 'bạn khác ChatGPT thế nào', 'bạn dùng AI gì'],
+  co_sai: ['bạn có bao giờ sai không', 'bạn có nói dối không', 'bạn có đáng tin không'],
+  ma_nguon: ['mã nguồn của bạn ở đâu', 'bạn có phải mã nguồn mở không'],
+  ai_tao: ['ai tạo ra bạn', 'bạn do ai làm ra'], tuoi: ['bạn bao nhiêu tuổi'], o_dau: ['bạn ở đâu'], co_mang: ['bạn có cần mạng không'],
+  la_nguoi: ['bạn là người hay máy', 'bạn có phải người thật không'], cam_xuc: ['bạn có cảm xúc không'], thong_minh: ['bạn có thông minh không'],
+  nho_toi: ['bạn có nhớ tôi không'], thich_gi: ['bạn thích gì'], lam_duoc_gi: ['bạn làm được gì', 'bạn biết gì', 'bạn giúp được gì cho tôi'],
+  an_chua: ['bạn ăn cơm chưa'], ngu_chua: ['bạn ngủ chưa'], lam_gi: ['bạn đang làm gì'], ten_chu_hoi: ['tôi tên là gì'],
+}
+// Câu có xưng hô (bạn / NOVA / tôi / mình…) mới được đoán là câu trò chuyện: câu hỏi kiến thức không bị bắt nhầm.
+export const coXungHo = (s) => /(?:^|\s)(?:bạn|nova|cậu|em|tôi|mình|tớ)(?:\s|$)/.test(chuanGT(s))
+export const viDuGT = () => Object.entries(VI_DU).flatMap(([y, ds]) => ds.map((cau) => ({ y, cau })))
+export function dapTheoY(kho, y, ngay = new Date()) {
+  const g = GIAO_TIEP_GOC.find((x) => x.y === y)
+  return g ? { chu: dien(chon(g.dap), kho, ngay), giao_tiep: y } : null
+}
+// Cách A cho câu trò chuyện: so mặt chữ với câu ví dụ, giống ≥ 0,75 và không sát nút với ý khác thì trả lời luôn
+// (câu trò chuyện không đụng tới kiến thức nên không cần hỏi lại "Ý bạn là…?").
+// So chữ: đổi vài cách nói về một kiểu (hông / ko / chứ → không, rành → hiểu) để so cho công bằng.
+const SO_CHU = [[/(?:^|\s)(?:hông|hong|ko|k|hok|khum|chứ|hả|à|vậy|thế)$/, ' không'], [/(?:^|\s)rành(?=\s)/g, ' hiểu'], [/(?:^|\s)(?:được|có) (?=không$)/, ' ']]
+const deSo = (s) => SO_CHU.reduce((x, [m, t]) => x.replace(m, t), ' ' + chuanGT(s)).replace(/\s+/g, ' ').trim()
+export function doanGiaoTiep(kho, cau, giong, ngay = new Date()) {
+  if (!coXungHo(cau)) return null
+  const k = deSo(cau)
+  const xep = viDuGT().map((v) => ({ ...v, d: giong(k, deSo(v.cau)) })).sort((a, b) => b.d - a.d)
+  const a = xep[0], b = xep.find((x) => x.y !== a.y)
+  if (!a || a.d < 0.75 || (b && a.d - b.d < 0.05)) return null
+  return dapTheoY(kho, a.y, ngay)
+}
+
 const THU = ['Chủ nhật', 'Thứ hai', 'Thứ ba', 'Thứ tư', 'Thứ năm', 'Thứ sáu', 'Thứ bảy']
 function buoi(h) { return h < 5 ? 'khuya' : h < 11 ? 'sáng' : h < 13 ? 'trưa' : h < 18 ? 'chiều' : h < 22 ? 'tối' : 'khuya' }
 const hoaDau = (s) => (s ? s[0].toUpperCase() + s.slice(1) : s)
@@ -151,6 +205,7 @@ function dien(mau, kho, ngay) {
     .replace('{gio}', `Bây giờ là ${ngay.getHours()} giờ ${String(ngay.getMinutes()).padStart(2, '0')}, ${THU[ngay.getDay()].toLowerCase()}, ngày ${ngay.getDate()} tháng ${ngay.getMonth() + 1} năm ${ngay.getFullYear()}.`)
     .replace('{ten_chu}', tenChu ? `Bạn là ${tenChu}. Mình nhớ mà!` : 'Mình chưa biết tên bạn. Bạn gõ: “Tôi tên là …” nhé.')
     .replace('{tuoi}', tuoiNova(kho, ngay))
+    .replace('{day}', kho.cauHinh('vai', 'chu') === 'khach' ? '' : '\n• Dạy mình: “Chim có cánh.”, “Cách chăm sóc cây: tưới nước, bón phân.”\n• Dạy mình nói chuyện: Khi tôi nói “…” thì trả lời “…”\n• Trả lời thắc mắc của mình ở thẻ Thắc mắc.')
     .replace(/\{buoi\}/g, buoi(ngay.getHours())).replace(/\{so\}/g, String(kho.nhom.get('md:')?.size || 0))
     .replace(/\{Ten\}/g, hoaDau(ten)).replace(/\{ten\}/g, ten)
 }

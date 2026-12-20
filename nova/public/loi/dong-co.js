@@ -8,12 +8,12 @@ import { TEN_TT } from './chan-tri.js'
 import { GOI_GOC } from './goi-goc.js'
 import { thacMacDangHien, traLoiThacMac, ghiCauChuaBiet, nhip, TEN_PHEP } from './to-mo.js'
 import { chayLab } from './lab.js'
-import { traLoiGiaoTiep } from './giao-tiep.js'
+import { traLoiGiaoTiep, coXungHo, viDuGT, dapTheoY, doanGiaoTiep } from './giao-tiep.js'
 import { tinhToan } from './tinh-toan.js'
 
 import { hocCau } from './hoc.js'
 import { THAY_URL, cauHoiChoThay, hocBai, baoCaoHoc } from './thay-ai.js'
-import { doanYA, chonTheoNghia, boDau } from './doan-y.js'
+import { doanYA, chonTheoNghia, boDau, giongChu } from './doan-y.js'
 export { hocCau }
 
 // ---------- dùng chung (cả bài thử) ----------
@@ -83,39 +83,64 @@ function dayChu(pt) {
 }
 
 // Cách B: nhờ thầy so nghĩa câu với các câu NOVA hỏi được (chỉ khi có mạng; lỗi / hết giờ thì thôi).
-async function doanYB(cau, ung_vien) {
-  if (!ung_vien.length || !kho.cauHinh('doan_y_ai', true)) return null
+// gt: câu ví dụ trò chuyện ({y, cau}) so cùng lúc. Câu trò chuyện giống nhất ≥ 0,78 và không kém câu kiến thức → { gt: ý }.
+async function doanYB(cau, ung_vien, gt = []) {
+  if ((!ung_vien.length && !gt.length) || !kho.cauHinh('doan_y_ai', true)) return null
+  ung_vien = ung_vien.slice(0, 300 - gt.length)
   try {
     const ct = new AbortController(); const hen = setTimeout(() => ct.abort(), 6000)
-    const r = await fetch(THAY_URL + '/vec', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ cau, ds: ung_vien }), signal: ct.signal })
+    const r = await fetch(THAY_URL + '/vec', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ cau, ds: [...gt.map((x) => x.cau), ...ung_vien] }), signal: ct.signal })
     clearTimeout(hen)
     const d = r.ok ? await r.json() : null
-    return d && Array.isArray(d.diem) ? chonTheoNghia(ung_vien, d.diem) : null
+    if (!d || !Array.isArray(d.diem)) return null
+    const dGt = d.diem.slice(0, gt.length), dKt = d.diem.slice(gt.length)
+    const iGt = dGt.indexOf(Math.max(...dGt)), maxKt = dKt.length ? Math.max(...dKt) : 0
+    if (gt.length && dGt[iGt] >= 0.78 && dGt[iGt] >= maxKt) return { gt: gt[iGt].y }
+    return ung_vien.length ? chonTheoNghia(ung_vien, dKt) : null
   } catch (e) { return null }
 }
 // Không hiểu câu: thử đoán ý (A rồi B). Đoán được thì hỏi lại "Ý bạn là …?", chủ bấm Đúng mới làm theo.
 async function thuDoan(cau, chiTen = false) {
   const a = doanYA(kho, cau, chiTen)
-  let d = a.cau ? a : chiTen ? null : await doanYB(a.sua || cau, a.ung_vien || [])
+  let d = a.cau ? a : chiTen ? null : await doanYB(a.sua || cau, a.ung_vien || [], coXungHo(cau) ? viDuGT() : [])
+  if (d && d.gt) return { gt: d.gt }
   if (!d || boDau(d.cau) === boDau(cau)) return null
   if (d.cach === 'nho') return { nho: d.cau }
   return { doan: { goc: cau, cau: d.cau, ds: d.ds && d.ds.length > 1 ? d.ds : [d.cau], cach: d.cach } }
 }
 function chuaHieu(cau, pt) {
   if (pt.kieu === 'thieu_dau') return { chu: 'Bạn gõ có dấu giúp mình nhé (ví dụ: “Chim có cánh.”). Mình chưa đoán chữ không dấu.' }
-  const m = goiY(cau, /\?\s*$/.test(cau))
-  return { chu: pt.viec ? 'Mình chưa biết vật được nói tới trong câu “Cách …”. Dạy mình vật đó trước nhé (ví dụ: “Cây xoài là cây.”).' : `Mình chưa hiểu câu này. Mẫu gần nhất: “${m[0]}”, ví dụ: “${m[1]}”.` + (/\?\s*$/.test(cau) ? '' : ` Nếu đây là câu nói chuyện, bạn dạy mình cách đáp: Khi tôi nói “${cau.replace(/[.!]+$/, '')}” thì trả lời “…”.`) }
+  if (pt.viec) return { chu: 'Mình chưa biết vật được nói tới trong câu “Cách …”. Dạy mình vật đó trước nhé (ví dụ: “Cây xoài là cây.”).' }
+  const hoiCau = /\?\s*$/.test(cau), chu = !laKhach(kho)
+  const dayNoi = chu ? ` Bạn có thể dạy mình cách đáp: Khi tôi nói “${cau.replace(/[.!?]+$/, '')}” thì trả lời “…”.` : ''
+  // Câu nói chuyện (có xưng hô) mà không hiểu: nói thật, gợi ý câu mình hiểu được, không đưa mẫu kiến thức lạc đề.
+  if (coXungHo(cau)) return { chu: 'Mình chưa biết trả lời câu này. Mình hiểu tốt câu ngắn theo mẫu, như “Sẻ có bay không?”, “Huế ở đâu?”, hoặc phép tính như “15 nhân 7 bằng mấy?”. Gõ “Bạn làm được gì?” để xem thêm.' + dayNoi }
+  const m = goiY(cau, hoiCau)
+  return { chu: `Mình chưa hiểu câu này. Mẫu gần nhất: “${m[0]}”, ví dụ: “${m[1]}”.` + (hoiCau ? '' : dayNoi.replace(' Bạn có thể', ' Nếu đây là câu nói chuyện, bạn')) }
 }
 async function hieuCau(cau, choDoan = true) {
   const pt = phanTich(cau, (t) => kho.biet(t))
   if (pt.kieu === 'thieu_dau' || pt.kieu === 'chua_hieu' || pt.kieu === 'rong') {
+    // Câu trò chuyện nói khác mẫu ("bạn rành tiếng Việt hông"): so chữ với câu ví dụ, trả lời luôn.
+    const g = pt.kieu === 'chua_hieu' ? doanGiaoTiep(kho, cau, giongChu) : null
+    if (g) return g
     const d = choDoan && pt.kieu !== 'rong' && !pt.viec ? await thuDoan(cau) : null
+    if (d && d.gt) return dapTheoY(kho, d.gt)
     if (d && d.nho) { const sau = await hieuCau(d.nho, false); return { ...sau, chu: `(Hiểu là: “${d.nho}”)\n` + sau.chu } }
     if (d) return { chu: d.doan.ds.length > 1 ? 'Ý bạn là câu nào?' : `Ý bạn là: “${d.doan.cau}”${/\?$/.test(d.doan.cau) ? '' : '?'}`, doan: d.doan }
     return chuaHieu(cau, pt)
   }
   if (pt.kieu === 'day' || pt.kieu === 'ten_khac') return dayChu(pt)
   const r = hoi(kho, pt)
+  // Hỏi về chính NOVA ("bạn có biết hát không?") mà kho không có: đó là câu trò chuyện, không phải kiến thức thiếu
+  // (không gửi thầy AI). Đoán ý trò chuyện; không được thì nói thật mình hiểu được gì.
+  const chuNgu = String(pt.ve?.ct || pt.ct || '').toLowerCase()
+  if (r.chua_biet && /^(?:bạn|nova|cậu|em)$/.test(chuNgu)) {
+    const g = doanGiaoTiep(kho, cau, giongChu) || (choDoan ? await doanYB(cau, [], viDuGT()) : null)
+    if (g && g.gt) return dapTheoY(kho, g.gt)
+    if (g && g.chu) return g
+    return chuaHieu(cau, { kieu: 'chua_hieu' })
+  }
   if (r.chua_biet) {
     // Hỏi về tên NOVA chưa biết mà gần giống tên đã biết ("Tokyo" – "Tô-ky-ô"): hỏi lại ý.
     const d = choDoan ? await thuDoan(cau, true) : null
