@@ -2,7 +2,7 @@
 // Chạy trong Web Worker (worker.js) để suy luận không làm giật màn hình; máy không có Worker module thì chạy ngay trên trang.
 import { moKho, saoLuuNgay, daBenVung } from './luu.js'
 import { Kho, tv } from './kho.js'
-import { phanTich, goiY, cauCua, hoa, tenFn } from './ngon-ngu.js'
+import { phanTich, goiY, cauCua, hoa, tenFn, chuVoNghia } from './ngon-ngu.js'
 import { hoi, nguonChu } from './suy-luan.js'
 import { TEN_TT } from './chan-tri.js'
 import { GOI_GOC } from './goi-goc.js'
@@ -63,6 +63,8 @@ function goiChon(chon) {
 
 function dayChu(pt) {
   if (laKhach(kho)) return { chu: KHACH_CHU }
+  const la = chuVoNghia(pt, (t) => kho.biet(t))
+  if (la) return { chu: `Mình chưa hiểu từ “${la}”, nên chưa ghi nhớ câu này.`, ly_do: ['Mình chỉ ghi nhớ câu có nghĩa bằng tiếng Việt. Tên nước ngoài viết theo kiểu sách giáo khoa, ví dụ Pa-ri, Tô-ky-ô.'] }
   const nguon = { k: 'chu', cau: pt.cau }
   if (pt.kieu === 'ten_khac') {
     const r = hocCau(kho, pt, nguon)

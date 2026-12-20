@@ -11,6 +11,28 @@ export function thieuDau(s) {
   return chuan(s).toLowerCase().replace(/[?.,!]/g, '').split(' ').some((w) => KHONG_DAU.has(w))
 }
 
+// Chữ có nghĩa (chủ 20/12, "chỉ ghi nhớ câu có nghĩa"): mỗi chữ phải đọc được thành 1–4 âm tiết tiếng Việt
+// (phụ âm đầu + vần + âm cuối, bỏ dấu thanh). "gà", "quạt", "nghiêng", "tivi" (ti-vi), "Tô-ky-ô" được; "bla", "xyz" không.
+const AM_TIET = /^(?:ngh|ng|nh|ch|gh|gi|kh|ph|qu|th|tr|[bcdghklmnpqrstvx])?[aeiouy]{1,3}(?:ch|ng|nh|[cmnptiyou])?$/
+const bd = (w) => w.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/đ/g, 'd').replace(/Đ/g, 'd').toLowerCase()
+export function tuCoNghia(w) {
+  w = bd(w).replace(/[^a-z0-9]/g, '')
+  if (!w || /\d/.test(w)) return true
+  const di = (i, n) => i === w.length || (n < 4 && [...Array(Math.min(7, w.length - i))].some((_, j) => AM_TIET.test(w.slice(i, i + j + 1)) && di(i + j + 1, n + 1)))
+  return di(0, 0)
+}
+// Câu dạy: chữ vô nghĩa đầu tiên trong các tên (bỏ qua tên đã biết), không có thì null.
+export function chuVoNghia(pt, biet = () => false) {
+  const ten = []
+  const them = (v) => { if (v) { ten.push(v.ct, typeof v.dt === 'string' ? v.dt : ''); if (v.qh && !QH_CHUAN.has(v.qh) && !/^cách /.test(v.qh)) ten.push(v.qh) } }
+  them(pt.ve); (pt.dk || []).forEach(them); ten.push(pt.chinh || '', pt.phu || '')
+  for (const t of ten) {
+    if (!t || biet(t)) continue
+    for (const w of String(t).split(/[\s\-‐]+/)) if (w && !tuCoNghia(w)) return w.replace(/[.,!?]+$/, '')
+  }
+  return null
+}
+
 export const QH_CHUAN = new Set(['là', 'là một', 'có', 'ở', 'bằng', 'gây ra', 'trước', 'sau', 'lớn hơn',
   'nhỏ hơn', 'giống', 'trái với', 'dùng để', 'có bộ phận'])
 

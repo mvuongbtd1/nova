@@ -1,7 +1,7 @@
 // NOVA Lab – bài thử tự chấm cho giai đoạn 1–4. Chạy trong app (thẻ Lab) và trong kiểm thử (npm test).
 // Bài nào cần máy thật (tắt tab giữa lúc ghi, đo trên điện thoại, chủ chấm) thì ghi "cần máy thật".
 import { Kho, tv } from './kho.js'
-import { phanTich } from './ngon-ngu.js'
+import { phanTich, chuVoNghia } from './ngon-ngu.js'
 import { hoi } from './suy-luan.js'
 import { traLoiGiaoTiep, doanGiaoTiep, coXungHo } from './giao-tiep.js'
 import { hocBai, baoCaoHoc, cauHoiChoThay } from './thay-ai.js'
@@ -577,6 +577,13 @@ export const BAI = [
     ok(k.khoaCua('con người') !== k.khoaCua('người') && k.khoaCua('trái đất') !== k.khoaCua('đất'), 'gộp nhầm từ ghép')
     ok(!/hành tinh/.test(hoiCau(k, 'Đất là gì?').chu), 'đất bị hiểu là trái đất')
     return `${DUNG.length} câu hỏi có / không có từ chỉ loại đều hiểu; con người, trái đất không bị gộp`
+  } },
+  { gd: 'thêm', so: 21, ten: 'Chỉ ghi nhớ câu có nghĩa: chữ không đọc được thành âm tiết tiếng Việt (bla, xyz, Paris) thì không nhớ', chay() {
+    const k = moi()
+    const la = (c) => chuVoNghia(phanTich(c, (t) => k.biet(t)), (t) => k.biet(t))
+    for (const c of ['Bla bla xyz.', 'Xyz là bla.', 'Mèo có qwerty.', 'Paris là thành phố.', 'Nếu trời blo thì đường ướt.']) ok(la(c), `nhớ nhầm câu vô nghĩa “${c}”`)
+    for (const c of ['Gà là gia cầm.', 'Tivi là đồ điện.', 'Pa-ri là một thành phố.', 'Năm 1945, Việt Nam độc lập.', 'Nếu trời mưa thì đường ướt.', 'Thằn lằn là bò sát.', 'Chim bay.', 'Khí oxy giúp thở.']) ok(!la(c), `không nhớ câu có nghĩa “${c}” (chữ lạ: ${la(c)})`)
+    return '5 câu vô nghĩa không nhớ, 8 câu có nghĩa vẫn nhớ'
   } },
 ]
 

@@ -1,7 +1,7 @@
 // Service worker NOVA: cài ra màn hình và chạy được khi mất mạng (bộ não nằm trên máy).
 // Có mạng thì lấy bản mới nhất, mất mạng thì dùng bản đã giữ.
 'use strict'
-const KHO = 'nova-v14'
+const KHO = 'nova-v15'
 const TEP = ['./', 'index.html', 'app.js', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png',
   'loi/chan-tri.js', 'loi/ngon-ngu.js', 'loi/kho.js', 'loi/suy-luan.js', 'loi/to-mo.js', 'loi/lab.js', 'loi/luu.js', 'loi/goi-goc.js', 'loi/dong-co.js', 'loi/giao-tiep.js', 'loi/hoc.js', 'loi/thay-ai.js', 'loi/doan-y.js', 'loi/tinh-toan.js', 'loi/cach-noi.js', 'loi/tai-mieng.js', 'gop.html', 'worker.js']
 self.addEventListener('install', (e) => { e.waitUntil(caches.open(KHO).then((c) => c.addAll(TEP)).catch(() => {})); self.skipWaiting() })
