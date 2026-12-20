@@ -1,6 +1,7 @@
 // Kiểm thử thầy AI với AI giả và KV giả (không tốn hạn mức).
 import assert from 'node:assert/strict'
-import W, { chayCron, docJSON, maHoa, giaiMa } from '../src/index.js'
+import W, { chayCron, docJSON, maHoa, giaiMa, goiAI, AI_SOAN, AI_CHAM } from '../src/index.js'
+import { motLoNoi, novaHieu } from '../src/noi.js'
 import { hopLe, traLoiCho } from '../src/loc.js'
 
 let ok = 0
@@ -132,5 +133,33 @@ await t('người góp xóa mã khóa = thôi góp, vẫn còn tên trên bảng
   assert.equal(c.tat, true); assert.ok(!c.khoa)
   const v = await (await goi('/vinh-danh')).json(); assert.equal(v.ds[0].dang_gop, false); assert.equal(v.ds[0].cau, 2)
   const r = await chayCron(env, 3, fetchGia); assert.equal(r.bo_qua, 'het_han_muc')
+})
+
+// ---------- dạy cách nói ----------
+await t('lô cách nói: lọc khuôn bằng mã NOVA, giám khảo chấm, phỏng vấn đo tỉ lệ hiểu', async () => {
+  const kv2 = new Map()
+  const env2 = { KHO: { async get(k, kieu) { const v = kv2.get(k); return v == null ? null : kieu === 'json' ? JSON.parse(v) : v }, async put(k, v) { kv2.set(k, v) } } }
+  const AI2 = { async run(m, x) {
+    if (m.includes('gpt')) return { usage: { neurons: 60 }, choices: [{ message: { content: JSON.stringify({
+      khuon_hoi: [{ y: '{X} có {Y} không', noi: ['{X} {Y} được hông', '{X} biết {Y} không', 'chim bay được hông', '{X} {Y}', '{X} sai {Y} không'] }, { y: '{X} ở đâu', noi: ['{X} nằm chỗ nào'] }],
+      khuon_dap: [{ loai: 'co', khuon: ['Đúng vậy, {cau} đó', 'Có lẽ {cau}', 'Có chứ, {cau}'] }],
+      gv: [{ y: 'tieng_viet', cau: ['bạn có rành tiếng Việt chứ', 'bạn hiểu tiếng Việt không'] }],
+      sua: [], phong_van: ['Sẻ có bay không?', 'Con sẻ bay được hông?', 'Huế nằm chỗ nào?', 'Bạn khỏe không?'] }) } }] }
+    const ds = [...x.messages[0].content.matchAll(/^\d+\. A: .+ \| B: (.+)$/gm)].map((a) => a[1])
+    return { usage: { neurons: 5 }, choices: [{ message: { content: JSON.stringify(ds.map((c) => (/sai/.test(c) ? 'S' : 'Đ'))) } }] }
+  } }
+  const tt = { gan: { 0: ['Sẻ là chim.'] } }, dem = { neuron: 0 }
+  const r = await motLoNoi(env2, tt, dem, AI2, { goiAI, docJSON, AI_SOAN, AI_CHAM })
+  assert.deepEqual(r.bai.khuon_hoi.map((x) => x.noi), ['{X} {Y} được hông', '{X} biết {Y} không', '{X} nằm chỗ nào'])
+  assert.deepEqual(r.bai.khuon_dap.map((x) => x.khuon), ['Đúng vậy, {cau} đó', 'Có chứ, {cau}'])
+  assert.deepEqual(r.bai.gv.map((x) => x.noi), ['bạn có rành tiếng Việt chứ'])
+  assert.equal(r.noi.pv_hoi, 4); assert.equal(r.noi.pv_hieu, 2) // "Con sẻ bay được hông?", "Huế nằm chỗ nào?" chưa hiểu
+  assert.deepEqual(tt.pv_chua.sort(), ['Con sẻ bay được hông?', 'Huế nằm chỗ nào?'])
+  const K = JSON.parse(kv2.get('khuon'))
+  assert.ok(novaHieu('Con sẻ bay được hông?', K) && novaHieu('Huế nằm chỗ nào?', K), 'học khuôn rồi vẫn chưa hiểu')
+  // lần sau không lặp khuôn cũ
+  const r2 = await motLoNoi(env2, tt, dem, AI2, { goiAI, docJSON, AI_SOAN, AI_CHAM })
+  assert.equal(r2.bai.khuon_hoi.length + r2.bai.khuon_dap.length + r2.bai.gv.length, 0)
+  assert.equal(r2.noi.pv_hieu, 4)
 })
 console.log(`Xong: ${ok} bài đạt`)

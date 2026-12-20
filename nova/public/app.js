@@ -312,7 +312,7 @@ async function hocThay(baoNgay) {
     const r = await goi('dongBoThay')
     if (r.tat) ketQuaHoc = 'Đang tắt học từ thầy AI.'
     else if (r.loi) ketQuaHoc = `Chưa nối được thầy AI (${r.loi}). Có mạng sẽ học tiếp.`
-    else ketQuaHoc = r.bai ? `Vừa học ${r.bai} bài: ${r.moi} câu mới, ${r.them} câu thêm bằng chứng${r.tra_loi ? `, giải ${r.tra_loi} thắc mắc` : ''}${r.mau_thuan ? `, ${r.mau_thuan} chỗ khác ý (${r.theo_thay} theo thầy, ${r.theo_chu} theo bạn)` : ''}.` : 'Chưa có bài mới (thầy soạn bài mỗi 15 phút).'
+    else ketQuaHoc = r.bai ? `Vừa học ${r.bai} bài: ${r.moi} câu mới, ${r.them} câu thêm bằng chứng${r.cach_noi ? `, ${r.cach_noi} cách nói` : ''}${r.tra_loi ? `, giải ${r.tra_loi} thắc mắc` : ''}${r.mau_thuan ? `, ${r.mau_thuan} chỗ khác ý (${r.theo_thay} theo thầy, ${r.theo_chu} theo bạn)` : ''}.` : 'Chưa có bài mới (thầy soạn bài mỗi 15 phút).'
   } catch (e) { ketQuaHoc = 'Lỗi học: ' + e.message } finally { dangHoc = false }
   if (baoNgay || theDangMo() === 't-hoc') ve()
 }
@@ -344,6 +344,13 @@ async function veHoc() {
   document.querySelectorAll('#cdThay button').forEach((b) => b.classList.toggle('hien', (b.dataset.v === '1') === cd.thay_bat))
   document.querySelectorAll('#cdHuan button').forEach((b) => b.classList.toggle('hien', (b.dataset.v === '1') === cd.huan_luyen))
   document.querySelectorAll('#cdDoan button').forEach((b) => b.classList.toggle('hien', (b.dataset.v === '1') === cd.doan_y_ai))
+  // Cách nói: tỉ lệ hiểu câu nói tự nhiên (thầy AI phỏng vấn) + số khuôn trên máy này.
+  const ngNoi = th && th.ngay ? Object.keys(th.ngay).sort().map((d) => [d, th.ngay[d].noi]).filter((x) => x[1] && x[1].pv_hoi) : []
+  const pt = (n) => Math.round((n.pv_hieu / n.pv_hoi) * 100)
+  const cn = bc.cach_noi
+  $('cachNoi').innerHTML = (ngNoi.length ? `<div>Hiểu câu nói tự nhiên: <b>${pt(ngNoi.at(-1)[1])}%</b> <span class="mo">(${ten7(ngNoi.at(-1)[0])}, ${ngNoi.at(-1)[1].pv_hoi} câu thầy hỏi thử)</span></div>` + (ngNoi.length > 1 ? `<div class="mo">Các ngày trước: ${ngNoi.slice(0, -1).map(([d, n]) => `${ten7(d)} ${pt(n)}%`).join(' · ')}</div>` : '') : '<div class="mo">Thầy chưa hỏi thử hôm nay.</div>')
+    + `<div style="margin-top:4px">Trên máy này: <b>${cn.kh}</b> cách hỏi · <b>${cn.kd}</b> cách trả lời · <b>${cn.gv}</b> câu trò chuyện</div>`
+    + (th && th.cach_noi && th.cach_noi.chua_hieu.length ? `<div class="mo" style="margin-top:4px">Câu NOVA còn chưa hiểu (thầy đang dạy): ${th.cach_noi.chua_hieu.map((c) => '“' + thoat(c) + '”').join(', ')}</div>` : '')
   veVinhDanh()
   $('lanHoc').textContent = (cd.lan_cuoi ? `Lần học gần nhất: ${new Date(cd.lan_cuoi.luc).toLocaleString('vi-VN')}. ` : '') + ketQuaHoc
 }

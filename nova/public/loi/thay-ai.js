@@ -4,6 +4,8 @@
 // Chế độ "Đang huấn luyện" (mặc định bật): thầy nói khác điều đã biết thì theo thầy. Tắt: theo điều chủ dạy.
 import { phanTich } from './ngon-ngu.js'
 import { hocCau } from './hoc.js'
+import { chuanKhuon, khuonHoiHopLe, khuonDapHopLe } from './cach-noi.js'
+import { chuanGT, GIAO_TIEP_GOC } from './giao-tiep.js'
 
 export const THAY_URL = 'https://nova-thay.nguyenkhoibtd.workers.dev'
 export const NGUON_THAY = [{ k: 'thay', ten: 'gpt' }, { k: 'thay', ten: 'gemma' }]
@@ -19,7 +21,7 @@ export function cauHoiChoThay(kho) {
 const NGUON_CHU = new Set(['chu', 'chu_xn'])
 // Học một bài thầy gửi. Trả về số liệu { moi, them, da_biet, mau_thuan, theo_thay, theo_chu, tra_loi, khong_hieu }.
 export function hocBai(kho, bai, huanLuyen = kho.cauHinh('huan_luyen', true)) {
-  const kq = { moi: 0, them: 0, da_biet: 0, mau_thuan: 0, theo_thay: 0, theo_chu: 0, tra_loi: 0, khong_hieu: 0 }
+  const kq = { moi: 0, them: 0, da_biet: 0, mau_thuan: 0, theo_thay: 0, theo_chu: 0, tra_loi: 0, khong_hieu: 0, cach_noi: 0 }
   kho.giaoDich(`Thầy AI dạy: ${bai.chu_de || ''} (bài ${bai.seq})`, () => {
     const ds = [...(bai.cau || []).map((c) => [c, null]), ...(bai.tra_loi || []).flatMap((t) => (t.cau || []).map((c) => [c, t.hoi]))]
     const moiP = []
@@ -48,6 +50,21 @@ export function hocBai(kho, bai, huanLuyen = kho.cauHinh('huan_luyen', true)) {
       for (const c of kho.tatCa('ch:')) if (!c.xong && c.cau.trim() === t.hoi) { kho.dat('ch:' + c.id, { ...c, xong: true, thay: true }, 'câu chưa trả lời', 'thầy AI đã trả lời', 'thay'); co = true }
       for (const q of kho.tatCa('tm:')) if (q.tt === 'cho' && q.cau.trim() === t.hoi) { kho.dat('tm:' + q.id, { ...q, tt: 'da_tra_loi', tra_loi: 'thay' }, 'thắc mắc', 'thầy AI trả lời', 'thay'); co = true }
       if (co) kq.tra_loi++
+    }
+    // Cách nói (khuôn hỏi, khuôn đáp, câu trò chuyện nói khác): kiểm tra lại trên máy rồi mới nhớ.
+    for (const x of bai.khuon_hoi || []) {
+      const h = khuonHoiHopLe(x.noi, x.y); if (!h) continue
+      const k = 'kh:' + chuanKhuon(h.noi.replace(/\{([XY])\}/g, '@$1'))
+      if (!kho.lay(k)) { kho.dat(k, { noi: h.noi, y: h.y, loai: h.loai, luc: kho.gio() }, 'cách hỏi', `“${h.noi}” = “${h.y}”`, 'thay'); kq.cach_noi++ }
+    }
+    for (const x of bai.khuon_dap || []) {
+      const h = khuonDapHopLe(x.loai, x.khuon); if (!h) continue
+      const k = 'kd:' + h.loai + ':' + h.khuon
+      if (!kho.lay(k)) { kho.dat(k, { loai: h.loai, khuon: h.khuon, luc: kho.gio() }, 'cách đáp', h.thu, 'thay'); kq.cach_noi++ }
+    }
+    for (const x of bai.gv || []) {
+      const n = chuanGT(x.noi); if (!n || !GIAO_TIEP_GOC.some((g) => g.y === x.y)) continue
+      if (!kho.lay('gv:' + n)) { kho.dat('gv:' + n, { noi: String(x.noi).slice(0, 120), y: x.y, luc: kho.gio() }, 'cách nói trò chuyện', `“${x.noi}” = ${x.y}`, 'thay'); kq.cach_noi++ }
     }
     kho.datCauHinh('thay_tu', Math.max(kho.cauHinh('thay_tu', 0), bai.seq || 0))
   })

@@ -168,7 +168,9 @@ const VI_DU = {
 }
 // Câu có xưng hô (bạn / NOVA / tôi / mình…) mới được đoán là câu trò chuyện: câu hỏi kiến thức không bị bắt nhầm.
 export const coXungHo = (s) => /(?:^|\s)(?:bạn|nova|cậu|em|tôi|mình|tớ)(?:\s|$)/.test(chuanGT(s))
-export const viDuGT = () => Object.entries(VI_DU).flatMap(([y, ds]) => ds.map((cau) => ({ y, cau })))
+export { VI_DU }
+// kho: thêm câu trò chuyện nói khác đã học từ thầy ('gv:').
+export const viDuGT = (kho) => [...Object.entries(VI_DU).flatMap(([y, ds]) => ds.map((cau) => ({ y, cau }))), ...(kho ? kho.tatCa('gv:').filter(Boolean).map((g) => ({ y: g.y, cau: g.noi })) : [])]
 export function dapTheoY(kho, y, ngay = new Date()) {
   const g = GIAO_TIEP_GOC.find((x) => x.y === y)
   return g ? { chu: dien(chon(g.dap), kho, ngay), giao_tiep: y } : null
@@ -181,7 +183,7 @@ const deSo = (s) => SO_CHU.reduce((x, [m, t]) => x.replace(m, t), ' ' + chuanGT(
 export function doanGiaoTiep(kho, cau, giong, ngay = new Date()) {
   if (!coXungHo(cau)) return null
   const k = deSo(cau)
-  const xep = viDuGT().map((v) => ({ ...v, d: giong(k, deSo(v.cau)) })).sort((a, b) => b.d - a.d)
+  const xep = viDuGT(kho).map((v) => ({ ...v, d: giong(k, deSo(v.cau)) })).sort((a, b) => b.d - a.d)
   const a = xep[0], b = xep.find((x) => x.y !== a.y)
   if (!a || a.d < 0.75 || (b && a.d - b.d < 0.05)) return null
   return dapTheoY(kho, a.y, ngay)
@@ -260,6 +262,8 @@ function khop(kho, k, ngay) {
   if (!k) return null
   const day = kho.lay('gt:' + k)
   if (day) return { chu: dien(chon(day.dap), kho, ngay), giao_tiep: 'chu_day' }
+  const gv = kho.lay('gv:' + k)
+  if (gv) { const g = GIAO_TIEP_GOC.find((x) => x.y === gv.y); if (g) return { chu: dien(chon(g.dap), kho, ngay), giao_tiep: g.y } }
   for (const g of GIAO_TIEP_GOC) if (g.mau.some((r) => r.test(k))) return { chu: dien(chon(g.dap), kho, ngay), giao_tiep: g.y }
   return null
 }

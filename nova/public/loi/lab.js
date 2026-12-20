@@ -8,6 +8,7 @@ import { hocBai, baoCaoHoc, cauHoiChoThay } from './thay-ai.js'
 import { ghiCauChuaBiet } from './to-mo.js'
 import { doanYA, chonTheoNghia, boDau, giongChu } from './doan-y.js'
 import { tinhToan } from './tinh-toan.js'
+import { apKhuon, noiDap, dungMach, LOAI_DAP } from './cach-noi.js'
 import { timKhoangTrong, capNhatThacMac, thacMacDangHien, traLoiThacMac, ketHop, thuNghiem, loaiSuy, loaiSuyQuanHe, chuyenPhuongPhap, GIOI_HAN, donKhoYTuong } from './to-mo.js'
 
 function ok(dk, ly) { if (!dk) throw new Error(ly || 'sai') }
@@ -527,6 +528,29 @@ export const BAI = [
     k.datCauHinh('vai', 'khach')
     ok(!/Dạy mình|Khi tôi nói/.test(traLoiGiaoTiep(k, 'Bạn làm được gì?').chu), 'máy khách vẫn thấy gợi ý dạy')
     return `${Object.keys(thu).length} câu hỏi về NOVA, 3 cách nói khác mẫu đoán đúng, 4 câu kiến thức không bị bắt nhầm, khách không thấy gợi ý dạy`
+  } },
+  { gd: 'thêm', so: 18, ten: 'Cách nói: thầy dạy khuôn hỏi, khuôn đáp, câu trò chuyện; khuôn sai bị loại; trả lời giữ mức chắc chắn; nhớ mạch chuyện (nó, còn X thì sao)', chay() {
+    const k = moi()
+    const r = hocBai(k, { seq: 1, cau: [], khuon_hoi: [{ noi: '{X} {Y} được hông', y: '{X} có {Y} không' }, { noi: '{X} nằm chỗ nào', y: '{X} ở đâu' }, { noi: '{X} hông', y: '{X} có {Y} không' }, { noi: '{X} có {Y} không', y: '{X} có {Y} không' }],
+      khuon_dap: [{ loai: 'co', khuon: 'Đúng vậy, {cau} đó' }, { loai: 'co', khuon: 'Có lẽ {cau}' }, { loai: 'co_le', khuon: 'Chắc chắn {cau}' }, { loai: 'co_le', khuon: 'Đúng vậy, có lẽ {cau}' }, { loai: 'co_le', khuon: 'Hình như {cau}' }],
+      gv: [{ noi: 'bạn có rành tiếng Việt chứ', y: 'tieng_viet' }, { noi: 'linh tinh', y: 'khong_co_y' }] }, true)
+    ok(r.cach_noi === 5, `nhớ ${r.cach_noi} cách nói (mong 5: 2 khuôn hỏi, 2 khuôn đáp, 1 câu trò chuyện; còn lại sai phải bị loại)`)
+    ok(k.tatCa('kh:').length === 2 && k.tatCa('kd:').length === 2 && k.tatCa('gv:').length === 1, 'số khuôn trong kho sai')
+    const biet = (x) => ['chim cánh cụt', 'huế'].includes(x)
+    ok(apKhuon(k.tatCa('kh:'), 'Chim cánh cụt bơi được hông?', biet)[0] === 'Chim cánh cụt có bơi không?', 'khuôn hỏi không dịch được câu')
+    ok(apKhuon(k.tatCa('kh:'), 'Huế nằm chỗ nào ạ', biet)[0] === 'Huế ở đâu?', 'khuôn “nằm chỗ nào” sai')
+    ok(!apKhuon(k.tatCa('kh:'), 'Sẻ có bay không?', biet).length, 'câu mẫu gốc bị dịch thừa')
+    const dap = new Set(); for (let i = 0; i < 40; i++) dap.add(noiDap(k, 'co', 'sẻ có cánh', 'Có. Sẻ có cánh.'))
+    ok(dap.has('Đúng vậy, sẻ có cánh đó.') && dap.has('Có. Sẻ có cánh.'), 'không có nhiều cách trả lời: ' + [...dap].join(' | '))
+    for (let i = 0; i < 20; i++) ok(!/hình như|có lẽ/i.test(noiDap(k, 'co', 'sẻ có cánh', 'Có. Sẻ có cánh.')), 'câu chắc chắn lại rào đón')
+    ok(/Hình như/.test([...new Set(Array.from({ length: 40 }, () => noiDap(k, 'co_le', 'dơi có cánh', 'Có lẽ có: dơi có cánh')))].join('|')), 'câu chưa chắc không dùng khuôn rào đón')
+    ok(Object.keys(LOAI_DAP).length === 5, 'thiếu loại đáp')
+    const t = traLoiGiaoTiep(k, 'bạn có rành tiếng Việt chứ')
+    ok(t && /hiểu tiếng Việt/.test(t.chu), 'câu trò chuyện thầy dạy không hiểu: ' + (t && t.chu))
+    const mach = { ct: 'sẻ', cau: 'Sẻ có bay không?' }
+    const MC = [['Còn gà thì sao?', 'Gà có bay không?'], ['Thế còn đà điểu?', 'Đà điểu có bay không?'], ['Nó có cánh không?', 'Sẻ có cánh không?'], ['Thế giới là gì?', 'Thế giới là gì?'], ['Chúng ta là gì?', 'Chúng ta là gì?'], ['Họ hàng là gì?', 'Họ hàng là gì?']]
+    for (const [c, mong] of MC) ok(dungMach(c, mach) === mong, `mạch chuyện “${c}” → ${dungMach(c, mach)} (mong: ${mong})`)
+    return '2 khuôn hỏi + 2 khuôn đáp + 1 câu trò chuyện nhớ được, 6 khuôn sai bị loại, câu chắc không rào đón, ' + MC.length + ' câu mạch chuyện đúng'
   } },
 ]
 

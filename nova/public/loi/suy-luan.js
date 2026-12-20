@@ -4,6 +4,7 @@
 // Ngân sách: 2.000 bước, sâu 5, 300 ms, bỏ nhánh c < 0,2.
 import { suyDien, tuongTu, quyNap, gop, kyVong, chuTin, BAC, TEN_BAC, TEN_TT } from './chan-tri.js'
 import { tv, khoaBoBa } from './kho.js'
+import { noiDap } from './cach-noi.js'
 import { khoa, cauCua, hoa, QH_CHUAN, tenFn } from './ngon-ngu.js'
 
 export const NGAN_SACH = { buoc: 2000, sau: 5, ms: 300, san: 0.2 }
@@ -292,7 +293,7 @@ const tinDoan = (r) => `${chuTin(r.c)}, c = ${r.c.toFixed(2)}`
 export function cauKetQua(D, t, r) {
   const T = tenOf(D)
   const cau = cauCua({ ...t, phu: false }, T)
-  if (!r) return { chu: `Mình chưa biết ${cau} hay không.`, tt: 'chua_biet' }
+  if (!r) return { chu: noiDap(D, 'chua_biet', cau, `Mình chưa biết ${cau} hay không.`), tt: 'chua_biet' }
   if (r.luat === 'mau_thuan') {
     const [a, b] = r.mau_thuan
     return { chu: `Có hai nguồn nói khác nhau: “${hoa(cauCua({ ...a, phu: !dung(a) }, T))}” (${nguonChu(a)}) và “${hoa(cauCua({ ...b, phu: !dung(b) }, T))}” (${nguonChu(b)}).`, tt: 'mau_thuan', chon: r.cx ? { cx: r.cx.id, a, b } : null }
@@ -304,8 +305,9 @@ export function cauKetQua(D, t, r) {
   else {
     const dap = nhan === 'co' ? 'có' : 'không'
     const khang = cauCua({ ...t, phu: nhan === 'khong' }, T)
-    if (r.tt === 'da_xac_minh') chu = `${hoa(dap)}. ${hoa(khang)}.`
-    else if (r.tt === 'chua_chac') chu = `Có lẽ ${dap}: ${khang} (${tinDoan(r)}).`
+    // Cách nói học từ thầy (khuôn đáp) được chọn ngẫu nhiên, nhưng luôn giữ đúng mức chắc chắn.
+    if (r.tt === 'da_xac_minh') chu = noiDap(D, nhan, khang, `${hoa(dap)}. ${hoa(khang)}.`)
+    else if (r.tt === 'chua_chac') chu = `${noiDap(D, nhan === 'co' ? 'co_le' : 'co_le_khong', khang, `Có lẽ ${dap}: ${khang}`).replace(/[.!]+$/, '')} (${tinDoan(r)}).`
     else chu = `Mình đoán là ${dap}, chưa kiểm chứng: ${khang} (${tinDoan(r)}).`
   }
   if (r.tranh_cai) chu += ' Có nguồn nói ngược lại, nhưng yếu hơn hẳn.'
