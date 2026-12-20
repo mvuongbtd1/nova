@@ -35,11 +35,11 @@ async function moTrang(b, url) {
   const pg = await ctx.newPage()
   for (const p of ctx.pages()) if (p !== pg) await p.close().catch(() => {})
   await pg.goto(url)
-  await pg.waitForFunction(() => /mệnh đề/.test(document.getElementById('trangThai').textContent) || document.getElementById('man-chan'), null, { timeout: 30000 })
+  await pg.waitForFunction(() => document.getElementById('trangThai').dataset.soMd !== undefined || document.getElementById('man-chan'), null, { timeout: 30000 })
   // Còn tab nào giữ bộ não thì giành (đúng như chủ bấm "Dùng NOVA ở tab này").
   if (await pg.$('#man-chan')) {
     await pg.click('#man-chan button')
-    await pg.waitForFunction(() => /mệnh đề/.test(document.getElementById('trangThai').textContent), null, { timeout: 30000 })
+    await pg.waitForFunction(() => document.getElementById('trangThai').dataset.soMd !== undefined, null, { timeout: 30000 })
   }
   return pg
 }

@@ -20,7 +20,9 @@ function goi(ten, ...args) {
 function capNhatTom(t) {
   if (!t) return
   TOM = t
-  $('trangThai').textContent = `${t.soMd} mệnh đề · chạy trên máy${worker ? '' : ' (không có Worker)'}` + (t.loiLuu ? ' · lỗi lưu!' : '')
+  // Tiêu đề gọn một hàng (chủ 20/12): chỉ báo khi có trục trặc.
+  $('trangThai').dataset.soMd = t.soMd // bộ não đã mở (bài thử tat-tab đợi dấu này)
+  $('trangThai').textContent = [worker ? '' : 'không có Worker', t.loiLuu ? 'lỗi lưu!' : ''].filter(Boolean).join(' · ')
   $('chamThac').textContent = t.soThac; $('chamThac').style.display = t.soThac ? 'block' : 'none'
   if (t.khach !== undefined) $('nutHuan').hidden = !!t.khach
   if (t.khach !== undefined && t.khach !== laKhach) {
@@ -93,7 +95,7 @@ async function batDau() {
   // Link có ?vai=chu: máy của chủ (được dạy). Máy mới mở link thường là máy khách: chỉ hỏi.
   const chu = new URLSearchParams(location.search).get('vai') === 'chu'
   if (chu) history.replaceState(null, '', location.pathname)
-  $('trangThai').textContent = 'đang mở bộ não (lần đầu tải não từ mây, chờ chút)…'
+  $('trangThai').textContent = 'đang mở bộ não…'
   capNhatTom(await goi('mo', { chu }))
   san = true
   ve()
@@ -400,8 +402,8 @@ async function chep(chu) {
 const LINK_NOVA = 'https://nova.mvuongweb.online/'
 $('chepLink').addEventListener('click', async () => {
   const ok = await chep(LINK_NOVA)
-  const b = $('chepLink'); b.textContent = ok ? '✓ Đã chép' : LINK_NOVA
-  setTimeout(() => { b.textContent = '📋 Chép link' }, ok ? 1500 : 6000)
+  const b = $('chepLink'); b.textContent = ok ? '✓ Đã chép' : 'Lỗi chép'
+  setTimeout(() => { b.textContent = '📋 Chép' }, ok ? 1500 : 6000)
 })
 
 // ---------- Huấn luyện bằng giáo án (chỉ máy của chủ) ----------

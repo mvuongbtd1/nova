@@ -15,10 +15,10 @@
   html, body { margin: 0; height: 100%; }
   body { font: 15px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; background: var(--nen); color: var(--chu);
     display: flex; flex-direction: column; }
-  header { background: var(--chinh); color: #fff; padding: 10px 14px; display: flex; align-items: center; gap: 10px; }
+  header { background: var(--chinh); color: #fff; padding: 8px 12px; display: flex; align-items: center; gap: 8px; flex-wrap: nowrap; }
   header b { font-size: 18px; letter-spacing: .5px; }
-  header small { opacity: .8; font-size: 12px; flex: 1; min-width: 0; }
-  #chepLink, .nut-dau { font: inherit; font-size: 12px; border: 1px solid rgba(255,255,255,.5); background: rgba(255,255,255,.12); color: #fff; border-radius: 14px; padding: 4px 10px; white-space: nowrap; }
+  header small { opacity: .8; font-size: 11px; flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  #chepLink, .nut-dau { font: inherit; font-size: 12px; border: 1px solid rgba(255,255,255,.5); background: rgba(255,255,255,.12); color: #fff; border-radius: 12px; padding: 3px 9px; white-space: nowrap; flex: none; }
   main { flex: 1; overflow: auto; -webkit-overflow-scrolling: touch; }
   .trang { display: none; padding: 12px; max-width: 720px; margin: 0 auto; }
   .trang.hien { display: block; }
@@ -85,7 +85,7 @@
 </style>
 </head>
 <body>
-<header><b>NOVA</b><small id="trangThai">đang mở bộ não…</small><button id="nutHuan" class="nut-dau" hidden>🎓 Huấn luyện</button><button id="chepLink" title="Chép link NOVA để gửi cho người khác">📋 Chép link</button></header>
+<header><b>NOVA</b><small id="trangThai">đang mở bộ não…</small><button id="nutHuan" class="nut-dau" hidden>🎓 Huấn luyện</button><button id="chepLink" title="Chép link NOVA để gửi cho người khác">📋 Chép</button></header>
 <main>
   <section class="trang hien" id="t-chat">
     <div id="dong"></div>
