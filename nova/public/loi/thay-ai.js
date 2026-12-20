@@ -9,6 +9,8 @@ import { chuanGT, GIAO_TIEP_GOC } from './giao-tiep.js'
 
 export const THAY_URL = 'https://nova-thay.nguyenkhoibtd.workers.dev'
 export const NGUON_THAY = [{ k: 'thay', ten: 'gpt' }, { k: 'thay', ten: 'gemma' }]
+// Giáo án chủ nạp (AI bên ngoài soạn, gemma chấm): vẫn là hai nguồn thầy, "đã xác minh".
+export const NGUON_NGOAI = [{ k: 'thay', ten: 'AI ngoài' }, { k: 'thay', ten: 'gemma' }]
 
 // Câu hỏi gửi thầy: câu chủ hỏi mà NOVA chưa trả lời được + câu NOVA đang thắc mắc (dạng có/không hoặc cần gõ).
 export function cauHoiChoThay(kho) {
@@ -22,15 +24,16 @@ const NGUON_CHU = new Set(['chu', 'chu_xn'])
 // Học một bài thầy gửi. Trả về số liệu { moi, them, da_biet, mau_thuan, theo_thay, theo_chu, tra_loi, khong_hieu }.
 export function hocBai(kho, bai, huanLuyen = kho.cauHinh('huan_luyen', true)) {
   const kq = { moi: 0, them: 0, da_biet: 0, mau_thuan: 0, theo_thay: 0, theo_chu: 0, tra_loi: 0, khong_hieu: 0, cach_noi: 0 }
-  kho.giaoDich(`Thầy AI dạy: ${bai.chu_de || ''} (bài ${bai.seq})`, () => {
+  const NG = bai.nguon === 'ngoai' ? NGUON_NGOAI : NGUON_THAY
+  kho.giaoDich(bai.nguon === 'ngoai' ? `Giáo án: ${bai.chu_de || ''}` : `Thầy AI dạy: ${bai.chu_de || ''} (bài ${bai.seq})`, () => {
     const ds = [...(bai.cau || []).map((c) => [c, null]), ...(bai.tra_loi || []).flatMap((t) => (t.cau || []).map((c) => [c, t.hoi]))]
     const moiP = []
     for (const [cau] of ds) {
       const pt = phanTich(cau, (t) => kho.biet(t))
       if (pt.kieu !== 'day' && pt.kieu !== 'ten_khac') { kq.khong_hieu++; continue }
-      if (pt.kieu === 'ten_khac') { const r = hocCau(kho, pt, { ...NGUON_THAY[0], cau }); r.ket === 'da_biet' ? kq.da_biet++ : kq.moi++; continue }
-      const r1 = hocCau(kho, pt, { ...NGUON_THAY[0], cau })
-      const r2 = hocCau(kho, pt, { ...NGUON_THAY[1], cau })
+      if (pt.kieu === 'ten_khac') { const r = hocCau(kho, pt, { ...NG[0], cau }); r.ket === 'da_biet' ? kq.da_biet++ : kq.moi++; continue }
+      const r1 = hocCau(kho, pt, { ...NG[0], cau })
+      const r2 = hocCau(kho, pt, { ...NG[1], cau })
       if (r1.ket === 'moi' || r1.ket === 'mau_thuan') kq.moi++
       else if (r1.ket === 'them_bang_chung' || r2.ket === 'them_bang_chung') kq.them++
       else kq.da_biet++

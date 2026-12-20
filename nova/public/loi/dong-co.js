@@ -12,6 +12,7 @@ import { traLoiGiaoTiep, coXungHo, viDuGT, dapTheoY, doanGiaoTiep } from './giao
 import { apKhuon, dungMach } from './cach-noi.js'
 import { tinhToan } from './tinh-toan.js'
 import { taiHopLe, miengHopLe } from './tai-mieng.js'
+import { locGiaoAn } from './huan-luyen.js'
 
 import { hocCau } from './hoc.js'
 import { THAY_URL, cauHoiChoThay, hocBai, baoCaoHoc } from './thay-ai.js'
@@ -356,6 +357,8 @@ export const API = {
     try { const r = await fetch(THAY_URL + '/bao-cao'); if (r.ok) bc.thay = await r.json() } catch (e) { bc.thay = null }
     return bc
   },
+  // Huấn luyện bằng giáo án: lọc trên máy (không tốn lượt) trước khi gửi vào hàng chờ của thầy AI.
+  locGiaoAn(chu) { return locGiaoAn(kho, chu) },
   async caiDatThay(ten, bat) { if (ten === 'thay_bat' || ten === 'huan_luyen' || ten === 'doan_y_ai' || ten === 'tai_mieng') { kho.datCauHinh(ten, !!bat); await kho.choLuu() } return true },
 
   lab() { return chayLab().map((r) => ({ gd: r.gd, so: r.so, ten: r.ten, ket: r.ket, ghi: r.ghi, ms: r.ms ?? null })) },

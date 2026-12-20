@@ -18,7 +18,7 @@
   header { background: var(--chinh); color: #fff; padding: 10px 14px; display: flex; align-items: center; gap: 10px; }
   header b { font-size: 18px; letter-spacing: .5px; }
   header small { opacity: .8; font-size: 12px; flex: 1; min-width: 0; }
-  #chepLink { font: inherit; font-size: 12px; border: 1px solid rgba(255,255,255,.5); background: rgba(255,255,255,.12); color: #fff; border-radius: 14px; padding: 4px 10px; white-space: nowrap; }
+  #chepLink, .nut-dau { font: inherit; font-size: 12px; border: 1px solid rgba(255,255,255,.5); background: rgba(255,255,255,.12); color: #fff; border-radius: 14px; padding: 4px 10px; white-space: nowrap; }
   main { flex: 1; overflow: auto; -webkit-overflow-scrolling: touch; }
   .trang { display: none; padding: 12px; max-width: 720px; margin: 0 auto; }
   .trang.hien { display: block; }
@@ -85,7 +85,7 @@
 </style>
 </head>
 <body>
-<header><b>NOVA</b><small id="trangThai">đang mở bộ não…</small><button id="chepLink" title="Chép link NOVA để gửi cho người khác">📋 Chép link</button></header>
+<header><b>NOVA</b><small id="trangThai">đang mở bộ não…</small><button id="nutHuan" class="nut-dau" hidden>🎓 Huấn luyện</button><button id="chepLink" title="Chép link NOVA để gửi cho người khác">📋 Chép link</button></header>
 <main>
   <section class="trang hien" id="t-chat">
     <div id="dong"></div>
@@ -172,6 +172,22 @@
       <div class="mo" style="margin-top:4px">Bật thì AI giúp NOVA nghe câu nói tự nhiên và nói lại câu trả lời cho trôi chảy. NOVA vẫn là bộ não: AI không được thêm điều NOVA không biết, không đổi có / không, không đổi mức chắc chắn (sai thì NOVA dùng lời của mình). Chạm vào câu trả lời để xem lời gốc của NOVA.</div>
       <div class="mo" style="margin-top:4px">NOVA không hiểu câu bạn gõ thì đoán ý: trước hết so chữ ngay trên máy; chưa ra mới gửi riêng câu đó lên AI so nghĩa. Đoán xong luôn hỏi lại “Ý bạn là …?”, bạn bấm Đúng mới tính.</div>
       <div class="mo" id="lanHoc" style="margin-top:8px"></div>
+    </div>
+  </section>
+
+  <section class="trang" id="t-huan">
+    <div class="the">
+      <h3>🎓 Huấn luyện bằng giáo án</h3>
+      <div class="mo">1. Gõ chủ đề, bấm “Chép yêu cầu”, dán sang ChatGPT / Gemini / Claude. 2. Chép các câu AI đó soạn, dán vào ô dưới. 3. Bấm “Nạp dữ liệu”. Dán bao nhiêu cũng được: NOVA xếp hàng, mỗi 15 phút thầy AI chấm khoảng 200 câu, câu đạt vào não chung.</div>
+      <div style="display:flex;gap:6px;margin-top:8px"><input id="hlChuDe" placeholder="Chủ đề" style="flex:1"><input id="hlSo" type="number" value="300" min="10" max="5000" style="width:76px" aria-label="Số câu"></div>
+      <button class="nut nho" id="hlChep" style="margin-top:6px">📋 Chép yêu cầu</button>
+      <textarea id="hlDuLieu" rows="9" style="width:100%;box-sizing:border-box;margin-top:8px" aria-label="Dữ liệu"></textarea>
+      <div style="display:flex;gap:6px;align-items:center"><button class="nut" id="hlNap">📥 Nạp dữ liệu</button><span class="mo" id="hlDem"></span></div>
+      <div id="hlKetQua" style="margin-top:8px;white-space:pre-wrap"></div>
+    </div>
+    <div class="the">
+      <h3>Hàng chờ của thầy AI</h3>
+      <div id="hlHang" class="mo"></div>
     </div>
   </section>
 

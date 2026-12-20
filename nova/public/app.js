@@ -3,6 +3,7 @@
 import { MAU_DAY, MAU_HOI } from './loi/ngon-ngu.js'
 import { TEN_TT } from './loi/chan-tri.js'
 import { THAY_URL } from './loi/thay-ai.js'
+import { yeuCauSoan, GOI_MOI_LAN } from './loi/huan-luyen.js'
 
 const $ = (id) => document.getElementById(id)
 const thoat = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c])
@@ -21,6 +22,7 @@ function capNhatTom(t) {
   TOM = t
   $('trangThai').textContent = `${t.soMd} mệnh đề · chạy trên máy${worker ? '' : ' (không có Worker)'}` + (t.loiLuu ? ' · lỗi lưu!' : '')
   $('chamThac').textContent = t.soThac; $('chamThac').style.display = t.soThac ? 'block' : 'none'
+  if (t.khach !== undefined) $('nutHuan').hidden = !!t.khach
   if (t.khach !== undefined && t.khach !== laKhach) {
     laKhach = t.khach
   }
@@ -115,6 +117,7 @@ function ve() {
   if (t === 't-thac') veThacMac()
   if (t === 't-kho') veKho()
   if (t === 't-hoc') veHoc()
+  if (t === 't-huan') veHuan()
 }
 
 // ---------- trò chuyện ----------
@@ -385,18 +388,70 @@ function keoLamMoi(vung, lam) {
   addEventListener('touchend', tha, true); addEventListener('touchcancel', tha, true)
 }
 keoLamMoi($('t-hoc'), () => { ketQuaHoc = 'Đang học…'; ve(); hocThay(true) })
+keoLamMoi($('t-huan'), () => veHuan())
 
-// ---------- Chép link NOVA (gửi cho người khác) ----------
+// ---------- chép chữ (link NOVA, yêu cầu soạn giáo án) ----------
+async function chep(chu) {
+  try { await navigator.clipboard.writeText(chu); return true } catch (e) {
+    const t = document.createElement('textarea'); t.value = chu; t.style.cssText = 'position:fixed;opacity:0'; document.body.appendChild(t); t.select()
+    let ok = false; try { ok = document.execCommand('copy') } catch (e2) {} t.remove(); return ok
+  }
+}
 const LINK_NOVA = 'https://nova.mvuongweb.online/'
 $('chepLink').addEventListener('click', async () => {
-  let ok = false
-  try { await navigator.clipboard.writeText(LINK_NOVA); ok = true } catch (e) {
-    const t = document.createElement('textarea'); t.value = LINK_NOVA; t.style.cssText = 'position:fixed;opacity:0'; document.body.appendChild(t); t.select()
-    try { ok = document.execCommand('copy') } catch (e2) {} t.remove()
-  }
+  const ok = await chep(LINK_NOVA)
   const b = $('chepLink'); b.textContent = ok ? '✓ Đã chép' : LINK_NOVA
   setTimeout(() => { b.textContent = '📋 Chép link' }, ok ? 1500 : 6000)
 })
+
+// ---------- Huấn luyện bằng giáo án (chỉ máy của chủ) ----------
+$('nutHuan').addEventListener('click', () => {
+  document.querySelectorAll('nav button').forEach((x) => x.classList.remove('hien'))
+  document.querySelectorAll('.trang').forEach((t) => t.classList.toggle('hien', t.id === 't-huan'))
+  ve()
+})
+$('hlChep').addEventListener('click', async () => {
+  const ok = await chep(yeuCauSoan($('hlChuDe').value, $('hlSo').value))
+  const b = $('hlChep'); b.textContent = ok ? '✓ Đã chép, dán sang AI kia nhé' : 'Không chép được'
+  setTimeout(() => { b.textContent = '📋 Chép yêu cầu' }, 2500)
+})
+const demDong = () => { const n = $('hlDuLieu').value.split(/\n/).filter((x) => x.trim()).length; $('hlDem').textContent = n ? `${n.toLocaleString('vi-VN')} dòng` : '' }
+$('hlDuLieu').addEventListener('input', demDong)
+const soVN = (n) => Number(n || 0).toLocaleString('vi-VN')
+const dsGon = (tieuDe, ds) => ds.length ? `<details style="margin-top:4px"><summary>${tieuDe} (${soVN(ds.length)})</summary><div class="mo" style="max-height:220px;overflow:auto">${ds.slice(0, 300).map(thoat).join('<br>')}</div></details>` : ''
+$('hlNap').addEventListener('click', async () => {
+  const chu = $('hlDuLieu').value; if (!chu.trim()) return
+  const kq = $('hlKetQua'), nut = $('hlNap')
+  nut.disabled = true; kq.textContent = 'Đang lọc trên máy…'
+  try {
+    const l = await goi('locGiaoAn', chu)
+    if (!l.moi.length) { kq.innerHTML = `Không có câu mới để nạp · ${soVN(l.da_biet)} câu đã biết · ${soVN(l.sai.length)} câu sai mẫu` + dsGon('Câu sai mẫu', l.sai); return }
+    let ma = localStorage.getItem('nova_ma_chu')
+    if (!ma) { ma = (prompt('Nhập mã chủ (chỉ hỏi một lần):') || '').trim(); if (!ma) { kq.textContent = 'Cần mã chủ để nạp vào não chung.'; return } }
+    let vao = 0
+    for (let i = 0; i < l.moi.length; i += GOI_MOI_LAN) {
+      kq.textContent = `Đang gửi ${soVN(Math.min(i + GOI_MOI_LAN, l.moi.length))} / ${soVN(l.moi.length)} câu…`
+      const r = await (await fetch(THAY_URL + '/nap', { method: 'POST', headers: { 'content-type': 'application/json', 'x-ma-chu': ma }, body: JSON.stringify({ chu_de: $('hlChuDe').value, cau: l.moi.slice(i, i + GOI_MOI_LAN) }) })).json()
+      if (r.loi === 'sai_ma') { localStorage.removeItem('nova_ma_chu'); kq.textContent = 'Mã chủ không đúng. Bấm “Nạp dữ liệu” để nhập lại.'; return }
+      if (r.loi) throw new Error(r.loi)
+      vao += r.vao_hang || 0
+    }
+    localStorage.setItem('nova_ma_chu', ma)
+    $('hlDuLieu').value = ''; demDong()
+    kq.innerHTML = `✓ Đã xếp ${soVN(vao)} câu vào hàng chờ · ${soVN(l.da_biet)} câu đã biết · ${soVN(l.sai.length)} câu sai mẫu (bỏ)` + dsGon('Câu sai mẫu', l.sai) + '<div class="mo">Thầy AI chấm dần mỗi 15 phút, câu đạt vào não chung.</div>'
+    veHuan()
+  } catch (e) { kq.textContent = 'Lỗi: ' + (e.message || e) + '. Kiểm tra mạng rồi thử lại.' } finally { nut.disabled = false }
+})
+async function veHuan() {
+  const o = $('hlHang')
+  try {
+    const bc = await (await fetch(THAY_URL + '/bao-cao?hang=1')).json()
+    const g = bc.giao_an || { cho: 0, loai: [] }
+    const hom = Object.keys(bc.ngay || {}).sort().at(-1), n = (bc.ngay || {})[hom] || {}
+    const phut = Math.ceil(g.cho / 200) * 15
+    o.innerHTML = `Đang chờ chấm: <b>${soVN(g.cho)}</b> câu${g.cho ? ` (khoảng ${phut < 90 ? phut + ' phút' : Math.round(phut / 60) + ' giờ'})` : ''}<br>Hôm nay: nhận ${soVN(n.nap_nhan)} câu · loại ${soVN(n.nap_loai)} câu` + (bc.han_muc?.het ? '<br>Hết lượt AI hôm nay, 7 giờ sáng mai chấm tiếp.' : '') + dsGon('Câu bị loại gần đây', g.loai)
+  } catch { o.textContent = 'Không có mạng.' }
+}
 
 // ---------- Lab ----------
 $('chayLab').addEventListener('click', async () => {

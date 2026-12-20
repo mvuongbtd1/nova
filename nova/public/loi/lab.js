@@ -10,6 +10,7 @@ import { doanYA, chonTheoNghia, boDau, giongChu } from './doan-y.js'
 import { tinhToan } from './tinh-toan.js'
 import { apKhuon, noiDap, dungMach, LOAI_DAP } from './cach-noi.js'
 import { taiHopLe, miengHopLe } from './tai-mieng.js'
+import { locGiaoAn, tachDong, yeuCauSoan } from './huan-luyen.js'
 import { timKhoangTrong, capNhatThacMac, thacMacDangHien, traLoiThacMac, ketHop, thuNghiem, loaiSuy, loaiSuyQuanHe, chuyenPhuongPhap, GIOI_HAN, donKhoYTuong } from './to-mo.js'
 
 function ok(dk, ly) { if (!dk) throw new Error(ly || 'sai') }
@@ -584,6 +585,15 @@ export const BAI = [
     for (const c of ['Bla bla xyz.', 'Xyz là bla.', 'Mèo có qwerty.', 'Paris là thành phố.', 'Nếu trời blo thì đường ướt.']) ok(la(c), `nhớ nhầm câu vô nghĩa “${c}”`)
     for (const c of ['Gà là gia cầm.', 'Tivi là đồ điện.', 'Pa-ri là một thành phố.', 'Năm 1945, Việt Nam độc lập.', 'Nếu trời mưa thì đường ướt.', 'Thằn lằn là bò sát.', 'Chim bay.', 'Khí oxy giúp thở.']) ok(!la(c), `không nhớ câu có nghĩa “${c}” (chữ lạ: ${la(c)})`)
     return '5 câu vô nghĩa không nhớ, 8 câu có nghĩa vẫn nhớ'
+  } },
+  { gd: 'thêm', so: 22, ten: 'Giáo án: tách dòng (bỏ số thứ tự, gạch đầu dòng), lọc câu sai mẫu / vô nghĩa / đã biết trên máy; yêu cầu soạn có chủ đề', chay() {
+    const k = moi(); daySo(k, ['Gà là gia cầm.', 'Gà có cánh.'])
+    ok(tachDong('1. Vịt là gia cầm.\n- Ngỗng là gia cầm\n\n**Bò là gia súc.** Trâu là gia súc.').join('|') === 'Vịt là gia cầm.|Ngỗng là gia cầm.|Bò là gia súc.|Trâu là gia súc.', 'tách dòng sai: ' + tachDong('1. Vịt là gia cầm.\n- Ngỗng là gia cầm\n\n**Bò là gia súc.** Trâu là gia súc.').join('|'))
+    const l = locGiaoAn(k, 'Gà là gia cầm.\nCon gà có cánh.\nVịt là gia cầm.\nVịt là gia cầm.\nBla bla xyz.\nGà có bay không?\nĐây là giáo án về gia cầm:\nNgỗng có lông.')
+    ok(l.moi.join('|') === 'Vịt là gia cầm.|Ngỗng có lông.', 'câu mới sai: ' + l.moi.join('|'))
+    ok(l.da_biet === 2 && l.sai.length === 2, `đã biết ${l.da_biet}, sai ${l.sai.join(' / ')}`)
+    ok(/Chủ đề: động vật có vú/.test(yeuCauSoan('động vật có vú', 500)) && /Viết 500 câu/.test(yeuCauSoan('động vật có vú', 500)) && /MỖI DÒNG MỘT CÂU/.test(yeuCauSoan()), 'yêu cầu soạn thiếu chủ đề / số câu')
+    return 'tách 4 dòng đúng; 2 câu mới, 2 đã biết, 2 sai mẫu, bỏ dòng tiêu đề; yêu cầu có chủ đề và số câu'
   } },
 ]
 

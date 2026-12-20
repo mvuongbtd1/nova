@@ -175,4 +175,38 @@ await t('/tai và /mieng: gemma tắt suy nghĩ, giới hạn lượt, không gh
   cho = false
   assert.equal((await g('/tai', { cau: 'xin chào bạn nhé' })).loi, 'qua_nhanh')
 })
+await t('/nap: cần mã chủ, vào hàng chờ; cron chấm từ từ (200 câu / lần), câu đạt vào não chung', async () => {
+  const kv4 = new Map(), meta = new Map()
+  const KHO4 = { async get(k, kieu) { const v = kv4.get(k); return v == null ? null : kieu === 'json' ? JSON.parse(v) : v }, async put(k, v, o) { kv4.set(k, v); meta.set(k, o?.metadata) }, async delete(k) { kv4.delete(k) },
+    async list({ prefix }) { return { keys: [...kv4.keys()].filter((k) => k.startsWith(prefix)).sort().map((name) => ({ name, metadata: meta.get(name) })) } } }
+  let goiCham = 0
+  const AI4 = { async run(m, x) {
+    if (m.includes('gpt')) throw new Error('không soạn trong bài thử này')
+    goiCham++
+    const ds = [...x.messages[0].content.matchAll(/^\d+\. (.+)$/gm)].map((a) => a[1])
+    return { usage: { neurons: 3 }, choices: [{ message: { content: JSON.stringify(ds.map((c) => (/Cá voi là cá/.test(c) ? 'S' : 'Đ'))) } }] }
+  } }
+  const env4 = { KHO: KHO4, AI: AI4, MA_CHU: 'ma-chu-thu' }
+  kv4.set('tt', JSON.stringify({ seq: 5, biet: [], q_ngay: '', gan: {} }))
+  const g = (b, ma) => W.fetch(new Request('https://x/nap', { method: 'POST', headers: { origin: 'https://nova.mvuongweb.online', 'content-type': 'application/json', ...(ma ? { 'x-ma-chu': ma } : {}) }, body: JSON.stringify(b) }), env4, {}).then((r) => r.json())
+  assert.equal((await g({ cau: ['Gà là gia cầm.'] })).loi, 'sai_ma')
+  assert.equal((await g({ cau: ['Gà là gia cầm.'] }, 'sai')).loi, 'sai_ma')
+  const nhieu = Array.from({ length: 300 }, (_, i) => `Vật số ${i + 1} là đồ vật.`)
+  assert.equal((await g({ chu_de: 'gia cầm', cau: ['Gà là gia cầm.', 'Cá voi là cá.', 'Gà là gia cầm.', 'Mèo thường ngủ.'] }, 'ma-chu-thu')).vao_hang, 3)
+  assert.equal((await g({ chu_de: 'đồ vật', cau: nhieu }, 'ma-chu-thu')).vao_hang, 300)
+  assert.equal(JSON.parse(kv4.get('tt')).seq, 5, '/nap không được ghi tt')
+  assert.equal(goiCham, 0, '/nap không được gọi AI')
+  const chay = () => chayCron(env4, 0)
+  const c1 = await chay()
+  assert.equal(c1.giao_an.nhan, 1 + 197); assert.equal(c1.giao_an.loai, 2); assert.equal(c1.giao_an.cho, 103)
+  const b6 = JSON.parse(kv4.get('bai:000000006')), b7 = JSON.parse(kv4.get('bai:000000007'))
+  assert.equal(b6.nguon, 'ngoai'); assert.deepEqual(b6.cau, ['Gà là gia cầm.']); assert.equal(b6.chu_de, 'gia cầm'); assert.equal(b7.cau.length, 197)
+  const c2 = await chay()
+  assert.equal(c2.giao_an.nhan, 103); assert.equal(c2.giao_an.cho, 0)
+  assert.ok(![...kv4.keys()].some((k) => k.startsWith('cho:')), 'chưa xóa hàng chờ')
+  const bc = await (await W.fetch(new Request('https://x/bao-cao', { headers: { origin: 'https://nova.mvuongweb.online' } }), env4, {})).json()
+  assert.equal(bc.giao_an.cho, 0); assert.ok(bc.giao_an.loai.includes('Cá voi là cá.'))
+  await g({ cau: ['Gà là gia cầm.'] }, 'ma-chu-thu'); const c3 = await chay()
+  assert.equal(c3.giao_an.nhan, 0, 'câu đã biết lại được nhận')
+})
 console.log(`Xong: ${ok} bài đạt`)
