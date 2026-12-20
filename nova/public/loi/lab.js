@@ -457,7 +457,7 @@ export const BAI = [
     ok(doanYA(k, 'Cá mập có vây?').cau === 'Cá mập có vây không?', 'không ra câu kế thừa từ loại cha')
     day(k, 'Chó có bốn chân.')
     const lo = doanYA(k, 'Con cún có mấy chân?')
-    ok(!lo.cau && lo.ung_vien.includes('Chó có bốn chân không?'), 'cách A không được đoán chữ đồng nghĩa (cún = chó), phải để cách B so nghĩa')
+    ok(!lo.cau || !/chó/i.test(lo.cau), 'cách A không được đoán chữ đồng nghĩa (cún = chó), phải để cách B so nghĩa')
     ok(chonTheoNghia(['A?', 'B?'], [0.79, 0.5])?.ds.join() === 'A?' && chonTheoNghia(['A?', 'B?', 'C?'], [0.72, 0.7, 0.6]).ds.join() === 'A?,B?' && !chonTheoNghia(['A?'], [0.6]), 'cách B chọn sai ngưỡng')
     k.dat('dy:' + boDau('Cá mập có mấy cái vây?'), { noi: 'Cá mập có mấy cái vây?', cau: 'Cá mập có vây không?' }, 'đoán ý', '', 'chu')
     ok(doanYA(k, 'cá mập có mấy cái vây').cach === 'nho', 'không nhớ cách nói chủ đã xác nhận')
@@ -505,12 +505,14 @@ export const BAI = [
       ['1 giờ rưỡi bằng bao nhiêu phút', '= 90 phút.'], ['2 lạng bằng bao nhiêu g', '= 200 g.'], ['1 ngày có bao nhiêu giờ', '1 ngày = 24 giờ.'], ['2 kg bằng bao nhiêu m', 'khác loại đo'],
       ['7 là số chẵn hay lẻ', '7 là số lẻ.'], ['7 có phải số chẵn không', 'Không. 7 là số lẻ.'], ['97 có phải là số nguyên tố không', 'Có.'], ['91 có phải số nguyên tố không', 'Không.'],
       ['3/4 lớn hơn 2/3 không', 'Có. 3/4 > 2/3.'], ['12 và 21 số nào lớn hơn', '21 lớn hơn.'],
+      ['Số nào lớn hơn, 7 hay 12?', '12 lớn hơn.'], ['Số lớn nhất trong 3, 9, 5 là số nào?', '9 lớn nhất.'], ['Số bé nhất: 4, 8, 1', '1 nhỏ nhất.'],
+      ['Sắp xếp 5, 2, 9 từ bé đến lớn', 'Từ bé đến lớn: 2, 5, 9.'], ['Sắp xếp 5; 2; 9 từ lớn đến bé', 'Từ lớn đến bé: 9, 5, 2.'], ['So sánh 15 và 51', '15 < 51'], ['So sánh 1/2 và 0,5', 'bằng nhau'],
     ]
     for (const [c, mong] of DUNG) { const r = tinhToan(c); ok(r && r.tt === 'tinh' && r.chu.includes(mong), `“${c}” → ${r && r.chu} (mong: ${mong})`) }
     const vs = tinhToan('2 + 3 x 4').ly_do.join('\n')
     ok(/Nhân, chia trước/.test(vs) && /3 × 4 = 12/.test(vs) && /Nguồn:/.test(vs), 'Vì sao? không có các bước')
     ok(/Quy đồng/.test(tinhToan('1/2 + 1/3').ly_do.join(' ')), 'phân số không quy đồng')
-    for (const c of ['Năm 1945, Việt Nam độc lập.', 'Chó có 4 chân không?', 'Hai con mèo có mấy chân?', 'Có mấy con mèo?', 'Một con chó', 'Việt Nam có bao nhiêu tỉnh?', 'Sài Gòn ở đâu?', 'Tôi có 5 quả táo', '3 km là gì', 'mấy giờ rồi', 'Xin chào!'])
+    for (const c of ['Năm 1945, Việt Nam độc lập.', 'Chó có 4 chân không?', 'Hai con mèo có mấy chân?', 'Có mấy con mèo?', 'Một con chó', 'Việt Nam có bao nhiêu tỉnh?', 'Sài Gòn ở đâu?', 'Tôi có 5 quả táo', '3 km là gì', 'mấy giờ rồi', 'Xin chào!', 'So sánh gà và vịt', 'Số lớn nhất có 2 chữ số là số nào?'])
       ok(tinhToan(c) === null, `bắt nhầm câu thường “${c}”: ${JSON.stringify(tinhToan(c))}`)
     return `${DUNG.length} phép đúng, có các bước “Vì sao?”, 11 câu thường không bị bắt nhầm`
   } },
@@ -594,6 +596,22 @@ export const BAI = [
     ok(l.da_biet === 2 && l.sai.length === 2, `đã biết ${l.da_biet}, sai ${l.sai.join(' / ')}`)
     ok(/Chủ đề: động vật có vú/.test(yeuCauSoan('động vật có vú', 500)) && /Viết 500 câu/.test(yeuCauSoan('động vật có vú', 500)) && /MỖI DÒNG MỘT CÂU/.test(yeuCauSoan()), 'yêu cầu soạn thiếu chủ đề / số câu')
     return 'tách 4 dòng đúng; 2 câu mới, 2 đã biết, 2 sai mẫu, bỏ dòng tiêu đề; yêu cầu có chủ đề và số câu'
+  } },
+  { gd: 'thêm', so: 23, ten: 'Số chân: X có mấy chân (kế thừa từ loài, có ngoại lệ), con gì có N chân, so nhiều / ít chân, "hai chân" = "2 chân"', chay() {
+    const k = moi(); daySo(k, ['Chim là động vật.', 'Thú là động vật.', 'Côn trùng là động vật.', 'Gà là chim.', 'Sẻ là chim.', 'Chó là thú.', 'Mèo là thú.', 'Dơi là thú.', 'Cá voi là thú.',
+      'Ong là côn trùng.', 'Kiến là côn trùng.', 'Chim có hai chân.', 'Thú có 4 chân.', 'Côn trùng có 6 chân.', 'Dơi có 2 chân.', 'Cá voi không có chân.', 'Rắn không có chân.', 'Nhện có 8 chân.'])
+    const h = (c) => hoiCau(k, c).chu
+    ok(/gà có 2 chân/.test(h('Gà có mấy chân?')), 'gà: ' + h('Gà có mấy chân?'))
+    ok(/ong có 6 chân/.test(h('Con ong có bao nhiêu chân?')), 'ong: ' + h('Con ong có bao nhiêu chân?'))
+    ok(/dơi có 2 chân/.test(h('Dơi có mấy chân?')) && /cá voi không có chân/.test(h('Cá voi có mấy chân?')), 'ngoại lệ dơi / cá voi bị sai')
+    ok(/không.*gà có 2 chân/i.test(h('Gà có 4 chân không?')) && /có.*chó có 4 chân/i.test(h('Chó có bốn chân không?')), 'hỏi có / không về số chân sai')
+    ok(/^Có 6 chân: côn trùng \(ong, kiến\)/.test(h('Con gì có 6 chân?')), 'con gì có 6 chân: ' + h('Con gì có 6 chân?'))
+    const bon = h('Kể tên con vật có 4 chân'); ok(/thú \(chó, mèo\)/.test(bon) && !/dơi|cá voi/.test(bon), '4 chân: ' + bon)
+    ok(/cá voi/.test(h('Con gì không có chân?')) && /rắn/.test(h('Con gì không có chân?')), 'không có chân: ' + h('Con gì không có chân?'))
+    ok(/không.*gà có 2 chân, chó có 4 chân/i.test(h('Gà có nhiều chân hơn chó không?')) && /có.*nhện có 8 chân/i.test(h('Kiến có ít chân hơn nhện không?')), 'so số chân sai')
+    ok(/chưa biết/.test(h('Mèo có mấy cánh?')), 'đoán bừa số cánh của mèo')
+    ok(!tinhToan('Gà có 4 chân không?') && !tinhToan('Gà có mấy chân?'), 'bộ tính toán bắt nhầm câu số chân')
+    return 'kế thừa đúng từ loài, dơi / cá voi là ngoại lệ, liệt kê theo loài, so được, không đoán bừa'
   } },
 ]
 

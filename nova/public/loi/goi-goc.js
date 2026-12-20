@@ -3,7 +3,7 @@
 // Mỗi câu phải đúng mẫu tiếng Việt có kiểm soát; npm test kiểm tra điều đó và kiểm tra gói không tự mâu thuẫn.
 export const GOI_GOC = {
   ten: 'Gói gốc thử 0.1',
-  ban: 2, // tăng số này khi thêm câu: máy đã có gói sẽ nạp thêm câu mới (câu cũ không tính thêm bằng chứng)
+  ban: 3, // tăng số này khi thêm câu: máy đã có gói sẽ nạp thêm câu mới (câu cũ không tính thêm bằng chứng)
   cau: [
     // Động vật
     'Thú là động vật.', 'Chim là động vật.', 'Cá là động vật.', 'Côn trùng là động vật.', 'Bò sát là động vật.', 'Lưỡng cư là động vật.',
@@ -14,6 +14,10 @@ export const GOI_GOC = {
     'Voi có 4 chân.', 'Chuột có 4 chân.', 'Cá voi không có 4 chân.', 'Cá voi ở biển.', 'Cá voi không là cá.',
     'Bò ăn cỏ.', 'Trâu ăn cỏ.', 'Dê ăn cỏ.', 'Ngựa ăn cỏ.', 'Hổ ăn thịt.', 'Mèo bắt chuột.', 'Mèo giống hổ.', 'Dơi bay.',
     'Voi lớn hơn ngựa.', 'Ngựa lớn hơn chó.', 'Chó lớn hơn chuột.', 'Voi có vòi.',
+    'Thú có 4 chân.', 'Chim có 2 chân.', 'Cá không có chân.', 'Cá voi không có chân.', 'Dơi có 2 chân.', 'Khỉ có 4 chân.',
+    'Người có 2 chân.', 'Người có 2 tay.', 'Ếch có 4 chân.', 'Rùa có 4 chân.', 'Cá sấu có 4 chân.', 'Thằn lằn có 4 chân.',
+    'Cua có 8 chân.', 'Cua có 2 càng.', 'Tôm có 10 chân.', 'Giun không có chân.', 'Ốc sên không có chân.',
+    'Cua là động vật.', 'Tôm là động vật.', 'Giun là động vật.', 'Ốc sên là động vật.', 'Nhện là động vật.', 'Người là động vật.',
     'Chim có cánh.', 'Chim có lông vũ.', 'Chim có mỏ.', 'Chim đẻ trứng.', 'Chim bay.',
     'Sẻ là chim.', 'Cò là chim.', 'Đại bàng là chim.', 'Gà là chim.', 'Vịt là chim.', 'Chim cánh cụt là chim.', 'Đà điểu là chim.',
     'Chim cánh cụt không bay.', 'Đà điểu không bay.', 'Chim cánh cụt ở Nam Cực.', 'Chim cánh cụt bơi giỏi.',

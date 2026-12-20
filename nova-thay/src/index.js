@@ -44,6 +44,7 @@ export const HE_SOAN = `Bạn là thầy giáo dạy NOVA, một trí tuệ ch�
 - X là Y. (X thuộc loại Y: "Chim sẻ là chim.", "Cá voi là thú.")
 - X là một Y. (cá thể / nơi chốn cụ thể: "Hà Nội là một thành phố.")
 - X có Y. ("Chim có cánh.") · X không có Y. · X không là Y.
+- X có N Y. (đếm, viết số bằng chữ số: "Chim có 2 chân.", "Côn trùng có 6 chân.", "Hình tam giác có 3 cạnh.")
 - X ở Y. ("Huế ở Việt Nam.", "Cá mập ở biển.") — viết "ở", KHÔNG viết "sống ở", "nằm ở".
 - Q của X là Y. ("Thủ đô của Pháp là Pa-ri.", "Màu của lá cây là màu xanh.")
 - Nếu A thì B. (A, B là câu ngắn theo các mẫu trên: "Nếu trời mưa thì đường ướt.")

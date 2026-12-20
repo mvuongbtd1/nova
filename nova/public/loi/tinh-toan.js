@@ -255,6 +255,49 @@ function soSanhHoi(s) {
   const c = soSanh(a.v, b.v), muon = SS[m[2]], ps = a.phanSo || b.phanSo
   return { chu: `${c === muon ? 'Có' : 'Không'}. ${ghiSo(a.v, ps)} ${c > 0 ? '>' : c < 0 ? '<' : '='} ${ghiSo(b.v, ps)}.`, buoc: [...a.buoc, ...b.buoc, ...quyDong(a.v, b.v)] }
 }
+// Nhiều số: "Số nào lớn hơn, 7 hay 12?", "Số lớn nhất trong 3, 9, 5", "Sắp xếp 5, 2, 9 từ bé đến lớn", "So sánh 15 và 51".
+function dsSo(t) {
+  const phan = String(t).replace(/^(?:trong|giữa)\s+/, '').replace(/^(?:các|những|dãy)\s+số\s*:?\s*|^số\s*:?\s*/, '').replace(/^:\s*/, '').split(/\s*[;,]\s+|\s*;\s*|\s+(?:và|với|hay|hoặc)\s+/).map((x) => x.trim()).filter(Boolean)
+  if (phan.length < 2 || phan.length > 30) return null
+  const ds = []
+  for (const p of phan) { const r = soNguyen(p); if (!r || r.buoc.length) return null; ds.push(r) }
+  return ds
+}
+function soSanhNhieu(s) {
+  const ghiDs = (ds) => ds.map((r) => ghiSo(r.v, r.phanSo))
+  let m = s.match(/^so sánh\s+(.+)$/)
+  if (m) {
+    const ds = dsSo(m[1]); if (!ds) return null
+    if (ds.length === 2) {
+      const [a, b] = ds, c = soSanh(a.v, b.v), [x, y] = ghiDs(ds)
+      return { chu: c ? `${x} ${c > 0 ? '>' : '<'} ${y} (${c > 0 ? x : y} lớn hơn).` : `${x} = ${y} (hai số bằng nhau).`, buoc: a.phanSo && b.phanSo ? quyDong(a.v, b.v) : [] }
+    }
+    const xep = [...ds].sort((a, b) => soSanh(a.v, b.v))
+    return { chu: ghiDs(xep).join(' < ').replace(/(\S+) < (?=\1(?:\s|$))/g, '$1 = ') + '.', buoc: [] }
+  }
+  m = s.match(/^sắp xếp\s+(?:lại\s+)?(?:các số\s+|dãy số\s+|những số\s+)?(.+?)\s*,?\s+(?:theo thứ tự\s+)?(?:từ\s+)?(bé|nhỏ|lớn)\s+(?:đến|tới|sang)\s+(lớn|bé|nhỏ)$/) ||
+    s.match(/^sắp xếp\s+(?:theo thứ tự\s+)?(?:từ\s+)?(bé|nhỏ|lớn)\s+(?:đến|tới|sang)\s+(lớn|bé|nhỏ)\s*:?\s*(?:các số\s+|dãy số\s+)?(.+)$/)
+  if (m) {
+    const [ds0, dau] = /^(bé|nhỏ|lớn)$/.test(m[1]) ? [m[3], m[1]] : [m[1], m[2]]
+    const ds = dsSo(ds0); if (!ds) return null
+    const tang = dau !== 'lớn', xep = [...ds].sort((a, b) => tang ? soSanh(a.v, b.v) : soSanh(b.v, a.v))
+    return { chu: `Từ ${tang ? 'bé đến lớn' : 'lớn đến bé'}: ${ghiDs(xep).join(', ')}.`, buoc: [`So sánh từng cặp rồi xếp: ${ghiDs(xep).join(tang ? ' ≤ ' : ' ≥ ')}.`] }
+  }
+  m = s.match(/^số nào\s+(lớn|nhỏ|bé)\s*(hơn|nhất)?\s*(?:trong|giữa)?\s*:?\s*,?\s*(.+)$/) || s.match(/^(.+?)\s*,?\s*số nào\s+(lớn|nhỏ|bé)\s*(nhất)$/)
+  let lon, ds
+  if (m) { const dau = /^(lớn|nhỏ|bé)$/.test(m[1]); lon = (dau ? m[1] : m[2]) === 'lớn'; ds = dsSo(dau ? m[3] : m[1]) }
+  else {
+    m = s.match(/^(?:số|giá trị)\s+(lớn|nhỏ|bé)\s+nhất\s*(?:trong|của|giữa)?\s*(?:các số|dãy số|những số|dãy)?\s*:?\s*(.+?)(?:\s*,?\s*là\s*(?:số nào|số mấy|bao nhiêu|gì|số gì)?)?$/) ||
+      s.match(/^(?:trong|giữa)\s+(?:các số|dãy số|những số)?\s*:?\s*(.+?)\s*,?\s*số\s+(?:nào\s+)?(lớn|nhỏ|bé)\s+nhất(?:\s+là\s*(?:số nào|số mấy|gì)?)?$/)
+    if (!m) return null
+    const dau = /^(lớn|nhỏ|bé)$/.test(m[1]); lon = (dau ? m[1] : m[2]) === 'lớn'; ds = dsSo(dau ? m[2] : m[1])
+  }
+  if (!ds) return null
+  const xep = [...ds].sort((a, b) => soSanh(a.v, b.v)), chon = lon ? xep[xep.length - 1] : xep[0]
+  const g = ghiSo(chon.v, chon.phanSo), muc = ds.length === 2 ? 'hơn' : 'nhất'
+  if (ds.every((r) => !soSanh(r.v, chon.v))) return { chu: `Các số bằng nhau: ${ghiDs(ds).join(' = ')}.`, buoc: [] }
+  return { chu: `${g} ${lon ? 'lớn' : 'nhỏ'} ${muc}.`.replace(/^./, (c) => c.toUpperCase()), buoc: [`Xếp từ bé đến lớn: ${ghiDs(xep).join(' ≤ ')}.`, `Số ${lon ? 'lớn' : 'nhỏ'} ${muc} là ${g}.`] }
+}
 function quyDong(a, b) {
   if (laNguyen(a) && laNguyen(b)) return []
   const m = a.d * b.d / gcd(a.d, b.d)
@@ -277,7 +320,7 @@ export function tinhToan(cau) {
   try {
     // Chẵn lẻ, nguyên tố, so sánh chỉ khi là câu HỎI ("Số 2 là số chẵn." là câu dạy, để động cơ học).
     const laHoi = /\?\s*$/.test(String(cau).trim()) || /(?:\bhay\b|có phải|có là|số nào|(?:không|hông|ko)$)/.test(s)
-    let r = doiDonVi(boDuoi(s)) || doiDonVi(s) || (laHoi && (chanLe(s) || nguyenTo(s) || soSanhHoi(s))) || null
+    let r = doiDonVi(boDuoi(s)) || doiDonVi(s) || soSanhNhieu(s) || (laHoi && (chanLe(s) || nguyenTo(s) || soSanhHoi(s))) || null
     if (!r) {
       const bt = boDuoi(s)
       const tu = tachTu(bt); if (!tu) return null

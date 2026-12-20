@@ -5,7 +5,7 @@
 import { suyDien, tuongTu, quyNap, gop, kyVong, chuTin, BAC, TEN_BAC, TEN_TT } from './chan-tri.js'
 import { tv, khoaBoBa } from './kho.js'
 import { noiDap } from './cach-noi.js'
-import { khoa, cauCua, hoa, QH_CHUAN, tenFn } from './ngon-ngu.js'
+import { khoa, cauCua, hoa, QH_CHUAN, tenFn, docDem } from './ngon-ngu.js'
 
 export const NGAN_SACH = { buoc: 2000, sau: 5, ms: 300, san: 0.2 }
 const LA = new Set(['là', 'là một'])
@@ -359,6 +359,60 @@ export function giaiThich(D, t, r) {
   return [...dong, ...(nguon.length ? ['Nguồn:', ...nguon] : [])]
 }
 
+
+// ---------- đếm: "Gà có mấy chân?" (chủ 20/12) ----------
+// Tìm số Y của X: nói thẳng về X trước, rồi tới loài gần nhất (gà → chim có 2 chân). "X không có Y" = 0;
+// "X không có 4 Y" loại bỏ con số 4 kế thừa (cá voi là thú nhưng không có 4 chân).
+export function demCua(D, x, dv, ns) {
+  const K = (s) => (D.khoaCua ? D.khoaCua(s) : khoa(s))
+  const bo = new Set()
+  const xet = (u) => {
+    let tot = null
+    for (const p of D.cua(u)) {
+      if (p.qh !== 'có' || p.dk.length) continue
+      const d = docDem(p.dt); if (!d || d.dv !== dv) continue
+      if (dung(p) && d.n != null && !bo.has(d.n)) { if (!tot || tv(p).c > tv(tot.p).c) tot = { n: d.n, p } }
+      else if (!dung(p) && d.n == null) { if (!tot) tot = { n: 0, p } }
+      else if (!dung(p)) bo.add(d.n)
+    }
+    return tot
+  }
+  let f = xet(x)
+  if (!f) for (const a of toTien(D, x, ns)) { if ((f = xet(a.n))) break }
+  if (!f) return null
+  const t = f.n ? { ct: x, qh: 'có', dt: K(`${f.n} ${dv}`) } : { ct: x, qh: 'có', dt: K(dv) }
+  const r = chungDem(D, t, ns)
+  if (!r || r.luat === 'mau_thuan') return null
+  return { n: f.n, t, r }
+}
+const thuong = (s) => String(s).replace(/^\p{Lu}(?=\p{Ll})/u, (c) => c.toLowerCase())
+function cauDem(D, x, dv, d) { const T = tenOf(D); return d.n ? `${T(x)} có ${d.n} ${dv}` : `${T(x)} không có ${dv}` }
+function noiDem(D, x, dv, d, dau = '') {
+  const cau = cauDem(D, x, dv, d)
+  if (d.r.tt === 'da_xac_minh') return `${dau ? dau + ' ' : ''}${hoa(cau)}.`
+  if (d.r.tt === 'chua_chac') return `Có lẽ ${dau ? dau.replace(/\.$/, '').toLowerCase() + ': ' : ''}${cau} (${tinDoan(d.r)}).`
+  return `Mình đoán ${dau ? dau.replace(/\.$/, '').toLowerCase() + ', ' : ''}${cau}, chưa kiểm chứng (${tinDoan(d.r)}).`
+}
+// Những con (loài) có đúng N Y: loài nói thẳng "có N Y" và các con thuộc loài đó (trừ con có số khác).
+function timDem(D, n, dv, ns) {
+  const K = (s) => (D.khoaCua ? D.khoaCua(s) : khoa(s)), T = tenOf(D)
+  const goc = n ? D.toi(K(`${n} ${dv}`)).filter((p) => dung(p) && p.qh === 'có' && !p.dk.length) : D.toi(K(dv)).filter((p) => !dung(p) && p.qh === 'có' && !p.dk.length)
+  const dat = (x) => { const d = demCua(D, x, dv, ns); if (!d || d.n !== n) return false; const e = kyVong(d.r); return n ? e >= 0.6 : e <= 0.4 }
+  const cha = [...new Set(goc.map((p) => p.ct))].filter(dat)
+  const con = (h) => {
+    const ra = [], thay = new Set([h]); let hang = [h]
+    for (let sau = 0; sau < 4 && hang.length; sau++) {
+      const moi = []
+      for (const u of hang) for (const p of D.toi(u)) if (LA.has(p.qh) && dung(p) && !p.dk.length && !thay.has(p.ct)) { thay.add(p.ct); moi.push(p.ct); if (dat(p.ct)) ra.push(p.ct) }
+      hang = moi
+    }
+    return ra
+  }
+  const nhom = cha.map((h) => ({ h, ds: con(h) }))
+  const trong = new Set(nhom.flatMap((g) => g.ds))
+  return nhom.filter((g) => !trong.has(g.h)).map((g) => ({ ten: thuong(T(g.h)), ds: g.ds.map((x) => thuong(T(x))) }))
+}
+
 // ---------- hỏi bằng câu đã phân tích ----------
 // D: kho hoặc lớp tạm. pt: kết quả phanTich. Trả về { chu, tt, ly_do: [dòng], chon?, chua_biet? }
 export function hoi(D, pt, nsTuy) {
@@ -366,9 +420,38 @@ export function hoi(D, pt, nsTuy) {
   const T = tenOf(D)
   const K = (x) => (D.khoaCua ? D.khoaCua(x) : khoa(x))
   const kk = (v) => ({ ct: K(v.ct), qh: v.qh, dt: K(v.dt), phu: !!v.phu })
+  if (pt.kieu === 'dem') {
+    const x = K(pt.ct), d = demCua(D, x, pt.dv, ns)
+    if (!d) return { chu: `Mình chưa biết ${thuong(pt.ct)} có mấy ${pt.dv}.`, tt: 'chua_biet', chua_biet: true, ly_do: [] }
+    return { chu: noiDem(D, x, pt.dv, d), tt: d.r.tt, ly_do: giaiThich(D, d.t, d.r), t: d.t, r: d.r }
+  }
+  if (pt.kieu === 'so_dem') {
+    const a = K(pt.a), b = K(pt.b), da = demCua(D, a, pt.dv, ns), db = demCua(D, b, pt.dv, ns)
+    if (!da || !db) return { chu: `Mình chưa biết ${thuong(!da ? pt.a : pt.b)} có mấy ${pt.dv}.`, tt: 'chua_biet', chua_biet: true, ly_do: [] }
+    const dung2 = pt.it ? da.n < db.n : da.n > db.n
+    const ch = da.r.tt === 'da_xac_minh' && db.r.tt === 'da_xac_minh'
+    const T2 = tenOf(D)
+    return { chu: `${ch ? '' : 'Có lẽ '}${ch ? (dung2 ? 'Có' : 'Không') : (dung2 ? 'có' : 'không')}. ${hoa(cauDem(D, a, pt.dv, da))}, ${cauDem(D, b, pt.dv, db)}.`.replace(/^Có lẽ (có|không)\./, 'Có lẽ $1:').replace(/: (\S)/, (m, c) => ': ' + c.toLowerCase()).replace(/^(Có|Không)\. /, '$1. ') + (da.n === db.n ? ` Hai bên bằng nhau.` : ''), tt: ch ? 'da_xac_minh' : 'chua_chac', ly_do: [...giaiThich(D, da.t, da.r), ...giaiThich(D, db.t, db.r)].filter((x, i, m) => m.indexOf(x) === i), _t: T2 }
+  }
+  if (pt.kieu === 'tim_dem') {
+    const ds = timDem(D, pt.n, pt.dv, ns)
+    const nhan = pt.n ? `có ${pt.n} ${pt.dv}` : `không có ${pt.dv}`
+    if (!ds.length) return { chu: `Mình chưa biết con gì ${nhan}.`, tt: 'chua_biet', chua_biet: true, ly_do: [] }
+    const chu = `${hoa(nhan)}: ` + ds.map((g) => g.ten + (g.ds.length ? ` (${g.ds.slice(0, 10).join(', ')}${g.ds.length > 10 ? '…' : ''})` : '')).join('; ') + '.'
+    return { chu, tt: 'tra_cuu', ly_do: ds.map((g) => `• ${hoa(g.ten)} ${nhan}${g.ds.length ? `, nên ${g.ds.join(', ')} cũng vậy` : ''}.`) }
+  }
   if (pt.kieu === 'co_khong') {
     const t = kk(pt.ve)
+    const hd = t.qh === 'có' && docDem(t.dt)
+    if (hd && hd.n != null && !t.phu) {
+      const d = demCua(D, t.ct, hd.dv, ns)
+      if (d) { const dau = d.n === hd.n ? 'Có.' : 'Không.'; return { chu: noiDem(D, t.ct, hd.dv, d, dau), tt: d.r.tt, ly_do: giaiThich(D, d.t, d.r), t: d.t, r: d.r } }
+    }
     const r = chungDem(D, t, ns)
+    if (!r && hd && hd.n == null) {
+      const d = demCua(D, t.ct, hd.dv, ns)
+      if (d) { const co = (d.n > 0) !== !!t.phu; return { chu: noiDem(D, t.ct, hd.dv, d, co ? 'Có.' : 'Không.'), tt: d.r.tt, ly_do: giaiThich(D, d.t, d.r), t: d.t, r: d.r } }
+    }
     const out = cauKetQua(D, t, r)
     if (!r && ns.can) out.chu = 'Chưa đủ căn cứ (hết ngân sách suy luận).'
     return { ...out, ly_do: giaiThich(D, t, r), chua_biet: !r, t, r }

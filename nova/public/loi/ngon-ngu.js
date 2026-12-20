@@ -33,6 +33,20 @@ export function chuVoNghia(pt, biet = () => false) {
   return null
 }
 
+// Số đếm bằng chữ trước danh từ đếm được: "hai chân" = "2 chân" (chủ 20/12, phân biệt 2 / 4 / 6 chân).
+const SO_CHU = { 'một': 1, 'hai': 2, 'ba': 3, 'bốn': 4, 'tư': 4, 'năm': 5, 'sáu': 6, 'bảy': 7, 'tám': 8, 'chín': 9, 'mười': 10, 'mười hai': 12, 'trăm': 100 }
+export const DV_DEM = 'chân|cánh|mắt|tai|sừng|càng|ngón tay|ngón chân|ngón|râu|vây|bánh xe|bánh|cạnh|góc vuông|góc|đỉnh|mặt|tay|đầu|đuôi|mùa|ngày|tháng|tuần|giờ|phút|giây|chữ số|màu|lá|cánh hoa|cái chân|răng'
+const RE_SO_CHU = new RegExp(`^(mười hai|${Object.keys(SO_CHU).join('|')})\\s+(?=(?:${DV_DEM})(?:\\s|$))`, 'i')
+export const soHoa = (s) => String(s).replace(RE_SO_CHU, (m, w) => SO_CHU[w.toLowerCase()] + ' ')
+// "2 chân" → { n: 2, dv: 'chân' }; "chân" (để đọc "không có chân" = 0) → { n: null, dv }.
+export function docDem(s) {
+  const t = soHoa(boCuoi(s).toLowerCase())
+  let m = t.match(/^(\d+)\s+(\S+(?:\s\S+){0,2})$/)
+  if (m) return { n: Number(m[1]), dv: m[2] }
+  m = t.match(new RegExp(`^(${DV_DEM})$`))
+  return m ? { n: null, dv: m[1] } : null
+}
+
 export const QH_CHUAN = new Set(['là', 'là một', 'có', 'ở', 'bằng', 'gây ra', 'trước', 'sau', 'lớn hơn',
   'nhỏ hơn', 'giống', 'trái với', 'dùng để', 'có bộ phận'])
 
@@ -45,7 +59,7 @@ function ve(s, biet = () => false) {
   let m
   if ((m = s.match(/^(.+?) không (là|có|ở|biết) (.+)$/i))) {
     const qh = m[2].toLowerCase() === 'biết' ? 'có' : m[2].toLowerCase()
-    return { ct: m[1], qh, dt: bo(m[3]), phu: true }
+    return { ct: m[1], qh, dt: qh === 'có' ? soHoa(bo(m[3])) : bo(m[3]), phu: true }
   }
   if ((m = s.match(/^(.+?) không (\S+)$/i))) return { ct: m[1], qh: 'có', dt: m[2], phu: true, xp: true }
   if ((m = s.match(/^(.+?) là một (.+)$/i))) return { ct: m[1], qh: 'là một', dt: m[2] }
@@ -55,7 +69,7 @@ function ve(s, biet = () => false) {
   if ((m = s.match(/^(.+?) (lớn hơn|nhỏ hơn|trước|sau|giống|trái với|dùng để) (.+)$/i)))
     return { ct: m[1], qh: m[2].toLowerCase(), dt: m[3] }
   if ((m = s.match(/^(.+?) là (.+)$/i))) return { ct: m[1], qh: 'là', dt: bo(m[2]) }
-  if ((m = s.match(/^(.+?) có (.+)$/i))) return { ct: m[1], qh: 'có', dt: m[2] }
+  if ((m = s.match(/^(.+?) có (.+)$/i))) return { ct: m[1], qh: 'có', dt: soHoa(m[2]) }
   if ((m = s.match(/^(.+?) ở (.+)$/i))) return { ct: m[1], qh: 'ở', dt: m[2] }
   if ((m = s.match(/^(.+?) biết (.+)$/i))) return { ct: m[1], qh: 'có', dt: m[2], xp: true }
   // "X P." – chủ thể 1–3 từ và một từ tính chất / việc làm ("Chim bay.", "Đường ướt.").
@@ -79,7 +93,7 @@ export const MAU_HOI = [
   ['X là gì?', 'Cá voi là gì?'], ['X có phải là Y không?', 'Cá voi có phải là cá không?'],
   ['X có Y không?', 'Chim cánh cụt có bay không?'], ['Q của X là gì?', 'Thủ đô của Pháp là gì?'],
   ['X ở đâu?', 'Huế ở đâu?'], ['Vì sao …?', 'Vì sao sẻ có cánh?'], ['Nếu A thì sao?', 'Nếu cá không có vây thì sao?'],
-  ['Cách [việc] X là gì?', 'Cách chăm sóc cây xoài là gì?'],
+  ['Cách [việc] X là gì?', 'Cách chăm sóc cây xoài là gì?'], ['X có mấy Y?', 'Gà có mấy chân?'], ['Con gì có N Y?', 'Con gì có 6 chân?'],
   ['Chào hỏi, trò chuyện', 'Xin chào! / Bạn khỏe không? / Bạn là ai? / Mấy giờ rồi?'],
 ]
 
@@ -88,7 +102,7 @@ export function phanTich(cau, biet) {
   const goc = chuan(cau)
   if (!goc) return { kieu: 'rong' }
   if (thieuDau(goc)) return { kieu: 'thieu_dau' }
-  const hoi = /\?\s*$/.test(goc)
+  const hoi = /\?\s*$/.test(goc) || /\scó (?:mấy|bao nhiêu|bao nhiu) \S+(?: \S+){0,2}$/i.test(goc)
   // Bỏ lời gọi và từ đệm lịch sự: "NOVA ơi, sẻ có bay không ạ?" = "Sẻ có bay không?"
   let s = goc.replace(/[?]+\s*$/, '').trim()
   const boGoi = s.replace(/^(?:nova|bạn|em|cậu) ơi,?\s+/i, '').replace(/^cho (?:mình|tôi|em) hỏi,?\s+/i, '')
@@ -96,9 +110,16 @@ export function phanTich(cau, biet) {
   s = s.replace(/\s+(?:ạ|nhé|nha|nhỉ)(?=[.!]?$)/i, '').trim()
   if (hoi) s = s.replace(/\s+(?:vậy|thế|hả|hở)$/i, '').trim()
   let m
+  // "Con gì có 6 chân?", "Kể tên con vật có 2 chân", "Những con nào có 4 chân?" (hỏi hay bảo đều được).
+  if ((m = s.match(/^(?:hãy\s+)?(?:(?:kể tên|kể|liệt kê|nêu)(?:\s+(?:các|những|một số|vài|mấy))?(?:\s+(?:con vật|loài vật|động vật|con|loài|vật|hình))?(?:\s+nào)?|(?:những|các)?\s*(?:con vật|loài vật|động vật|con|loài|vật|hình)\s+(?:gì|nào))\s+(không\s+)?có\s+(.+?)(?:\s+(?:vậy|thế|nhỉ))?$/i))) {
+    const d = docDem(m[2])
+    if (d && (m[1] ? d.n == null : d.n != null)) return { kieu: 'tim_dem', n: m[1] ? 0 : d.n, dv: d.dv, cau: goc }
+  }
   if (hoi) {
     if ((m = s.match(/^vì sao (.+)$/i))) { const v = ve(m[1], biet); return v ? { kieu: 'vi_sao', ve: v, cau: goc } : { kieu: 'chua_hieu', cau: goc } }
     if ((m = s.match(/^nếu (.+?) thì sao$/i))) { const v = ve(m[1], biet); return v ? { kieu: 'phan_thuc', ve: v, cau: goc } : { kieu: 'chua_hieu', cau: goc } }
+    if ((m = s.match(/^(.+?) có (mấy|bao nhiêu|bao nhiu) (\S+(?: \S+){0,2})$/i))) return { kieu: 'dem', ct: m[1], dv: m[3].toLowerCase(), cau: goc }
+    if ((m = s.match(/^(.+?) có (nhiều|ít) (.+?) hơn (.+?)(?: không| hông| ko| chứ)?$/i)) ) return { kieu: 'so_dem', a: m[1], b: m[4], dv: m[3].toLowerCase(), it: m[2].toLowerCase() === 'ít', cau: goc }
     if ((m = s.match(/^(.+?) có phải là (.+?) không$/i))) return { kieu: 'co_khong', ve: { ct: m[1], qh: 'là', dt: bo(m[2]) }, cau: goc }
     if ((m = s.match(/^cách (.+?) là gì$/i)) || (m = s.match(/^làm sao để (.+)$/i))) {
       const t = tachViec(m[1], biet)
@@ -109,7 +130,7 @@ export function phanTich(cau, biet) {
     if ((m = s.match(/^(.+?) ở đâu$/i))) return { kieu: 'o_dau', ct: m[1], cau: goc }
     if ((m = s.match(/^(.+?) (lớn hơn|nhỏ hơn|trước|sau|giống|trái với) (.+?) không$/i)))
       return { kieu: 'co_khong', ve: { ct: m[1], qh: m[2].toLowerCase(), dt: m[3] }, cau: goc }
-    if ((m = s.match(/^(.+?) có (?:biết )?(.+?) không$/i))) return { kieu: 'co_khong', ve: { ct: m[1], qh: 'có', dt: m[2] }, cau: goc }
+    if ((m = s.match(/^(.+?) có (?:biết )?(.+?) không$/i))) return { kieu: 'co_khong', ve: { ct: m[1], qh: 'có', dt: soHoa(m[2]) }, cau: goc }
     if ((m = s.match(/^(.+?) ở (.+?) không$/i))) return { kieu: 'co_khong', ve: { ct: m[1], qh: 'ở', dt: m[2] }, cau: goc }
     if ((m = s.match(/^(.+?) là (.+?) không$/i))) return { kieu: 'co_khong', ve: { ct: m[1], qh: 'là', dt: bo(m[2]) }, cau: goc }
     return { kieu: 'chua_hieu', cau: goc, hoi: true }
