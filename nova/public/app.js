@@ -337,6 +337,12 @@ async function veHoc() {
   document.querySelectorAll('#cdHuan button').forEach((b) => b.classList.toggle('hien', (b.dataset.v === '1') === cd.huan_luyen))
   document.querySelectorAll('#cdDoan button').forEach((b) => b.classList.toggle('hien', (b.dataset.v === '1') === cd.doan_y_ai))
   document.querySelectorAll('#cdTM button').forEach((b) => b.classList.toggle('hien', (b.dataset.v === '1') === cd.tai_mieng))
+  document.querySelectorAll('#cdTNR button').forEach((b) => b.classList.toggle('hien', (b.dataset.v === '1') === cd.tai_no_ron))
+  const tn = bc.tai_no_ron
+  $('taiNR').innerHTML = !cd.tai_no_ron ? '<div class="mo">Đang tắt.</div>'
+    : tn.dang_hoc ? `<div>Đang học… <b>${Math.round(tn.tien * 100)}%</b></div>`
+    : tn.san ? `<div>Nghe đúng <b>${tn.dung == null ? '?' : Math.round(tn.dung * 100) + '%'}</b> câu thử để riêng · học từ <b>${tn.so_mau.toLocaleString('vi-VN')}</b> câu mẫu · trọng số ${tn.kb} KB</div><div class="mo">Học lúc ${new Date(tn.luc).toLocaleString('vi-VN')}${tn.cu ? ' · có cách nói mới, sẽ học lại khi rảnh' : ''}</div>`
+    : '<div class="mo">Chưa học (để app mở vài giây là học xong).</div>'
   // Cách nói: tỉ lệ hiểu câu nói tự nhiên (thầy AI phỏng vấn) + số khuôn trên máy này.
   const ngNoi = th && th.ngay ? Object.keys(th.ngay).sort().map((d) => [d, th.ngay[d].noi]).filter((x) => x[1] && x[1].pv_hoi) : []
   const pt = (n) => Math.round((n.pv_hieu / n.pv_hoi) * 100)
@@ -361,7 +367,7 @@ async function veVinhDanh() {
   } catch { o.textContent = 'Không có mạng.' }
 }
 $('bieuDo').addEventListener('click', (e) => { const c = e.target.closest('.cot'); if (c) { ngayXem = c.dataset.ngay; veHoc() } })
-for (const [id, ten] of [['cdThay', 'thay_bat'], ['cdHuan', 'huan_luyen'], ['cdDoan', 'doan_y_ai'], ['cdTM', 'tai_mieng']])
+for (const [id, ten] of [['cdThay', 'thay_bat'], ['cdHuan', 'huan_luyen'], ['cdDoan', 'doan_y_ai'], ['cdTM', 'tai_mieng'], ['cdTNR', 'tai_no_ron']])
   $(id).addEventListener('click', async (e) => { const v = e.target.dataset.v; if (v == null) return; await goi('caiDatThay', ten, v === '1'); if (ten === 'thay_bat' && v === '1') hocThay(true); ve() })
 
 // Kéo xuống ở đầu trang Học quá ~80px rồi thả thì học ngay (không có nút làm mới).

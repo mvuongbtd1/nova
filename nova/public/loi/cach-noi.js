@@ -119,7 +119,7 @@ export function khuonDapHopLe(loai, khuon) {
   if (loai !== 'chua_biet' && /chưa biết|không biết/.test(chu)) return null
   return { loai, khuon, thu: dienDap(khuon, L.cau) }
 }
-export const dienDap = (khuon, cau) => hoaDau(khuon.replace('{cau}', cau).replace(/\s+/g, ' ').trim()).replace(/([^.!?…:])$/, '$1.')
+export const dienDap = (khuon, cau) => hoaDau(khuon.replace('{cau}', cau).replace(/\s+/g, ' ').trim()).replace(/([^.!?…:])$/, '$1.').replace(/([.!?]\s+)(\p{Ll})/gu, (m, a, b) => a + b.toUpperCase())
 
 // Nói câu trả lời: chọn ngẫu nhiên giữa câu mặc định và các khuôn đã học cùng loại.
 export function noiDap(D, loai, cau, macDinh) {

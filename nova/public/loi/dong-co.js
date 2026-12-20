@@ -1,6 +1,7 @@
 // NOVA – động cơ: mọi việc đọc / ghi bộ não, trả về dữ liệu thuần (chữ, số) cho giao diện.
 // Chạy trong Web Worker (worker.js) để suy luận không làm giật màn hình; máy không có Worker module thì chạy ngay trên trang.
-import { moKho, saoLuuNgay, daBenVung } from './luu.js'
+import { moKho, saoLuuNgay, daBenVung, docTai, luuTai } from './luu.js'
+import { TaiNoRon } from './tai-no-ron.js'
 import { Kho, tv } from './kho.js'
 import { phanTich, goiY, cauCua, hoa, tenFn, chuVoNghia } from './ngon-ngu.js'
 import { hoi, nguonChu } from './suy-luan.js'
@@ -173,16 +174,44 @@ async function noiLai(cau, ra) {
 }
 // Mạch chuyện: câu hỏi vừa trả lời (để hiểu "nó", "còn X thì sao?"). Chỉ trong bộ nhớ, tắt app là quên.
 let mach = null
+// Tai nơ-ron trên máy (cấu hình 'tai_no_ron', mặc định BẬT, không cần mạng). Học lại khi có khuôn / cách nói mới.
+let tai = null, taiHoc = null
+const batTNR = () => kho.cauHinh('tai_no_ron', true)
+async function thuTaiNR(cau) {
+  if (!batTNR() || !tai) return null
+  const r = tai.nghe(cau, (t) => kho.biet(t))
+  const c = r && taiHopLe(cau, r.cau)
+  if (!c) return null
+  const p2 = phanTich(c, (t) => kho.biet(t))
+  if (['chua_hieu', 'thieu_dau', 'rong', 'day', 'ten_khac'].includes(p2.kieu)) return null
+  const sau = await hieuCau(c, false)
+  return { ...sau, chu: `(Tai nơ-ron nghe là: “${c}”)\n` + sau.chu }
+}
+// Học từng lát ≤ 25 ms, nghỉ 15 ms giữa các lát (bộ não vẫn trả lời được trong lúc học); xong thì lưu trọng số.
+let dangHocTai = false
+async function hocTai() {
+  if (dangHocTai || !kho || !taiCanHoc()) return
+  dangHocTai = true
+  try {
+    taiHoc = new TaiNoRon(); taiHoc.chuanBi(kho)
+    while (taiHoc && !taiHoc.hocLat(25)) await new Promise((ok) => setTimeout(ok, 15))
+    if (taiHoc) { tai = taiHoc; await luuTai(tai.xuat()) }
+  } catch (e) { console.error('Tai nơ-ron lỗi', e) } finally { taiHoc = null; dangHocTai = false }
+}
+function taiCanHoc() { return batTNR() && !taiHoc && (!tai || tai.dau !== TaiNoRon.dauDuLieu(kho)) }
 // Câu kết bằng từ hỏi ("… có râu hông", "… ko") là câu HỎI dù không có dấu "?": không bao giờ ghi nhớ như câu dạy.
+// Có từ hỏi ("gà mấy chân", "cá voi là con gì thế"): là câu hỏi, không bao giờ ghi nhớ như câu dạy.
+const HOI_TU = /(?:^|\s)(?:mấy|bao nhiêu|bao nhiu)\s|(?:^|\s)(?:gì|đâu|nào|sao)(?:\s+(?:vậy|thế|nhỉ|ta|hả|ạ|đó|đấy|nhở))?\s*[.!]*\s*$/i
 const HOI_CUOI = /(?:^|\s)(?:hông|hôn|hem|ko|kg|không|chưa|hả|hở|chăng)(?:\s+(?:dạ|vậy|ạ|nhỉ|ta|thế|nhở))?\s*[.!]*\s*$/i
 async function hieuCau(cau, choDoan = true) {
   let pt = phanTich(cau, (t) => kho.biet(t))
-  if ((pt.kieu === 'day' || pt.kieu === 'ten_khac') && HOI_CUOI.test(cau)) pt = { kieu: 'chua_hieu', cau }
+  if ((pt.kieu === 'day' || pt.kieu === 'ten_khac') && (HOI_CUOI.test(cau) || HOI_TU.test(cau))) pt = { kieu: 'chua_hieu', cau }
   if (pt.kieu === 'thieu_dau' || pt.kieu === 'chua_hieu' || pt.kieu === 'rong') {
     // Câu trò chuyện nói khác mẫu ("bạn rành tiếng Việt hông"): so chữ với câu ví dụ, trả lời luôn.
     const g = pt.kieu === 'chua_hieu' ? doanGiaoTiep(kho, cau, giongChu) : null
     if (g) return g
     if (choDoan && pt.kieu === 'chua_hieu') { const k = await thuKhuon(cau); if (k) return k }
+    if (choDoan && pt.kieu === 'chua_hieu') { const k = await thuTaiNR(cau); if (k) return k }
     if (choDoan && pt.kieu === 'chua_hieu') { const k = await thuTai(cau); if (k) return k }
     const d = choDoan && pt.kieu !== 'rong' && !pt.viec ? await thuDoan(cau) : null
     if (d && d.gt) return dapTheoY(kho, d.gt)
@@ -230,6 +259,8 @@ export const API = {
     napGoi(kho)
     await kho.choLuu()
     saoLuuNgay(kho)
+    const o = await docTai(); if (o) { try { tai = TaiNoRon.nap(o) } catch (e) { tai = null } }
+    setTimeout(hocTai, 3000)
     return tomTat()
   },
   tomTat,
@@ -298,6 +329,7 @@ export const API = {
   async nhip(buoc) {
     const t0 = performance.now()
     let viec = null
+    hocTai()
     try { viec = nhip(kho, buoc).viec } catch (e) { console.error(e) }
     const ms = performance.now() - t0
     await kho.choLuu()
@@ -352,14 +384,15 @@ export const API = {
   // Báo cáo học tập (thẻ 📈 Học). Số câu bị loại và hạn mức AI lấy từ thầy (không có mạng thì bỏ trống).
   async baoCaoHoc(ngayXem) {
     const bc = baoCaoHoc(kho, 7, ngayXem)
+    bc.tai_no_ron = { san: !!tai, dung: tai ? tai.dung : null, luc: tai ? tai.luc : null, so_mau: tai ? tai.so_mau : 0, kb: tai ? tai.coKB : 0, dang_hoc: !!taiHoc, tien: taiHoc ? taiHoc.tien : 0, cu: !!tai && tai.dau !== TaiNoRon.dauDuLieu(kho) }
     bc.cach_noi = { kh: kho.nhom.get('kh:')?.size || 0, kd: kho.nhom.get('kd:')?.size || 0, gv: kho.nhom.get('gv:')?.size || 0 }
-    bc.cai_dat = { khach: laKhach(kho), thay_bat: kho.cauHinh('thay_bat', true), huan_luyen: kho.cauHinh('huan_luyen', true), doan_y_ai: kho.cauHinh('doan_y_ai', true), tai_mieng: kho.cauHinh('tai_mieng', false), lan_cuoi: kho.cauHinh('thay_luc', null) }
+    bc.cai_dat = { khach: laKhach(kho), thay_bat: kho.cauHinh('thay_bat', true), huan_luyen: kho.cauHinh('huan_luyen', true), doan_y_ai: kho.cauHinh('doan_y_ai', true), tai_mieng: kho.cauHinh('tai_mieng', false), tai_no_ron: kho.cauHinh('tai_no_ron', true), lan_cuoi: kho.cauHinh('thay_luc', null) }
     try { const r = await fetch(THAY_URL + '/bao-cao'); if (r.ok) bc.thay = await r.json() } catch (e) { bc.thay = null }
     return bc
   },
   // Huấn luyện bằng giáo án: lọc trên máy (không tốn lượt) trước khi gửi vào hàng chờ của thầy AI.
   locGiaoAn(chu) { return locGiaoAn(kho, chu) },
-  async caiDatThay(ten, bat) { if (ten === 'thay_bat' || ten === 'huan_luyen' || ten === 'doan_y_ai' || ten === 'tai_mieng') { kho.datCauHinh(ten, !!bat); await kho.choLuu() } return true },
+  async caiDatThay(ten, bat) { if (ten === 'thay_bat' || ten === 'huan_luyen' || ten === 'doan_y_ai' || ten === 'tai_mieng' || ten === 'tai_no_ron') { kho.datCauHinh(ten, !!bat); await kho.choLuu(); if (ten === 'tai_no_ron' && bat) hocTai() } return true },
 
   lab() { return chayLab().map((r) => ({ gd: r.gd, so: r.so, ten: r.ten, ket: r.ket, ghi: r.ghi, ms: r.ms ?? null })) },
 }

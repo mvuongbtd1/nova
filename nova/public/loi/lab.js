@@ -11,6 +11,7 @@ import { tinhToan } from './tinh-toan.js'
 import { apKhuon, noiDap, dungMach, LOAI_DAP } from './cach-noi.js'
 import { taiHopLe, miengHopLe } from './tai-mieng.js'
 import { locGiaoAn, tachDong, yeuCauSoan } from './huan-luyen.js'
+import { TaiNoRon } from './tai-no-ron.js'
 import { timKhoangTrong, capNhatThacMac, thacMacDangHien, traLoiThacMac, ketHop, thuNghiem, loaiSuy, loaiSuyQuanHe, chuyenPhuongPhap, GIOI_HAN, donKhoYTuong } from './to-mo.js'
 
 function ok(dk, ly) { if (!dk) throw new Error(ly || 'sai') }
@@ -612,6 +613,25 @@ export const BAI = [
     ok(/chưa biết/.test(h('Mèo có mấy cánh?')), 'đoán bừa số cánh của mèo')
     ok(!tinhToan('Gà có 4 chân không?') && !tinhToan('Gà có mấy chân?'), 'bộ tính toán bắt nhầm câu số chân')
     return 'kế thừa đúng từ loài, dơi / cá voi là ngoại lệ, liệt kê theo loài, so được, không đoán bừa'
+  } },
+  { gd: 'thêm', so: 24, ten: 'Tai nơ-ron trên trình duyệt: tự học trên máy, nghe câu nói tự nhiên ra đúng mẫu, không bịa chữ, bỏ qua câu trò chuyện, lưu / nạp trọng số', chay() {
+    const k = moi(); daySo(k, ['Cá mập là cá.', 'Cá có vây.', 'Sẻ là chim.', 'Chim có cánh.', 'Chim bay.', 'Chim có 2 chân.', 'Gà là chim.', 'Hà Nội ở Việt Nam.', 'Cá voi là thú.', 'Thủ đô của Nhật Bản là Tô-ky-ô.', 'Nếu cây thiếu nước thì cây héo.', 'Cách chăm sóc cây: tưới nước, bón phân.'])
+    const t = new TaiNoRon(); t.chuanBi(k); t.hocHet()
+    ok(t.san && t.dung >= 0.8, 'nghe đúng câu thử quá ít: ' + t.dung)
+    const biet = (x) => k.biet(x)
+    const CAP = [['con cá mập sống chỗ nào vậy', 'Cá mập ở đâu?'], ['gà mấy chân', 'Gà có mấy chân?'], ['tại sao chim bay', 'Vì sao chim bay?'], ['cá voi là con gì thế', 'Cá voi là gì?'],
+      ['sẻ bay được hông', 'Sẻ có bay không?'], ['giả sử cây thiếu nước thì sao', 'Nếu cây thiếu nước thì sao?'], ['tại sao cá có vây', 'Vì sao cá có vây?']]
+    let dung = 0
+    for (const [noi, mau] of CAP) { const r = t.nghe(noi, biet); if (r && hoiCau(k, r.cau).chu === hoiCau(k, mau).chu) dung++ }
+    ok(dung >= 6, `nghe đúng ${dung}/${CAP.length} câu nói tự nhiên`)
+    for (const c of ['cảm ơn nha', 'chào bạn', 'haha', 'Chó là thú']) { const r = t.nghe(c, biet); ok(!r || r.loai === 'khac', `“${c}” không phải câu hỏi mà tai nghe thành “${r && r.cau}”`) }
+    for (const [noi] of CAP) { const r = t.nghe(noi, biet); ok(!r || taiHopLe(noi, r.cau), `tai nơ-ron thêm chữ mới: “${noi}” → “${r && r.cau}”`) }
+    const t2 = TaiNoRon.nap(JSON.parse(JSON.stringify(t.xuat(), (key, v) => (v instanceof Float32Array ? Array.from(v) : v))))
+    ok(JSON.stringify(t2.nghe('gà mấy chân', biet)) === JSON.stringify(t.nghe('gà mấy chân', biet)), 'nạp lại trọng số nghe khác')
+    ok(TaiNoRon.dauDuLieu(k) === t.dau, 'dấu dữ liệu sai')
+    k.dat('kh:thu', { noi: '{X} cư trú ở đâu', y: '{X} ở đâu' }, 'khuôn', '', 'thay')
+    ok(TaiNoRon.dauDuLieu(k) !== t.dau, 'có khuôn mới mà không học lại')
+    return `nghe đúng ${Math.round(t.dung * 100)}% câu thử, ${dung}/${CAP.length} câu tự nhiên, ${t.coKB} KB trọng số`
   } },
 ]
 

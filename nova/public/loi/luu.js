@@ -57,3 +57,19 @@ export async function saoLuuNgay(kho) {
     return ds.slice(-7)
   } catch (e) { return null }
 }
+
+// Trọng số tai nơ-ron: cơ sở dữ liệu riêng (không vào nhật ký bộ não; mất thì học lại vài giây).
+function moDbTai() {
+  return new Promise((ok, loi) => {
+    const r = indexedDB.open('nova-tai', 1)
+    r.onupgradeneeded = () => r.result.createObjectStore('tn')
+    r.onsuccess = () => ok(r.result)
+    r.onerror = () => loi(r.error)
+  })
+}
+export async function docTai() {
+  try { const db = await moDbTai(); return await new Promise((ok) => { const r = db.transaction('tn').objectStore('tn').get('mo_hinh'); r.onsuccess = () => ok(r.result || null); r.onerror = () => ok(null) }) } catch (e) { return null }
+}
+export async function luuTai(o) {
+  try { const db = await moDbTai(); const tx = db.transaction('tn', 'readwrite'); tx.objectStore('tn').put(o, 'mo_hinh'); await xong(tx); return true } catch (e) { return false }
+}
