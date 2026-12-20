@@ -13,11 +13,22 @@ export const NGUON_THAY = [{ k: 'thay', ten: 'gpt' }, { k: 'thay', ten: 'gemma' 
 export const NGUON_NGOAI = [{ k: 'thay', ten: 'AI ngoài' }, { k: 'thay', ten: 'gemma' }]
 
 // Câu hỏi gửi thầy: câu chủ hỏi mà NOVA chưa trả lời được + câu NOVA đang thắc mắc (dạng có/không hoặc cần gõ).
+// Mọi câu hỏi NOVA chưa trả lời được (gõ thiếu "?" cũng gửi, tự thêm "?").
+const hoi = (c) => String(c).trim().replace(/[.!\s]*$/, '').replace(/([^?])$/, '$1?')
 export function cauHoiChoThay(kho) {
   const ra = new Set()
-  for (const c of kho.tatCa('ch:')) if (!c.xong && /\?\s*$/.test(c.cau)) ra.add(c.cau.trim())
+  for (const c of kho.tatCa('ch:')) if (!c.xong && c.kieu !== 'chua_hieu' && c.cau.trim().length > 3) ra.add(hoi(c.cau))
   for (const q of kho.tatCa('tm:')) if (q.tt === 'cho' && !q.ch && (q.kieu === 'co_khong' || q.kieu === 'go') && /\?\s*$/.test(q.cau)) ra.add(q.cau.trim())
   return [...ra].slice(0, 50)
+}
+
+// Câu NOVA không hiểu, chưa gửi thầy (gửi rồi thì đánh dấu 'gui', thầy dạy khuôn hỏi qua bài cách nói).
+export function cauChuaHieuChoThay(kho) {
+  return kho.tatCa('ch:').filter((c) => !c.xong && c.kieu === 'chua_hieu' && !c.gui).map((c) => c.cau.trim()).slice(0, 30)
+}
+export function daGuiChuaHieu(kho, ds) {
+  const co = new Set(ds)
+  for (const c of kho.tatCa('ch:')) if (c.kieu === 'chua_hieu' && !c.gui && co.has(c.cau.trim())) kho.dat('ch:' + c.id, { ...c, gui: true }, 'câu chưa hiểu', 'đã gửi thầy AI', 'nova')
 }
 
 const NGUON_CHU = new Set(['chu', 'chu_xn'])
@@ -50,7 +61,7 @@ export function hocBai(kho, bai, huanLuyen = kho.cauHinh('huan_luyen', true)) {
     for (const t of bai.tra_loi || []) {
       if (!(t.cau || []).length) continue
       let co = false
-      for (const c of kho.tatCa('ch:')) if (!c.xong && c.cau.trim() === t.hoi) { kho.dat('ch:' + c.id, { ...c, xong: true, thay: true }, 'câu chưa trả lời', 'thầy AI đã trả lời', 'thay'); co = true }
+      for (const c of kho.tatCa('ch:')) if (!c.xong && hoi(c.cau) === t.hoi) { kho.dat('ch:' + c.id, { ...c, xong: true, thay: true }, 'câu chưa trả lời', 'thầy AI đã trả lời', 'thay'); co = true }
       for (const q of kho.tatCa('tm:')) if (q.tt === 'cho' && q.cau.trim() === t.hoi) { kho.dat('tm:' + q.id, { ...q, tt: 'da_tra_loi', tra_loi: 'thay' }, 'thắc mắc', 'thầy AI trả lời', 'thay'); co = true }
       if (co) kq.tra_loi++
     }

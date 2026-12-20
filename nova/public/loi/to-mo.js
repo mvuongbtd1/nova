@@ -70,7 +70,7 @@ export function timKhoangTrong(kho) {
   // d. Mâu thuẫn treo
   for (const x of kho.tatCa('cx:')) if (!x.xong) ra.push({ loai: 'mau_thuan_treo', cx: x.id })
   // e. Câu chủ hỏi mà NOVA chưa trả lời được
-  for (const q of kho.tatCa('ch:')) if (!q.xong) ra.push({ loai: 'cau_chua_tra_loi', id: q.id, cau: q.cau })
+  for (const q of kho.tatCa('ch:')) if (!q.xong && q.kieu !== 'chua_hieu') ra.push({ loai: 'cau_chua_tra_loi', id: q.id, cau: q.cau })
   // f. Mệnh đề mồ côi (không nối với gì khác)
   for (const p of kho.menhDe()) {
     if (p.tt === 'bi_bac_bo' || p.dk.length) continue
@@ -207,10 +207,12 @@ export function traLoiThacMac(kho, id, tl) {
 }
 
 // Ghi lại câu chủ hỏi mà NOVA chưa trả lời được (để bộ tò mò ưu tiên).
-export function ghiCauChuaBiet(kho, cau) {
+// kieu 'chua_hieu': câu NOVA không hiểu (gửi thầy để thầy dạy khuôn hỏi), không hiện ở tab Thắc mắc.
+export function ghiCauChuaBiet(kho, cau, kieu) {
   const id = 'c' + bamNgan(cau)
-  if (kho.lay('ch:' + id)) return
-  kho.dat('ch:' + id, { id, cau, xong: false, tao: kho.gio() }, 'câu chưa trả lời', cau)
+  if (kho.lay('ch:' + id)) return false
+  kho.dat('ch:' + id, { id, cau, xong: false, tao: kho.gio(), ...(kieu ? { kieu } : {}) }, 'câu chưa trả lời', cau)
+  return true
 }
 
 // ---------- 4. Bộ máy kết hợp: tạo ý tưởng ----------

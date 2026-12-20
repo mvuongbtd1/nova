@@ -39,7 +39,11 @@ export async function motLoNoi(env, tt, dem, ai, h) {
   const mau = [MAU_DICH[(v * 2) % MAU_DICH.length], MAU_DICH[(v * 2 + 1) % MAU_DICH.length]]
   const loaiDap = Object.keys(LOAI_DAP)[v % Object.keys(LOAI_DAP).length]
   const yGt = [0, 1, 2].map((i) => Y_GT[(v * 3 + i) % Y_GT.length])
-  const chua = (tt.pv_chua || []).slice(0, 10)
+  // Câu người dùng gõ mà NOVA không hiểu (khóa 'chua') đi trước câu phỏng vấn; dùng rồi thì bỏ khỏi hàng chờ.
+  const cuaNguoi = env.KHO ? ((await env.KHO.get('chua', 'json')) || []) : []
+  const layNguoi = cuaNguoi.slice(0, 8)
+  if (layNguoi.length) await env.KHO.put('chua', JSON.stringify(cuaNguoi.slice(layNguoi.length)))
+  const chua = [...new Set([...layNguoi, ...(tt.pv_chua || [])])].slice(0, 10)
   const vatLieu = Object.values(tt.gan || {}).flat().sort(() => Math.random() - 0.5).slice(0, 15)
   let yeu = `Mẫu đích cho "khuon_hoi" (mỗi mẫu viết 8 cách hỏi khác):\n${mau.map((m) => `- "${m.y}" (ví dụ: "${m.y.replace('{X}', m.vd.X).replace('{Y}', m.vd.Y || '')}?")`).join('\n')}`
   yeu += `\nLoại cho "khuon_dap" (viết 6 khuôn): "${loaiDap}" = ${LOAI_DAP[loaiDap].mo}. Mặc định NOVA đang nói: "${LOAI_DAP[loaiDap].vd}" với {cau} = "${LOAI_DAP[loaiDap].cau}".`
@@ -52,6 +56,7 @@ export async function motLoNoi(env, tt, dem, ai, h) {
   const pv = (Array.isArray(ra.phong_van) ? ra.phong_van : []).map((c) => String(c || '').trim()).filter((c) => c.length > 3 && c.length < 150).slice(0, 20)
   const khongHieu = pv.filter((c) => !novaHieu(c, K))
   tt.pv_chua = [...new Set([...khongHieu, ...(tt.pv_chua || []).filter((c) => !chua.includes(c))])].slice(0, 20)
+  tt.nguoi_sua = (tt.nguoi_sua || 0) + layNguoi.length
 
   // 2) Lọc bằng mã của NOVA.
   const coHoi = new Set(K.hoi.map((x) => chuanKhuon(x.noi))), coDap = new Set(K.dap.map((x) => x.loai + ':' + x.khuon)), coGv = new Set(K.gv.map((x) => chuanGT(x.noi)))

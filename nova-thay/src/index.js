@@ -274,10 +274,22 @@ export async function chayCron(env, gioiHanLo = LO_MOI_LAN, f = fetch) {
   return { lo: kq.map(({ bai, ...x }) => x), neuron: Math.round(dem.neuron), hom_nay: Math.round(tt.q_neuron), gop: chon.length, giao_an: giaoAn }
 }
 
+const HOI_CUOI = /(?:^|\s)(?:gì|mấy|bao nhiêu|bao nhiu|đâu|sao|ai|nào|chưa|không|hông|ko|hả|chứ|nhỉ|nhể|vậy|thế)$/iu
+const HOI_GIUA = /(?:^|\s)(?:gì|mấy|bao nhiêu|ở đâu|tại sao|vì sao|thế nào|như nào|ra sao|là ai|khi nào|lúc nào|cái nào|con nào)(?=\s|$)/iu
+export const laCauHoi = (s) => /\?$/.test(s) || HOI_CUOI.test(s) || HOI_GIUA.test(s)
 async function nhanHoi(req, env) {
   const b = await req.json().catch(() => ({}))
-  const ds = (Array.isArray(b.ds) ? b.ds : []).map((s) => String(s || '').trim().slice(0, 200)).filter((s) => s.length > 3 && /\?$/.test(s)).slice(0, 50)
-  if (!ds.length) return { them: 0 }
+  // Câu hỏi NOVA hiểu mà chưa biết đáp (thầy trả lời) — gõ trên điện thoại hay thiếu dấu "?", tự thêm.
+  const ds = (Array.isArray(b.ds) ? b.ds : []).map((s) => String(s || '').trim().slice(0, 200).replace(/[.!\s]*$/, '')).filter((s) => s.length > 3 && laCauHoi(s)).map((s) => /\?$/.test(s) ? s : s + '?').slice(0, 50)
+  // Câu NOVA không hiểu (chủ 20/12): để riêng ở khóa 'chua', lô dạy cách nói lấy ra viết khuôn ("sua").
+  const chua = (Array.isArray(b.chua) ? b.chua : []).map((s) => String(s || '').trim().slice(0, 150)).filter((s) => s.length > 3 && /\p{L}/u.test(s)).slice(0, 30)
+  let themChua = 0
+  if (chua.length) {
+    const cu = (await env.KHO.get('chua', 'json')) || [], co = new Set(cu.map(maCau))
+    for (const s of chua) { const m = maCau(s); if (co.has(m)) continue; co.add(m); cu.push(s); themChua++ }
+    if (themChua) await env.KHO.put('chua', JSON.stringify(cu.slice(-100)))
+  }
+  if (!ds.length) return { them: 0, them_chua: themChua }
   const tt = await docTT(env)
   const daHoi = new Set(tt.da_hoi)
   const cu = ((await env.KHO.get('hoi', 'json')) || []).filter((h) => !daHoi.has(maCau(h.cau)))
@@ -285,7 +297,7 @@ async function nhanHoi(req, env) {
   let them = 0
   for (const s of ds) { const m = maCau(s); if (co.has(m) || daHoi.has(m)) continue; co.add(m); cu.push({ cau: s, luc: Date.now() }); them++ }
   if (them || cu.length) await env.KHO.put('hoi', JSON.stringify(cu.slice(-200)))
-  return { them, cho: cu.length }
+  return { them, cho: cu.length, them_chua: themChua }
 }
 
 // Cách B của NOVA: so NGHĨA câu chủ gõ với các câu NOVA hỏi được. Chỉ trả về điểm giống (cos), không lưu gì.
@@ -389,7 +401,7 @@ async function baoCao(env, demHang = false) {
   const daHoi = new Set(tt.da_hoi)
   const cho = ((await env.KHO.get('hoi', 'json')) || []).filter((h) => !daHoi.has(maCau(h.cau))).length
   const K = await docKhuon(env)
-  return { giao_an: { cho: tt.nap_cho || 0, loai: (tt.nap_loai || []).slice(0, 30) }, cach_noi: { hoi: K.hoi.length, dap: K.dap.length, gv: K.gv.length, chua_hieu: (tt.pv_chua || []).slice(0, 5) }, ngay, han_muc: { dung: Math.round(tt.q_ngay === hom ? tt.q_neuron : 0), gioi_han: GIOI_HAN_NEURON, het: tt.het === hom }, so_bai: tt.seq, chu_de_ke: CHUONG_TRINH[tt.chu_de % CHUONG_TRINH.length].join(': '), hoi_cho: cho, tong_cau: tt.biet.length }
+  return { giao_an: { cho: tt.nap_cho || 0, loai: (tt.nap_loai || []).slice(0, 30) }, cach_noi: { hoi: K.hoi.length, dap: K.dap.length, gv: K.gv.length, chua_hieu: (tt.pv_chua || []).slice(0, 5), nguoi_cho: ((await env.KHO.get('chua', 'json')) || []).length, nguoi_sua: tt.nguoi_sua || 0 }, ngay, han_muc: { dung: Math.round(tt.q_ngay === hom ? tt.q_neuron : 0), gioi_han: GIOI_HAN_NEURON, het: tt.het === hom }, so_bai: tt.seq, chu_de_ke: CHUONG_TRINH[tt.chu_de % CHUONG_TRINH.length].join(': '), hoi_cho: cho, tong_cau: tt.biet.length }
 }
 
 export default {

@@ -125,7 +125,15 @@ function ve() {
 // ---------- trò chuyện ----------
 $('o-go').addEventListener('submit', (e) => { e.preventDefault(); gui() })
 let lanGo = 0
-$('cau').addEventListener('input', () => { lanGo = Date.now() })
+// Ô gõ tự cao theo chữ, tối đa 4 hàng; Enter là gửi (chủ 20/12).
+function coOGo() {
+  const o = $('cau'); o.style.height = 'auto'
+  const max = parseFloat(getComputedStyle(o).maxHeight) || 140
+  o.style.height = Math.min(o.scrollHeight + 2, max) + 'px'
+  o.style.overflowY = o.scrollHeight + 2 > max ? 'auto' : 'hidden'
+}
+$('cau').addEventListener('input', () => { lanGo = Date.now(); coOGo() })
+$('cau').addEventListener('keydown', (e) => { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); gui() } })
 
 function bong(lop, html) {
   const d = document.createElement('div'); d.className = 'bong ' + lop; d.innerHTML = html
@@ -133,7 +141,7 @@ function bong(lop, html) {
 }
 async function gui() {
   const cau = $('cau').value.trim(); if (!cau || !san) return
-  $('cau').value = ''
+  $('cau').value = ''; coOGo()
   bong('toi', thoat(cau))
   try { traLoi(await goi('gui', cau)) } catch (e) { traLoi({ chu: 'Lỗi: ' + e.message }) }
   ve()
@@ -142,7 +150,7 @@ async function gui() {
 function traLoi(r) {
   // Khung chỉ có câu trả lời (chủ 20/12). "(Hiểu là …)", độ chắc, "(… c = …)" và lý do: chạm vào khung mới hiện.
   const phu = [], chinh = []
-  for (const dong of String(r.chu || '').split('\n')) (/^\((?:Hiểu là|Tai AI)/.test(dong) ? phu : chinh).push(dong.replace(/^\((.*)\)$/, '$1'))
+  for (const dong of String(r.chu || '').split('\n')) (/^\((?:Hiểu là|Tai AI|Tai nơ-ron)/.test(dong) ? phu : chinh).push(dong.replace(/^\((.*)\)$/, '$1'))
   let chu = chinh.join('\n')
   chu = chu.replace(/\s*\(([^()]*(?:c = [\d.]+|độ tin [\d.]+)[^()]*)\)/g, (_, x) => { phu.push(x); return '' }).replace(/\s+([.!?])/g, '$1')
   const d = bong('nova', thoat(chu))
@@ -165,6 +173,15 @@ function traLoi(r) {
     if (r.doan.ds.length > 1) for (const c2 of r.doan.ds) nut(c2, false, () => goi('xacNhanY', r.doan.goc, c2))
     else nut('Đúng', false, () => goi('xacNhanY', r.doan.goc, r.doan.cau))
     nut('Không phải', true, () => goi('khongPhaiY', r.doan.goc))
+    d.appendChild(c)
+  }
+  // Tai nơ-ron nghe câu nói tự nhiên: chủ chấm ✓ / ✗ để nó học (chủ 20/12).
+  if (r.tn) {
+    const c = document.createElement('div'); c.className = 'hang-nut tn'
+    c.innerHTML = `<span class="mo">Nghe là “${thoat(r.tn.cau)}”</span>`
+    const nut = (chu, phu, lam) => { const b = document.createElement('button'); b.className = 'nut nho' + (phu ? ' phu' : ''); b.textContent = chu; b.onclick = lam; c.appendChild(b) }
+    nut('✓ Đúng', false, async () => { await goi('tnDung', r.tn.goc, r.tn.cau); c.innerHTML = '<span class="mo">✓ Đã nhớ, tai nơ-ron sẽ học thêm câu này.</span>' })
+    nut('✗ Sai', true, async () => { c.innerHTML = '<span class="mo">✗ Đã ghi, tai nơ-ron sẽ không nghe như vậy nữa.</span>'; try { traLoi(await goi('tnSai', r.tn.goc, r.tn.cau)) } catch (e) { traLoi({ chu: 'Lỗi: ' + e.message }) } ve() })
     d.appendChild(c)
   }
   if (r.chon && r.chon.cx) {

@@ -162,6 +162,18 @@ await t('lô cách nói: lọc khuôn bằng mã NOVA, giám khảo chấm, ph�
   assert.equal(r2.bai.khuon_hoi.length + r2.bai.khuon_dap.length + r2.bai.gv.length, 0)
   assert.equal(r2.noi.pv_hieu, 4)
 })
+await t('câu người dùng: hỏi thiếu "?" vẫn nhận, câu NOVA không hiểu vào hàng "chua" rồi lô cách nói đem ra sửa', async () => {
+  const r = await (await goi('/hoi', { method: 'POST', body: JSON.stringify({ ds: ['Mèo ăn gì', 'chào buổi sáng'], chua: ['con mèo nhà ai mà dễ thương dị', 'con mèo nhà ai mà dễ thương dị', 'ok'] }) })).json()
+  assert.equal(r.them, 1); assert.equal(r.them_chua, 1)
+  const kv3 = new Map([['chua', JSON.stringify(['con mèo nhà ai mà dễ thương dị'])]])
+  const env3 = { KHO: { async get(k, kieu) { const v = kv3.get(k); return v == null ? null : kieu === 'json' ? JSON.parse(v) : v }, async put(k, v) { kv3.set(k, v) } } }
+  let yeu = ''
+  const AI3 = { async run(m, x) { if (m.includes('gpt')) { yeu = x.messages[1].content; return { usage: { neurons: 1 }, choices: [{ message: { content: '{}' } }] } } return { usage: { neurons: 1 }, choices: [{ message: { content: '[]' } }] } } }
+  const tt = { gan: {} }
+  await motLoNoi(env3, tt, { neuron: 0 }, AI3, { goiAI, docJSON, AI_SOAN, AI_CHAM })
+  assert.ok(yeu.includes('- con mèo nhà ai mà dễ thương dị'), 'thầy không được đưa câu chưa hiểu')
+  assert.deepEqual(JSON.parse(kv3.get('chua')), []); assert.equal(tt.nguoi_sua, 1)
+})
 await t('/tai và /mieng: gemma tắt suy nghĩ, giới hạn lượt, không ghi KV', async () => {
   const goiAIx = []
   let cho = true

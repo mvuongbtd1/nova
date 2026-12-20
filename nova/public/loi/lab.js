@@ -4,7 +4,7 @@ import { Kho, tv } from './kho.js'
 import { phanTich, chuVoNghia } from './ngon-ngu.js'
 import { hoi } from './suy-luan.js'
 import { traLoiGiaoTiep, doanGiaoTiep, coXungHo } from './giao-tiep.js'
-import { hocBai, baoCaoHoc, cauHoiChoThay } from './thay-ai.js'
+import { hocBai, baoCaoHoc, cauHoiChoThay, cauChuaHieuChoThay, daGuiChuaHieu } from './thay-ai.js'
 import { ghiCauChuaBiet } from './to-mo.js'
 import { doanYA, chonTheoNghia, boDau, giongChu } from './doan-y.js'
 import { tinhToan } from './tinh-toan.js'
@@ -415,13 +415,18 @@ export const BAI = [
     const k = moi(); daySo(k, ['Chim có cánh.'])
     ghiCauChuaBiet(k, 'Cá heo có mang không?')
     ok(cauHoiChoThay(k).includes('Cá heo có mang không?'), 'không gửi câu chưa trả lời được cho thầy')
+    ghiCauChuaBiet(k, 'Mèo ăn gì'); ghiCauChuaBiet(k, 'con mèo nhà ai mà dễ thương dị', 'chua_hieu')
+    ok(cauHoiChoThay(k).includes('Mèo ăn gì?'), 'câu hỏi gõ thiếu "?" không gửi thầy')
+    ok(!cauHoiChoThay(k).some((c) => /dễ thương/.test(c)) && cauChuaHieuChoThay(k).includes('con mèo nhà ai mà dễ thương dị'), 'câu chưa hiểu không gửi thầy riêng')
+    daGuiChuaHieu(k, ['con mèo nhà ai mà dễ thương dị'])
+    ok(!cauChuaHieuChoThay(k).length, 'câu chưa hiểu gửi rồi vẫn gửi lại')
     const bai = { seq: 1, chu_de: 'thử', cau: ['Cá heo là thú.', 'Chim có cánh.', 'Câu này không theo mẫu nào cả hết'], tra_loi: [{ hoi: 'Cá heo có mang không?', cau: ['Cá heo không có mang.'] }] }
     const r = hocBai(k, bai)
     ok(r.moi === 2 && r.them === 1 && r.khong_hieu === 1 && r.tra_loi === 1, 'đếm sai: ' + JSON.stringify(r))
     const p = k.cua(k.khoaCua('cá heo')).find((x) => x.qh === 'là')
     ok(p && p.tt === 'da_xac_minh' && p.nguon.length === 2, 'câu thầy dạy chưa là “đã xác minh”')
     ok(/^Không/.test(hoiCau(k, 'Cá heo có mang không?').chu), 'không trả lời được câu thầy đã dạy')
-    ok(k.tatCa('ch:').every((c) => c.xong), 'câu chưa trả lời không được đánh dấu xong')
+    ok(k.tatCa('ch:').filter((c) => c.cau === 'Cá heo có mang không?').every((c) => c.xong), 'câu chưa trả lời không được đánh dấu xong')
     ok(k.cauHinh('thay_tu', 0) === 1, 'không nhớ đã học tới bài nào')
     const n = k.nk.length; const r2 = hocBai(k, bai)
     ok(r2.moi === 0 && r2.them === 0, 'học lại bài cũ vẫn cộng bằng chứng')
@@ -633,6 +638,14 @@ export const BAI = [
     ok(TaiNoRon.dauDuLieu(k) === t.dau, 'dấu dữ liệu sai')
     k.dat('kh:thu', { noi: '{X} cư trú ở đâu', y: '{X} ở đâu' }, 'khuôn', '', 'thay')
     ok(TaiNoRon.dauDuLieu(k) !== t.dau, 'có khuôn mới mà không học lại')
+    // Chủ bấm "Sai": học lại thì không nghe câu đó thành câu hỏi nữa; bấm "Đúng" (dy:) thì nghe đúng câu đó.
+    const dau2 = TaiNoRon.dauDuLieu(k)
+    k.dat('ts:' + boDau('gà mấy chân'), { noi: 'gà mấy chân', cau: 'Gà có mấy chân?' }, 'tai nơ-ron nghe sai', '', 'chu')
+    k.dat('dy:' + boDau('tại sao chim bay'), { noi: 'tại sao chim bay', cau: 'Vì sao chim bay?', tu: 'tai' }, 'tai nơ-ron nghe đúng', '', 'chu')
+    ok(TaiNoRon.dauDuLieu(k) !== dau2, 'bấm Sai mà tai không học lại')
+    const t3 = new TaiNoRon(); t3.chuanBi(k); t3.hocHet()
+    ok(!t3.nghe('gà mấy chân', biet), 'bấm Sai rồi mà tai vẫn nghe: ' + JSON.stringify(t3.nghe('gà mấy chân', biet)))
+    ok(t3.nghe('tại sao chim bay', biet)?.cau === 'Vì sao chim bay?', 'bấm Đúng rồi mà tai nghe khác: ' + JSON.stringify(t3.nghe('tại sao chim bay', biet)))
     return `nghe đúng ${Math.round(t.dung * 100)}% câu thử, ${dung}/${CAP.length} câu tự nhiên, ${t.coKB} KB trọng số`
   } },
   { gd: 'thêm', so: 25, ten: 'Bài toán đố: "10 con bò có mấy chân?" (số con × số chân), cộng nhiều nhóm, đề bài viết trước câu hỏi (có hoặc không có dấu chấm), đề không ghi vào não', chay() {

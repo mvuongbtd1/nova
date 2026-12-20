@@ -17,7 +17,7 @@ import { taiHopLe, miengHopLe } from './tai-mieng.js'
 import { locGiaoAn } from './huan-luyen.js'
 
 import { hocCau } from './hoc.js'
-import { THAY_URL, cauHoiChoThay, hocBai, baoCaoHoc } from './thay-ai.js'
+import { THAY_URL, cauHoiChoThay, cauChuaHieuChoThay, daGuiChuaHieu, hocBai, baoCaoHoc } from './thay-ai.js'
 import { doanYA, chonTheoNghia, boDau, giongChu } from './doan-y.js'
 export { hocCau }
 
@@ -115,6 +115,16 @@ async function thuDoan(cau, chiTen = false) {
   if (d.cach === 'nho') return { nho: d.cau }
   return { doan: { goc: cau, cau: d.cau, ds: d.ds && d.ds.length > 1 ? d.ds : [d.cau], cach: d.cach } }
 }
+// Gửi thầy AI các câu NOVA chưa biết đáp (ds) và chưa hiểu (chua). Thầy dạy ở các lô sau (~15 phút).
+async function guiThay() {
+  if (!kho || !kho.cauHinh('thay_bat', true) || typeof fetch !== 'function') return
+  const ds = cauHoiChoThay(kho), chua = cauChuaHieuChoThay(kho)
+  if (!ds.length && !chua.length) return
+  const r = await fetch(THAY_URL + '/hoi', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ ds, chua }) }).catch(() => null)
+  if (r && r.ok && chua.length) { daGuiChuaHieu(kho, chua); await kho.choLuu() }
+}
+let henGui = null
+function guiThaySau() { clearTimeout(henGui); henGui = setTimeout(() => guiThay().catch(() => null), 5000) }
 function chuaHieu(cau, pt) {
   // Khung chỉ có câu ngắn (chủ 20/12); gợi ý mẫu câu và cách dạy nằm trong phần chạm để xem (ly_do).
   if (pt.kieu === 'thieu_dau') return { chu: 'Bạn gõ có dấu giúp mình nhé.', ly_do: ['Mình chưa đoán được chữ không dấu. Ví dụ: “Chim có cánh.”'] }
@@ -124,6 +134,8 @@ function chuaHieu(cau, pt) {
   if (coXungHo(cau)) ly.push('Mình hiểu tốt câu ngắn theo mẫu, như “Sẻ có bay không?”, “Huế ở đâu?”, hoặc phép tính như “15 nhân 7 bằng mấy?”. Gõ “Bạn làm được gì?” để xem thêm.')
   else { const m = goiY(cau, hoiCau); ly.push(`Mẫu gần nhất: “${m[0]}”, ví dụ: “${m[1]}”.`) }
   if (chu) ly.push(`Dạy mình cách đáp: Khi tôi nói “${cau.replace(/[.!?]+$/, '')}” thì trả lời “…”.`)
+  // Gửi câu này cho thầy AI để thầy dạy mình cách hiểu (chủ 20/12).
+  if (/\p{L}+\s+\p{L}+/u.test(cau) && cau.length <= 150 && ghiCauChuaBiet(kho, cau.trim(), 'chua_hieu')) { guiThaySau(); ly.push('Mình đã gửi câu này cho thầy AI, thầy sẽ dạy mình cách hiểu.') }
   return { chu: 'Mình chưa hiểu câu này.', ly_do: ly }
 }
 // Khuôn hỏi học từ thầy ("{X} {Y} được hông" = "{X} có {Y} không"): đổi câu về mẫu rồi hiểu.
@@ -166,7 +178,7 @@ async function thuTai(cau) {
 // Miệng: AI nói lại câu trả lời kiến thức của NOVA; máy kiểm tra giữ đúng ý, mức chắc chắn, không thêm điều mới.
 async function noiLai(cau, ra) {
   if (!batTM() || !ra || !['da_xac_minh', 'chua_chac', 'chua_biet'].includes(ra.tt)) return ra
-  const dong = ra.chu.split('\n'), dau = dong.filter((x) => /^\((?:Hiểu là|Tai AI)/.test(x)), loi = dong.filter((x) => !/^\((?:Hiểu là|Tai AI)/.test(x)).join(' ')
+  const dong = ra.chu.split('\n'), dau = dong.filter((x) => /^\((?:Hiểu là|Tai AI|Tai nơ-ron)/.test(x)), loi = dong.filter((x) => !/^\((?:Hiểu là|Tai AI|Tai nơ-ron)/.test(x)).join(' ')
   if (!loi) return ra
   const d = await goiTM('/mieng', { hoi: cau, dap: loi })
   const moi = miengHopLe(loi, d && d.chu, ra.tt, cau)
@@ -180,13 +192,14 @@ let tai = null, taiHoc = null
 const batTNR = () => kho.cauHinh('tai_no_ron', true)
 async function thuTaiNR(cau) {
   if (!batTNR() || !tai) return null
+  if (kho.lay('ts:' + boDau(cau))) return null // chủ đã bấm "Sai" cho câu này
   const r = tai.nghe(cau, (t) => kho.biet(t))
   const c = r && taiHopLe(cau, r.cau)
   if (!c) return null
   const p2 = phanTich(c, (t) => kho.biet(t))
   if (['chua_hieu', 'thieu_dau', 'rong', 'day', 'ten_khac'].includes(p2.kieu)) return null
   const sau = await hieuCau(c, false)
-  return { ...sau, chu: `(Tai nơ-ron nghe là: “${c}”)\n` + sau.chu }
+  return { ...sau, chu: `(Tai nơ-ron nghe là: “${c}”)\n` + sau.chu, tn: { goc: cau, cau: c } }
 }
 // Học từng lát ≤ 25 ms, nghỉ 15 ms giữa các lát (bộ não vẫn trả lời được trong lúc học); xong thì lưu trọng số.
 let dangHocTai = false
@@ -239,7 +252,8 @@ async function hieuCau(cau, choDoan = true) {
     const d = choDoan ? await thuDoan(cau, true) : null
     if (d && d.nho) { const sau = await hieuCau(d.nho, false); return { ...sau, chu: `(Hiểu là: “${d.nho}”)\n` + sau.chu } }
     if (d) return { chu: `Mình chưa biết điều này. Ý bạn là: “${d.doan.cau}”`, doan: d.doan }
-    ghiCauChuaBiet(kho, cau)
+    if (ghiCauChuaBiet(kho, cau)) guiThaySau()
+    return { chu: r.chu, tt: r.tt, ly_do: [...(r.ly_do || []), 'Mình đã gửi câu hỏi này cho thầy AI, thầy sẽ dạy mình câu trả lời.'], chon: goiChon(r.chon) }
   }
   return { chu: r.chu, tt: r.tt, ly_do: r.ly_do, chon: goiChon(r.chon) }
 }
@@ -326,6 +340,19 @@ export const API = {
     await kho.choLuu()
     return ra
   },
+  // Tai nơ-ron nghe một câu: bấm ✓ Đúng → nhớ cách nói (dy:, lần sau hiểu luôn) và thành câu mẫu để tai học lại;
+  // bấm ✗ Sai → ghi ts: (tai không dùng cách nghe đó nữa, thành câu mẫu "không phải câu hỏi") rồi hiểu lại câu không có tai.
+  async tnDung(goc, cau) {
+    kho.dat('dy:' + boDau(goc), { noi: goc, cau, luc: Date.now(), tu: 'tai' }, 'tai nơ-ron nghe đúng', `“${goc}” = “${cau}”`, 'chu')
+    await kho.choLuu(); setTimeout(hocTai, 500)
+    return { ok: true }
+  },
+  async tnSai(goc, cau) {
+    kho.dat('ts:' + boDau(goc), { noi: goc, cau, luc: Date.now() }, 'tai nơ-ron nghe sai', `“${goc}” không phải “${cau}”`, 'chu')
+    const ra = await hieuCau(goc)
+    await kho.choLuu(); setTimeout(hocTai, 500)
+    return ra
+  },
   // Chủ bấm "Không phải": trả lời như câu chưa hiểu (kèm mẫu gợi ý).
   khongPhaiY(goc) { return chuaHieu(goc, phanTich(goc, (t) => kho.biet(t))) },
   // Thay não trên máy này bằng não mới nhất trên mây (mất phần chủ tự dạy). Giữ vai (chủ / khách).
@@ -403,8 +430,7 @@ export const API = {
     if (!kho.cauHinh('thay_bat', true)) return { tat: true }
     const tong = { bai: 0, moi: 0, them: 0, da_biet: 0, mau_thuan: 0, theo_thay: 0, theo_chu: 0, tra_loi: 0, khong_hieu: 0, cach_noi: 0 }
     try {
-      const hoi = cauHoiChoThay(kho)
-      if (hoi.length) await fetch(THAY_URL + '/hoi', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ ds: hoi }) }).catch(() => null)
+      await guiThay()
       for (let trang = 0; trang < 10; trang++) {
         const r = await fetch(THAY_URL + '/bai?tu=' + kho.cauHinh('thay_tu', 0))
         if (!r.ok) throw new Error('thầy trả lỗi ' + r.status)

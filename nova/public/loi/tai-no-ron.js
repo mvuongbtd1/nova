@@ -127,7 +127,7 @@ export class TaiNoRon {
   // Dấu của dữ liệu học: đổi khi có khuôn / cách nói mới hoặc kho thêm nhiều khái niệm → học lại.
   static dauDuLieu(kho) {
     const n = (t) => kho.nhom.get(t)?.size || 0
-    return `v1:${n('kh:')}:${n('dy:')}:${Math.floor(n('kn:') / 200)}`
+    return `v1:${n('kh:')}:${n('dy:')}:${n('ts:')}:${Math.floor(n('kn:') / 200)}`
   }
   // Chuẩn bị dữ liệu học (chưa học). tenBiet: tên khái niệm NOVA biết.
   chuanBi(kho) {
@@ -177,8 +177,10 @@ export class TaiNoRon {
         const t = tach(gt); const i = w.findIndex((_, j) => t.every((x, k) => w[j + k] === x))
         if (i >= 0) for (let k = 0; k < t.length; k++) nhan[i + k] = cho
       }
-      for (let n = 0; n < 6; n++) mau.push({ w, nhan, lop })
+      for (let n = 0; n < 8; n++) mau.push({ w, nhan, lop })
     }
+    // Câu chủ bấm "Sai": tai phải học rằng đó không phải câu hỏi theo mẫu (lớp "khác").
+    for (const d of kho.tatCa('ts:').filter(Boolean)) { const w = tach(d.noi); for (let n = 0; n < 8; n++) mau.push({ w, nhan: w.map(() => 'O'), lop: SO_LOP - 1 }) }
     // Trộn rồi để riêng 1/10 để kiểm tra độ đúng.
     for (let i = mau.length - 1; i > 0; i--) { const j = Math.floor(rng() * (i + 1)); [mau[i], mau[j]] = [mau[j], mau[i]] }
     const bietT = new Set(ten.map((t) => chuanKhuon(t)))
