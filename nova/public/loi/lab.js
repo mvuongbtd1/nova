@@ -13,6 +13,7 @@ import { taiHopLe, miengHopLe } from './tai-mieng.js'
 import { locGiaoAn, tachDong, yeuCauSoan } from './huan-luyen.js'
 import { TaiNoRon } from './tai-no-ron.js'
 import { giaiDeBai } from './dong-co.js'
+import { giaiLoiVan } from './toan-loi-van.js'
 import { timKhoangTrong, capNhatThacMac, thacMacDangHien, traLoiThacMac, ketHop, thuNghiem, loaiSuy, loaiSuyQuanHe, chuyenPhuongPhap, GIOI_HAN, donKhoYTuong } from './to-mo.js'
 
 function ok(dk, ly) { if (!dk) throw new Error(ly || 'sai') }
@@ -648,6 +649,32 @@ export const BAI = [
     ok(k.menhDe().length === truoc && !k.biet('bò'), 'đề bài bị ghi vào não')
     ok(!giaiDeBai(k, 'con gà mấy chân') && !giaiDeBai(k, 'Hà Nội ở Việt Nam'), 'bắt nhầm câu không phải bài toán')
     return 'nhân, cộng nhiều nhóm, đọc được đề viết liền, đề chỉ là giả sử'
+  } },
+  { gd: 'thêm', so: 26, ten: 'Toán có lời văn cộng, trừ: thêm / bớt, cho nhau, tất cả, nhiều hơn / ít hơn, hơn kém, tìm số lúc đầu, tuổi; không bắt nhầm câu khác', chay() {
+    const DUNG = [
+      ['Lan có 5 quả táo, mẹ cho thêm 3 quả. Hỏi Lan có bao nhiêu quả táo?', 'Lan có 8 quả táo (5 + 3 = 8).'],
+      ['Lan có 10 cái kẹo, Lan cho bạn 4 cái. Hỏi Lan còn lại mấy cái kẹo?', 'Lan còn lại 6 cái kẹo'],
+      ['Lớp 2A có 20 bạn nam và 15 bạn nữ. Hỏi lớp 2A có tất cả bao nhiêu bạn?', 'Lớp 2A có tất cả 35 bạn'],
+      ['Trên cây có 12 con chim, 5 con bay đi. Hỏi trên cây còn mấy con chim?', 'Trên cây còn 7 con chim'],
+      ['An có 7 viên bi, Bình có nhiều hơn An 3 viên. Hỏi Bình có mấy viên bi?', 'Bình có 10 viên bi'],
+      ['An có 7 viên bi, Bình có ít hơn An 2 viên bi. Hỏi Bình có mấy viên bi?', 'Bình có 5 viên bi'],
+      ['An có 9 viên bi, Bình có 5 viên bi. Hỏi An nhiều hơn Bình mấy viên bi?', 'An nhiều hơn Bình 4 viên bi'],
+      ['An có 9 viên bi, Bình có 5 viên bi. Hỏi cả hai bạn có bao nhiêu viên bi?', 'có tất cả 14 viên bi'],
+      ['Mai có một số kẹo, Mai cho em 3 cái thì còn 5 cái. Hỏi lúc đầu Mai có mấy cái kẹo?', 'Lúc đầu Mai có 8 cái kẹo'],
+      ['Nhà Hoa có 10 quả cam, ăn 2 quả, sau đó mua thêm 5 quả. Hỏi nhà Hoa còn bao nhiêu quả cam?', 'Nhà Hoa còn 13 quả cam (10 − 2 + 5 = 13).'],
+      ['Hùng có 8 quyển vở, mẹ mua cho Hùng 6 quyển nữa. Hỏi Hùng có bao nhiêu quyển vở?', 'Hùng có 14 quyển vở'],
+      ['Một cửa hàng có 50 kg gạo, đã bán 20 kg. Hỏi cửa hàng còn lại bao nhiêu ki-lô-gam gạo?', 'còn lại 30 ki-lô-gam gạo'],
+      ['Lan có năm quả táo, Lan ăn hai quả. Hỏi Lan còn mấy quả táo?', 'Lan còn 3 quả táo'],
+      ['Năm nay mẹ 35 tuổi, con kém mẹ 28 tuổi. Hỏi năm nay con bao nhiêu tuổi?', 'Năm nay con 7 tuổi'],
+      ['Quyển sách có 40 trang, Lan đã đọc 15 trang. Hỏi Lan còn bao nhiêu trang chưa đọc?', '25 trang chưa đọc'],
+      ['Bố có 20 cây bút, bố cho An 5 cây, cho Bình 3 cây. Hỏi bố còn mấy cây bút?', 'Bố còn 12 cây bút'],
+      ['Lan có 3 quả táo, Lan ăn 5 quả. Hỏi Lan còn mấy quả?', 'chưa hợp lý'],
+    ]
+    for (const [c, mong] of DUNG) { const r = giaiLoiVan(c); ok(r && r.chu.includes(mong), `“${c}” → ${r && r.chu} (mong: ${mong})`) }
+    ok(/Bài giải/.test(giaiLoiVan(DUNG[0][0]).ly_do[0]) && /Đáp số: 8 quả táo/.test(giaiLoiVan(DUNG[0][0]).ly_do.join(' ')), 'thiếu bài giải / đáp số')
+    for (const c of ['con bò có 4 chân 10 con bò có mấy chân', 'Gà có mấy chân?', '2 giờ 30 phút bằng bao nhiêu phút', 'Hôm nay trời nắng. Hỏi Lan có mấy quả táo?', 'Việt Nam có bao nhiêu tỉnh?', '15 nhân 7 bằng mấy?'])
+      ok(!giaiLoiVan(c), `bắt nhầm “${c}”: ${giaiLoiVan(c)?.chu}`)
+    return `${DUNG.length} dạng bài giải đúng, có bài giải và đáp số, không bắt nhầm`
   } },
 ]
 

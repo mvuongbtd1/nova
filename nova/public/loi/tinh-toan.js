@@ -64,7 +64,7 @@ function docChuSo(ds) {
   return tong + hang + (cho ?? 0)
 }
 // Đổi các cụm số bằng chữ trong câu thành chữ số. "lẻ/linh/mươi/trăm" đứng một mình không phải số.
-function chuThanhSo(s) {
+export function chuThanhSo(s) {
   const w = s.split(' '), ra = []
   for (let i = 0; i < w.length;) {
     if (TU_SO.has(w[i]) && !['lẻ', 'linh', 'mươi'].includes(w[i])) {

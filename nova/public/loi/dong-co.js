@@ -12,6 +12,7 @@ import { chayLab } from './lab.js'
 import { traLoiGiaoTiep, coXungHo, viDuGT, dapTheoY, doanGiaoTiep } from './giao-tiep.js'
 import { apKhuon, dungMach } from './cach-noi.js'
 import { tinhToan, soLuong } from './tinh-toan.js'
+import { giaiLoiVan } from './toan-loi-van.js'
 import { taiHopLe, miengHopLe } from './tai-mieng.js'
 import { locGiaoAn } from './huan-luyen.js'
 
@@ -303,6 +304,7 @@ export const API = {
     // Chào hỏi, trò chuyện trước; không phải câu giao tiếp thì mới hiểu như tri thức.
     if (laKhach(kho) && /^khi (?:tôi|mình|em|ai đó|người ta|có người) (?:nói|chào|hỏi|bảo)\s/i.test(String(cau).trim())) { return { chu: KHACH_CHU } }
     // Phép tính, đổi đơn vị, chẵn lẻ: bộ tính toán trả lời luôn (chính xác, không cần học, khách cũng dùng được).
+    const loiVan = giaiLoiVan(cau); if (loiVan) return loiVan
     const tinh = tinhToan(cau); if (tinh) return tinh
     const deBai = giaiDeBai(kho, cau); if (deBai) return deBai
     const gt = traLoiGiaoTiep(kho, cau)
