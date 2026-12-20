@@ -1,0 +1,12 @@
+{
+  "name": "nova",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "node test/kiem-thu.mjs",
+    "test:tab": "node test/tat-tab.cjs 30"
+  },
+  "devDependencies": {
+    "wrangler": "4.150.0"
+  }
+}

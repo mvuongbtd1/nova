@@ -1,0 +1,269 @@
+// NOVA – động cơ: mọi việc đọc / ghi bộ não, trả về dữ liệu thuần (chữ, số) cho giao diện.
+// Chạy trong Web Worker (worker.js) để suy luận không làm giật màn hình; máy không có Worker module thì chạy ngay trên trang.
+import { moKho, saoLuuNgay, daBenVung } from './luu.js'
+import { Kho, tv } from './kho.js'
+import { phanTich, goiY, cauCua, hoa, tenFn } from './ngon-ngu.js'
+import { hoi, nguonChu } from './suy-luan.js'
+import { TEN_TT } from './chan-tri.js'
+import { GOI_GOC } from './goi-goc.js'
+import { thacMacDangHien, traLoiThacMac, ghiCauChuaBiet, nhip, TEN_PHEP } from './to-mo.js'
+import { chayLab } from './lab.js'
+import { traLoiGiaoTiep } from './giao-tiep.js'
+import { tinhToan } from './tinh-toan.js'
+
+import { hocCau } from './hoc.js'
+import { THAY_URL, cauHoiChoThay, hocBai, baoCaoHoc } from './thay-ai.js'
+import { doanYA, chonTheoNghia, boDau } from './doan-y.js'
+export { hocCau }
+
+// ---------- dùng chung (cả bài thử) ----------
+// Nạp gói gốc. Gói có bản mới (GOI_GOC.ban tăng) thì nạp thêm: câu đã có không tính thêm bằng chứng.
+export function napGoi(kho, goi = GOI_GOC) {
+  const ban = goi.ban || 1
+  if (kho.cauHinh('goi_ban', 0) >= ban && kho.nk.length) return false
+  const lanDau = !kho.nk.length
+  kho.giaoDich('nạp ' + goi.ten + ' (bản ' + ban + ')', () => {
+    for (const c of goi.cau) hocCau(kho, phanTich(c, (t) => kho.biet(t)), { k: 'goi', ten: goi.ten })
+    kho.datCauHinh('goi_ban', ban)
+  })
+  if (lanDau) kho.datDiemLuu('sau ' + goi.ten)
+  return true
+}
+
+const cauMd = (p, T) => hoa(cauCua({ ...p, phu: tv(p).f <= 0.5 }, T))
+
+// ---------- động cơ có trạng thái (một bộ não) ----------
+let kho = null, thayNao = null
+
+// Máy khách (mở link lần đầu, não tải từ mây): chỉ hỏi, tạm thời chưa nhận dạy (chủ 20/12).
+export const laKhach = (k) => k.cauHinh('vai', 'chu') === 'khach'
+const KHACH_CHU = 'NOVA ở máy này đang được thầy AI huấn luyện, tạm thời chỉ trả lời câu hỏi, chưa nhận dạy. Bạn cứ hỏi nhé (câu hỏi có dấu chấm hỏi).'
+function tomTat() {
+  return { soMd: kho ? kho.nhom.get('md:')?.size || 0 : 0, soThac: kho && !laKhach(kho) ? thacMacDangHien(kho).length : 0, loiLuu: kho?.loiLuu || null, khach: kho ? laKhach(kho) : false }
+}
+// Tải ảnh chụp bộ não trên mây (Worker nova, /may/). Có thể chia nhiều phần. Lỗi / mất mạng thì null.
+export async function taiAnhMay(goc = '/may/') {
+  const ct = new AbortController(); const hen = setTimeout(() => ct.abort(), 90000)
+  try {
+    const r = await fetch(goc + 'nao.json', { cache: 'no-store', signal: ct.signal }); if (!r.ok) return null
+    const o = await r.json()
+    if (o.dinh_dang !== 'nova-anh') return null
+    if (Array.isArray(o.phan)) { o.S = []; for (const f of o.phan) { const p = await fetch(goc + f, { cache: 'no-store', signal: ct.signal }); if (!p.ok) return null; for (const e of await p.json()) o.S.push(e) } delete o.phan }
+    return o
+  } catch (e) { return null } finally { clearTimeout(hen) }
+}
+// Đổi kết quả hỏi / dạy thành dữ liệu thuần (mệnh đề → chữ).
+function goiChon(chon) {
+  if (!chon || !chon.cx) return null
+  const T = tenFn(kho)
+  return { cx: chon.cx, a: { id: chon.a.id, chu: cauMd(chon.a, T) }, b: { id: chon.b.id, chu: cauMd(chon.b, T) } }
+}
+
+function dayChu(pt) {
+  if (laKhach(kho)) return { chu: KHACH_CHU }
+  const nguon = { k: 'chu', cau: pt.cau }
+  if (pt.kieu === 'ten_khac') {
+    const r = hocCau(kho, pt, nguon)
+    if (r.ket === 'da_biet') return { chu: 'Mình đã biết hai tên này là một.' }
+    const T = tenFn(kho)
+    const chu = r.ket === 'gop' ? `Đã gộp: “${T(r.phu)}” là tên khác của “${T(r.chinh)}”. Mọi điều mình biết về hai tên giờ là một.` : `Đã nhớ: “${pt.phu}” là tên khác của “${T(r.chinh)}”.`
+    return { chu, hoanTac: kho.nk.at(-1).nhom }
+  }
+  const r = hocCau(kho, pt, nguon)
+  const nhom = kho.nk.at(-1).nhom
+  const p = r.p, T = tenFn(kho)
+  const moTa = `${TEN_TT[p.tt]}${p.tt === 'chua_chac' && p.nguon.length < 2 ? ' vì mới có một nguồn' : ''}, độ tin ${tv(p).c.toFixed(2)}`
+  let chu
+  if (r.ket === 'da_biet') chu = 'Mình đã biết điều này rồi (bạn dạy lại không tính thêm bằng chứng).'
+  else if (r.ket === 'them_bang_chung') chu = `Thêm bằng chứng từ nguồn khác: giờ là ${moTa}.`
+  else if (r.ket === 'mau_thuan') chu = `Mình đã nhớ, nhưng điều này trái với: ${r.mau_thuan.map((q) => '“' + cauMd(q, T) + '” (' + nguonChu(q) + ')').join(', ')}.`
+  else chu = `Đã nhớ: ${cauMd(p, T)}${p.dk.length ? ' (khi điều kiện đúng)' : ''}. (${moTa})`
+  const chon = r.ket === 'mau_thuan' ? goiChon({ cx: kho.mauThuanCua(p.id)[0]?.id, a: p, b: r.mau_thuan[0] }) : null
+  return { chu, chon, hoanTac: r.ket !== 'da_biet' ? nhom : null }
+}
+
+// Cách B: nhờ thầy so nghĩa câu với các câu NOVA hỏi được (chỉ khi có mạng; lỗi / hết giờ thì thôi).
+async function doanYB(cau, ung_vien) {
+  if (!ung_vien.length || !kho.cauHinh('doan_y_ai', true)) return null
+  try {
+    const ct = new AbortController(); const hen = setTimeout(() => ct.abort(), 6000)
+    const r = await fetch(THAY_URL + '/vec', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ cau, ds: ung_vien }), signal: ct.signal })
+    clearTimeout(hen)
+    const d = r.ok ? await r.json() : null
+    return d && Array.isArray(d.diem) ? chonTheoNghia(ung_vien, d.diem) : null
+  } catch (e) { return null }
+}
+// Không hiểu câu: thử đoán ý (A rồi B). Đoán được thì hỏi lại "Ý bạn là …?", chủ bấm Đúng mới làm theo.
+async function thuDoan(cau, chiTen = false) {
+  const a = doanYA(kho, cau, chiTen)
+  let d = a.cau ? a : chiTen ? null : await doanYB(a.sua || cau, a.ung_vien || [])
+  if (!d || boDau(d.cau) === boDau(cau)) return null
+  if (d.cach === 'nho') return { nho: d.cau }
+  return { doan: { goc: cau, cau: d.cau, ds: d.ds && d.ds.length > 1 ? d.ds : [d.cau], cach: d.cach } }
+}
+function chuaHieu(cau, pt) {
+  if (pt.kieu === 'thieu_dau') return { chu: 'Bạn gõ có dấu giúp mình nhé (ví dụ: “Chim có cánh.”). Mình chưa đoán chữ không dấu.' }
+  const m = goiY(cau, /\?\s*$/.test(cau))
+  return { chu: pt.viec ? 'Mình chưa biết vật được nói tới trong câu “Cách …”. Dạy mình vật đó trước nhé (ví dụ: “Cây xoài là cây.”).' : `Mình chưa hiểu câu này. Mẫu gần nhất: “${m[0]}”, ví dụ: “${m[1]}”.` + (/\?\s*$/.test(cau) ? '' : ` Nếu đây là câu nói chuyện, bạn dạy mình cách đáp: Khi tôi nói “${cau.replace(/[.!]+$/, '')}” thì trả lời “…”.`) }
+}
+async function hieuCau(cau, choDoan = true) {
+  const pt = phanTich(cau, (t) => kho.biet(t))
+  if (pt.kieu === 'thieu_dau' || pt.kieu === 'chua_hieu' || pt.kieu === 'rong') {
+    const d = choDoan && pt.kieu !== 'rong' && !pt.viec ? await thuDoan(cau) : null
+    if (d && d.nho) { const sau = await hieuCau(d.nho, false); return { ...sau, chu: `(Hiểu là: “${d.nho}”)\n` + sau.chu } }
+    if (d) return { chu: d.doan.ds.length > 1 ? 'Ý bạn là câu nào?' : `Ý bạn là: “${d.doan.cau}”${/\?$/.test(d.doan.cau) ? '' : '?'}`, doan: d.doan }
+    return chuaHieu(cau, pt)
+  }
+  if (pt.kieu === 'day' || pt.kieu === 'ten_khac') return dayChu(pt)
+  const r = hoi(kho, pt)
+  if (r.chua_biet) {
+    // Hỏi về tên NOVA chưa biết mà gần giống tên đã biết ("Tokyo" – "Tô-ky-ô"): hỏi lại ý.
+    const d = choDoan ? await thuDoan(cau, true) : null
+    if (d && d.nho) { const sau = await hieuCau(d.nho, false); return { ...sau, chu: `(Hiểu là: “${d.nho}”)\n` + sau.chu } }
+    if (d) return { chu: `Mình chưa biết điều này. Ý bạn là: “${d.doan.cau}”`, doan: d.doan }
+    ghiCauChuaBiet(kho, cau)
+  }
+  return { chu: r.chu, tt: r.tt, ly_do: r.ly_do, chon: goiChon(r.chon) }
+}
+
+export const API = {
+  ping() { return 'pong' },
+  // opts.chu: mở bằng link có ?vai=chu (máy của chủ) → máy này được dạy.
+  async mo(opts = {}) {
+    let m = await moKho()
+    kho = m.kho; thayNao = m.thayNao
+    if (!kho.nk.length) {
+      // Máy mới: tải não đã học sẵn trên mây (gói gốc + mọi bài thầy AI), không phải học lại từ đầu.
+      const o = await taiAnhMay()
+      if (o) { try { await thayNao(Kho.tuAnh(o)); m = await moKho(); kho = m.kho; thayNao = m.thayNao } catch (e) { console.error('Ảnh chụp lỗi', e) } }
+      napGoi(kho)
+      kho.datCauHinh('vai', opts.chu ? 'chu' : 'khach')
+    } else if (opts.chu && laKhach(kho)) kho.datCauHinh('vai', 'chu')
+    napGoi(kho)
+    await kho.choLuu()
+    saoLuuNgay(kho)
+    return tomTat()
+  },
+  tomTat,
+  // Câu chủ gõ trong ô trò chuyện. Trả lời sau khi đã lưu bền ("đã nhớ" là đã nằm trên máy).
+  async gui(cau) {
+    // Chào hỏi, trò chuyện trước; không phải câu giao tiếp thì mới hiểu như tri thức.
+    if (laKhach(kho) && /^khi (?:tôi|mình|em|ai đó|người ta|có người) (?:nói|chào|hỏi|bảo)\s/i.test(String(cau).trim())) { return { chu: KHACH_CHU } }
+    // Phép tính, đổi đơn vị, chẵn lẻ: bộ tính toán trả lời luôn (chính xác, không cần học, khách cũng dùng được).
+    const tinh = tinhToan(cau); if (tinh) return tinh
+    const gt = traLoiGiaoTiep(kho, cau)
+    let ra
+    if (gt && gt.con) { const sau = await hieuCau(gt.con); ra = { ...sau, chu: gt.chu ? gt.chu + '\n' + sau.chu : sau.chu } }
+    else ra = gt || await hieuCau(cau)
+    await kho.choLuu()
+    return ra
+  },
+  // Chủ bấm "Đúng" khi NOVA đoán ý: nhớ cách nói này (lần sau hiểu luôn, hoàn tác được) rồi làm theo câu đã đoán.
+  async xacNhanY(goc, cau) {
+    kho.dat('dy:' + boDau(goc), { noi: goc, cau, luc: Date.now() }, 'đoán ý', `“${goc}” = “${cau}”`, 'chu')
+    const ra = await hieuCau(cau, false)
+    await kho.choLuu()
+    return ra
+  },
+  // Chủ bấm "Không phải": trả lời như câu chưa hiểu (kèm mẫu gợi ý).
+  khongPhaiY(goc) { return chuaHieu(goc, phanTich(goc, (t) => kho.biet(t))) },
+  // Thay não trên máy này bằng não mới nhất trên mây (mất phần chủ tự dạy). Giữ vai (chủ / khách).
+  async taiNaoMay() {
+    const o = await taiAnhMay(); if (!o) return { ok: false, loi: 'Không tải được não trên mây (mất mạng?)' }
+    const vai = kho.cauHinh('vai', 'chu')
+    const moi = Kho.tuAnh(o); moi.datCauHinh('vai', vai)
+    await kho.choLuu(); await thayNao(moi)
+    return { ok: true, so: moi.nhom.get('md:')?.size || 0 }
+  },
+  async hoanTac(nhom) { const ok = kho.hoanTacNhom(nhom); await kho.choLuu(); return ok },
+  async chonBen(cx, id) { if (laKhach(kho)) return false; const ok = kho.chonBen(cx, id); await kho.choLuu(); return ok },
+
+  // ---------- NOVA đang thắc mắc ----------
+  thacMac() {
+    const T = tenFn(kho)
+    const ds = thacMacDangHien(kho).map((q) => ({
+      id: q.id, cau: q.cau, kieu: q.kieu, mau: q.mau || '', a: q.a || null, b: q.b || null,
+      nhan: q.sang_tao ? 'Ý tưởng sáng tạo (' + (TEN_PHEP[kho.lay('yt:' + q.y_tuong)?.phep] || '') + ')' : q.y_tuong ? 'Để thử một ý tưởng (' + (TEN_PHEP[kho.lay('yt:' + q.y_tuong)?.phep] || '') + ')' : q.kieu === 'gop' ? 'Có thể là hai tên của một vật' : '',
+    }))
+    const yt = kho.tatCa('yt:').sort((a, b) => b.tao - a.tao)
+    const dem = {}; for (const y of yt) dem[y.tt] = (dem[y.tt] || 0) + 1
+    return { ds, dem, y: yt.slice(0, 30).map((y) => ({ chu: y.t ? hoa(cauCua(y.t, T)) : y.mo_ta, phep: TEN_PHEP[y.phep], tt: y.tt })) }
+  },
+  // tl như traLoiThacMac; câu gõ tay thì gửi { go: 'câu' }.
+  async traLoiThacMac(id, tl) {
+    if (laKhach(kho)) return { ok: false, khach: true }
+    if (tl && tl.go != null) {
+      const pt = phanTich(tl.go, (t) => kho.biet(t))
+      if (pt.kieu !== 'day') return { ok: false }
+      tl = { cau: pt }
+    }
+    traLoiThacMac(kho, id, tl)
+    await kho.choLuu()
+    return { ok: true }
+  },
+  // Một nhịp chạy ngầm, đo thời gian ngay trong động cơ.
+  async nhip(buoc) {
+    const t0 = performance.now()
+    let viec = null
+    try { viec = nhip(kho, buoc).viec } catch (e) { console.error(e) }
+    const ms = performance.now() - t0
+    await kho.choLuu()
+    return { ms, viec }
+  },
+
+  // ---------- kho ----------
+  async kho() {
+    const md = kho.menhDe()
+    return {
+      so: [['mệnh đề', md.filter((p) => p.tt !== 'bi_bac_bo').length], ['khái niệm', kho.khaiNiem().length], ['đã xác minh', md.filter((p) => p.tt === 'da_xac_minh').length],
+        ['mâu thuẫn chờ', kho.tatCa('cx:').filter((x) => !x.xong).length], ['ý tưởng', kho.tatCa('yt:').length], ['tên khác', kho.tatCa('bd:').length], ['câu giao tiếp đã dạy', kho.tatCa('gt:').length], ['cách nói đã hiểu', kho.tatCa('dy:').length], ['dòng nhật ký', kho.nk.length]],
+      benVung: await daBenVung(),
+      hoan: kho.nhomGanDay(10),
+      dl: kho.tatCa('dl:').sort((a, b) => b.seq - a.seq).map((d) => ({ ten: d.ten, luc: d.luc })),
+    }
+  },
+  tim(q) {
+    q = String(q || '').trim().toLowerCase()
+    const T = tenFn(kho)
+    return kho.menhDe().filter((p) => !q || p.ct.includes(q) || p.dt.includes(q)).slice(-60).reverse().map((p) => ({
+      chu: cauMd(p, T), dk: p.dk.length ? p.dk.map((d) => cauCua(d, T)).join(' và ') : '', tg: p.tg, tt: p.tt, ten_tt: TEN_TT[p.tt], c: tv(p).c, nguon: nguonChu(p),
+    }))
+  },
+  async hoanTacNhom(nhom) { kho.hoanTacNhom(nhom); await kho.choLuu(); return true },
+  async quayVe(ten) { kho.quayVe(ten); await kho.choLuu(); return true },
+  async datDiemLuu(ten) { kho.datDiemLuu(ten); await kho.choLuu(); return true },
+  xuat() { return kho.xuat() },
+  kiemTep(chu) { return Kho.nhap(chu).menhDe().length },
+  async thayNao(chu) { const moi = Kho.nhap(chu); await kho.choLuu(); await thayNao(moi); return true },
+  // ---------- thầy AI ----------
+  // Gửi câu hỏi cho thầy, tải bài mới và học. Mất mạng thì thôi, lần sau học tiếp (nhớ chỗ đã học: 'thay_tu').
+  async dongBoThay() {
+    if (!kho.cauHinh('thay_bat', true)) return { tat: true }
+    const tong = { bai: 0, moi: 0, them: 0, da_biet: 0, mau_thuan: 0, theo_thay: 0, theo_chu: 0, tra_loi: 0, khong_hieu: 0 }
+    try {
+      const hoi = cauHoiChoThay(kho)
+      if (hoi.length) await fetch(THAY_URL + '/hoi', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ ds: hoi }) }).catch(() => null)
+      for (let trang = 0; trang < 10; trang++) {
+        const r = await fetch(THAY_URL + '/bai?tu=' + kho.cauHinh('thay_tu', 0))
+        if (!r.ok) throw new Error('thầy trả lỗi ' + r.status)
+        const d = await r.json()
+        for (const b of d.bai || []) { const k = hocBai(kho, b); tong.bai++; for (const x in k) tong[x] += k[x] }
+        await kho.choLuu()
+        if (!d.bai || !d.bai.length || d.toi >= d.moi_nhat) break
+      }
+      kho.datCauHinh('thay_luc', { luc: Date.now(), moi: tong.moi, bai: tong.bai })
+      await kho.choLuu()
+      return tong
+    } catch (e) { await kho.choLuu(); return { ...tong, loi: String(e?.message || e) } }
+  },
+  // Báo cáo học tập (thẻ 📈 Học). Số câu bị loại và hạn mức AI lấy từ thầy (không có mạng thì bỏ trống).
+  async baoCaoHoc(ngayXem) {
+    const bc = baoCaoHoc(kho, 7, ngayXem)
+    bc.cai_dat = { khach: laKhach(kho), thay_bat: kho.cauHinh('thay_bat', true), huan_luyen: kho.cauHinh('huan_luyen', true), doan_y_ai: kho.cauHinh('doan_y_ai', true), lan_cuoi: kho.cauHinh('thay_luc', null) }
+    try { const r = await fetch(THAY_URL + '/bao-cao'); if (r.ok) bc.thay = await r.json() } catch (e) { bc.thay = null }
+    return bc
+  },
+  async caiDatThay(ten, bat) { if (ten === 'thay_bat' || ten === 'huan_luyen' || ten === 'doan_y_ai') { kho.datCauHinh(ten, !!bat); await kho.choLuu() } return true },
+
+  lab() { return chayLab().map((r) => ({ gd: r.gd, so: r.so, ten: r.ten, ket: r.ket, ghi: r.ghi, ms: r.ms ?? null })) },
+}

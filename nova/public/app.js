@@ -1,0 +1,416 @@
+// NOVA – giao diện. Mọi suy luận chạy trên máy; chỉ gọi mạng để tải bài của thầy AI (thẻ 📈 Học).
+// Động cơ (bộ não) chạy trong Web Worker; giao diện chỉ gửi lệnh và vẽ kết quả.
+import { MAU_DAY, MAU_HOI } from './loi/ngon-ngu.js'
+import { TEN_TT } from './loi/chan-tri.js'
+import { THAY_URL } from './loi/thay-ai.js'
+
+const $ = (id) => document.getElementById(id)
+const thoat = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c])
+let san = false, TOM = { soMd: 0, soThac: 0 }
+
+// ---------- gọi động cơ: Worker nếu được, không thì chạy ngay trên trang ----------
+let worker = null, API = null, soLenh = 0
+const choKq = new Map()
+function goi(ten, ...args) {
+  if (!worker && !API) return Promise.reject(new Error('NOVA chưa mở'))
+  if (!worker) return Promise.resolve(API[ten](...args)).then((kq) => { if (ten !== 'ping') capNhatTom(API.tomTat()); return kq })
+  return new Promise((ok, loi) => { const id = ++soLenh; choKq.set(id, { ok, loi }); worker.postMessage({ id, ten, args }) })
+}
+function capNhatTom(t) {
+  if (!t) return
+  TOM = t
+  $('trangThai').textContent = `${t.soMd} mệnh đề · chạy trên máy${worker ? '' : ' (không có Worker)'}` + (t.loiLuu ? ' · lỗi lưu!' : '')
+  $('chamThac').textContent = t.soThac; $('chamThac').style.display = t.soThac ? 'block' : 'none'
+  if (t.khach !== undefined && t.khach !== laKhach) {
+    laKhach = t.khach
+    document.querySelector('.goi-y').firstChild.textContent = laKhach ? 'NOVA đang được thầy AI huấn luyện: bạn hỏi bằng câu có dấu chấm hỏi. Bấm để thử:' : 'Dạy bằng câu mẫu, hỏi bằng câu có dấu chấm hỏi. Bấm để thử:'
+    $('cau').placeholder = laKhach ? 'Ví dụ: Cá voi có phải là cá không?' : 'Ví dụ: Sẻ có bay không?'
+  }
+}
+let laKhach = false
+async function moDongCo() {
+  try {
+    worker = new Worker('worker.js', { type: 'module' })
+    worker.onmessage = (e) => {
+      const { id, kq, loi, tom } = e.data, c = choKq.get(id); if (!c) return
+      choKq.delete(id); capNhatTom(tom); loi ? c.loi(new Error(loi)) : c.ok(kq)
+    }
+    const hong = new Promise((_, loi) => { worker.onerror = () => loi(new Error('worker')); setTimeout(() => loi(new Error('hết giờ')), 8000) })
+    await Promise.race([goi('ping'), hong])
+  } catch (e) {
+    if (worker) worker.terminate()
+    worker = null
+    API = (await import('./loi/dong-co.js')).API
+  }
+}
+
+// ---------- chỉ một tab dùng bộ não ----------
+// Hai tab cùng ghi một nhật ký sẽ trộn sai bộ não. Tab nào giữ khóa 'nova-nao' mới được mở động cơ.
+// Tab sau hiện "NOVA đang mở ở tab khác", bấm "Dùng ở tab này" thì giành khóa: tab cũ tự dừng.
+function giuKhoa(gianh) {
+  if (!navigator.locks) return Promise.resolve(true)
+  return new Promise((ok) => {
+    navigator.locks.request('nova-nao', gianh ? { steal: true } : { ifAvailable: true }, (khoa) => {
+      if (!khoa) { ok(false); return }
+      ok(true)
+      return new Promise(() => {}) // giữ tới khi đóng tab
+    }).catch((e) => { if (e && e.name === 'AbortError') matKhoa() })
+  })
+}
+function manChan(chu) {
+  let m = $('man-chan')
+  if (!m) {
+    m = document.createElement('div'); m.id = 'man-chan'
+    m.style.cssText = 'position:fixed;inset:0;background:rgba(245,246,251,.97);z-index:50;display:flex;align-items:center;justify-content:center;padding:24px'
+    document.body.appendChild(m)
+  }
+  m.innerHTML = `<div class="the" style="max-width:420px;text-align:center"><h3>NOVA đang mở ở tab khác</h3><div class="mo" style="margin:6px 0 12px">${thoat(chu)}</div><button class="nut">Dùng NOVA ở tab này</button></div>`
+  m.querySelector('button').onclick = () => { sessionStorage.setItem('nova-gianh', '1'); location.reload() }
+}
+// Tab khác đã giành bộ não: dừng hẳn động cơ ở tab này, không ghi gì nữa.
+function matKhoa() {
+  san = false
+  if (worker) { worker.terminate(); worker = null }
+  API = null
+  for (const c of choKq.values()) c.loi(new Error('NOVA đã chuyển sang tab khác'))
+  choKq.clear()
+  manChan('Bạn vừa mở NOVA ở chỗ khác, nên tab này dừng lại để bộ não không bị trộn sai.')
+}
+
+// ---------- mở bộ não ----------
+async function batDau() {
+  try { if (navigator.storage && navigator.storage.persist) await navigator.storage.persist() } catch (e) {}
+  const gianh = sessionStorage.getItem('nova-gianh') === '1'
+  sessionStorage.removeItem('nova-gianh')
+  if (!(await giuKhoa(gianh))) {
+    $('trangThai').textContent = 'Đang mở ở tab khác'
+    manChan('Mỗi lúc chỉ một chỗ được dùng bộ não NOVA, để những điều bạn dạy không bị trộn sai. Dùng ở đây thì tab kia sẽ tạm dừng.')
+    return
+  }
+  // Vừa giành từ tab khác: chờ chút cho lần ghi dở bên đó xong hẳn rồi mới đọc nhật ký.
+  if (gianh) await new Promise((r) => setTimeout(r, 400))
+  await moDongCo()
+  // Link có ?vai=chu: máy của chủ (được dạy). Máy mới mở link thường là máy khách: chỉ hỏi.
+  const chu = new URLSearchParams(location.search).get('vai') === 'chu'
+  if (chu) history.replaceState(null, '', location.pathname)
+  $('trangThai').textContent = 'đang mở bộ não (lần đầu tải não từ mây, chờ chút)…'
+  capNhatTom(await goi('mo', { chu }))
+  san = true
+  ve()
+  setInterval(chayNgam, 20000)
+  setTimeout(chayNgam, 1500)
+  // Học từ thầy AI: lúc mở và mỗi 15 phút khi app đang mở (điện thoại không cho chạy ngầm khi tắt app).
+  setTimeout(hocThay, 3000)
+  setInterval(() => { if (!document.hidden) hocThay() }, 15 * 60e3)
+}
+
+// ---------- thẻ ----------
+document.querySelectorAll('nav button').forEach((b) => b.addEventListener('click', () => {
+  document.querySelectorAll('nav button').forEach((x) => x.classList.toggle('hien', x === b))
+  document.querySelectorAll('.trang').forEach((t) => t.classList.toggle('hien', t.id === b.dataset.t))
+  ve()
+}))
+const theDangMo = () => document.querySelector('.trang.hien').id
+function ve() {
+  if (!san) return
+  const t = theDangMo()
+  if (t === 't-thac') veThacMac()
+  if (t === 't-kho') veKho()
+  if (t === 't-hoc') veHoc()
+}
+
+// ---------- trò chuyện ----------
+const VI_DU = ['Xin chào!', 'Bạn là ai?', 'Sẻ có bay không?', 'Con sẻ bay được hông?', 'Chim cánh cụt có bay không?', 'Vì sao đường ướt?', 'Cá voi là gì?', 'Sài Gòn ở đâu?', 'Cách chăm sóc cây xoài là gì?', 'Nếu cây thiếu nước thì sao?', 'Pip là một chim cánh cụt.', '15 nhân 7 bằng mấy?', '(3 + 5) x 2 = ?', '3 km bằng bao nhiêu m?', '1/2 + 1/3']
+$('mau-nhanh').innerHTML = VI_DU.map((c) => `<button>${thoat(c)}</button>`).join('')
+$('mau-nhanh').addEventListener('click', (e) => { if (e.target.tagName === 'BUTTON') { $('cau').value = e.target.textContent; gui() } })
+$('o-go').addEventListener('submit', (e) => { e.preventDefault(); gui() })
+let lanGo = 0
+$('cau').addEventListener('input', () => { lanGo = Date.now() })
+
+function bong(lop, html) {
+  const d = document.createElement('div'); d.className = 'bong ' + lop; d.innerHTML = html
+  $('dong').appendChild(d); d.scrollIntoView({ block: 'end' }); return d
+}
+async function gui() {
+  const cau = $('cau').value.trim(); if (!cau || !san) return
+  $('cau').value = ''
+  bong('toi', thoat(cau))
+  try { traLoi(await goi('gui', cau)) } catch (e) { traLoi({ chu: 'Lỗi: ' + e.message }) }
+  ve()
+}
+// Lý do dài: hiện 3 bước cuối (gần kết luận nhất), bấm "Xem hết" để mở cả chuỗi.
+const NGAN = 3
+function traLoi(r) {
+  let html = thoat(r.chu)
+  if (r.tt && TEN_TT[r.tt]) html += `<div class="nhan tt-${r.tt}">${TEN_TT[r.tt]}</div>`
+  const d = bong('nova', html)
+  const hang = document.createElement('div')
+  if (r.ly_do && r.ly_do.length) {
+    const iNguon = r.ly_do.indexOf('Nguồn:')
+    const buoc = iNguon < 0 ? r.ly_do : r.ly_do.slice(0, iNguon), nguon = iNguon < 0 ? [] : r.ly_do.slice(iNguon)
+    const ly = document.createElement('div'); ly.className = 'ly'
+    const veLy = (het) => { ly.textContent = (het || buoc.length <= NGAN ? buoc : ['…', ...buoc.slice(-NGAN)]).concat(nguon).join('\n') }
+    veLy(false); d.appendChild(ly)
+    const n = document.createElement('button'); n.className = 'lien'; n.textContent = 'Vì sao?'
+    n.onclick = () => d.classList.toggle('mo-ly'); hang.appendChild(n)
+    if (buoc.length > NGAN) {
+      const x = document.createElement('button'); x.className = 'lien'; x.textContent = `Xem hết ${buoc.length} bước`
+      x.onclick = () => { d.classList.add('mo-ly'); veLy(true); x.remove() }; hang.appendChild(x)
+    }
+  }
+  if (r.hoanTac) {
+    const n = document.createElement('button'); n.className = 'lien'; n.textContent = 'Hoàn tác'
+    n.onclick = async () => { if (await goi('hoanTac', r.hoanTac)) { n.textContent = 'Đã hoàn tác'; n.disabled = true; ve() } }
+    hang.appendChild(n)
+  }
+  // NOVA đoán ý câu nói tự nhiên: chủ bấm Đúng mới làm theo (và nhớ cách nói này).
+  if (r.doan) {
+    const nhan = document.createElement('div'); nhan.className = 'nhan'
+    nhan.textContent = r.doan.cach === 'B' ? 'đoán ý: nhờ AI so nghĩa' : 'đoán ý: so chữ trên máy'
+    d.appendChild(nhan)
+    const c = document.createElement('div'); c.className = 'hang-nut'
+    const nut = (chu, phu, lam) => { const b = document.createElement('button'); b.className = 'nut nho' + (phu ? ' phu' : ''); b.textContent = chu; b.onclick = async () => { c.remove(); try { traLoi(await lam()) } catch (e) { traLoi({ chu: 'Lỗi: ' + e.message }) } ve() }; c.appendChild(b) }
+    if (r.doan.ds.length > 1) for (const c2 of r.doan.ds) nut(c2, false, () => goi('xacNhanY', r.doan.goc, c2))
+    else nut('Đúng', false, () => goi('xacNhanY', r.doan.goc, r.doan.cau))
+    nut('Không phải', true, () => goi('khongPhaiY', r.doan.goc))
+    d.appendChild(c)
+  }
+  if (r.chon && r.chon.cx) {
+    const c = document.createElement('div'); c.className = 'hang-nut'
+    for (const p of [r.chon.a, r.chon.b]) {
+      const b = document.createElement('button'); b.className = 'nut nho phu'
+      b.textContent = p.chu + ' đúng'
+      b.onclick = async () => { await goi('chonBen', r.chon.cx, p.id); c.innerHTML = '<span class="mo">Đã ghi bên bạn chọn.</span>'; ve() }
+      c.appendChild(b)
+    }
+    d.appendChild(c)
+  }
+  if (hang.childNodes.length) d.appendChild(hang)
+}
+
+// ---------- NOVA đang thắc mắc ----------
+const CHE_DO = () => localStorage.getItem('nova-to-mo') || 'bat'
+function veCheDo() { document.querySelectorAll('#cheDo button').forEach((b) => b.classList.toggle('hien', b.dataset.v === CHE_DO())) }
+$('cheDo').addEventListener('click', (e) => { const v = e.target.dataset.v; if (v) { localStorage.setItem('nova-to-mo', v); veCheDo(); veNgam() } })
+veCheDo()
+
+async function veThacMac() {
+  if (laKhach) { $('ds-thac').innerHTML = '<div class="the mo">NOVA ở máy này đang được thầy AI huấn luyện. Thắc mắc của NOVA được gửi cho thầy AI trả lời.</div>'; veNgam(); return }
+  const { ds, dem, y } = await goi('thacMac')
+  $('ds-thac').innerHTML = ds.length ? '' : '<div class="the mo">Chưa có thắc mắc nào. NOVA sẽ nghĩ thêm khi rảnh.</div>'
+  const tra = async (id, tl) => { await goi('traLoiThacMac', id, tl); ve() }
+  for (const q of ds) {
+    const the = document.createElement('div'); the.className = 'the'
+    the.innerHTML = `${q.nhan ? `<div class="mo">${thoat(q.nhan)}</div>` : ''}<div>${thoat(q.cau)}</div>`
+    const h = document.createElement('div'); h.className = 'hang-nut'
+    const nut = (chu, tl, phu = true) => { const b = document.createElement('button'); b.className = 'nut nho' + (phu ? ' phu' : ''); b.textContent = chu; b.onclick = () => tra(q.id, tl); h.appendChild(b) }
+    if (q.kieu === 'co_khong' || q.kieu === 'gop') { nut('Có', 'co', false); nut('Không', 'khong', false); if (q.kieu === 'co_khong') nut('Không biết', 'khong_biet'); nut('Bỏ qua', 'bo_qua') }
+    else if (q.kieu === 'chon') { nut(q.a.chu, { chon: q.a.id }); nut(q.b.chu, { chon: q.b.id }); nut('Bỏ qua', 'bo_qua') }
+    else if (q.kieu === 'sang_tao') { nut('Hay', 'hay', false); nut('Bỏ qua', 'bo_qua') }
+    else if (q.kieu === 'go') {
+      const i = document.createElement('input'); i.placeholder = q.mau || ''; i.style.flex = '1'
+      const g = document.createElement('button'); g.className = 'nut nho'; g.textContent = 'Gửi'
+      g.onclick = async () => {
+        const r = await goi('traLoiThacMac', q.id, { go: i.value })
+        if (!r.ok) { i.value = ''; i.placeholder = 'Chưa đúng mẫu dạy, thử lại'; return }
+        ve()
+      }
+      h.append(i, g); nut('Bỏ qua', 'bo_qua')
+    }
+    the.appendChild(h); $('ds-thac').appendChild(the)
+  }
+  const TT = { moi: 'mới', dang_thu: 'đang thử', xac_nhan: 'được xác nhận', bi_bac: 'bị bác', bo_qua: 'bỏ qua' }
+  $('ds-y').innerHTML = `<div>${Object.entries(dem).map(([k, v]) => `${TT[k]}: ${v}`).join(' · ') || 'Chưa có ý tưởng.'}</div>` +
+    y.map((x) => `<div>${thoat(x.chu)} <span class="mo">— ${thoat(x.phep || '')}, ${TT[x.tt]}</span></div>`).join('')
+  veNgam()
+}
+
+// ---------- chạy ngầm: tối đa 3 nhịp mỗi phút, mỗi nhịp đo thời gian (trong động cơ) ----------
+const DO = { nhip: 0, tong: 0, max: 0, batDau: Date.now() }
+let buoc = 0, pin = null, dangChay = false
+if (navigator.getBattery) navigator.getBattery().then((b) => { pin = b }).catch(() => {})
+function lyDoDung() {
+  const che = CHE_DO()
+  if (che === 'tat') return 'đang tắt'
+  if (document.hidden) return 'app đang ẩn'
+  if (Date.now() - lanGo < 5000) return 'bạn đang gõ'
+  if (pin && !pin.charging && pin.level < 0.2) return 'pin dưới 20%'
+  if (che === 'sac' && pin && !pin.charging) return 'chờ cắm sạc'
+  if (che === 'sac' && !pin) return 'máy không báo pin'
+  return ''
+}
+let henLai = null
+async function chayNgam() {
+  const ly = san ? lyDoDung() : 'chưa mở'
+  if (ly) {
+    // Đang gõ thì thử lại sau 6 giây, không đợi hết 20 giây.
+    if (ly === 'bạn đang gõ' && !henLai) henLai = setTimeout(() => { henLai = null; chayNgam() }, 6000)
+    veNgam(); return
+  }
+  if (dangChay) return
+  dangChay = true
+  try {
+    const { ms } = await goi('nhip', buoc++)
+    DO.nhip++; DO.tong += ms; DO.max = Math.max(DO.max, ms)
+  } catch (e) { console.error(e) } finally { dangChay = false }
+  ve()
+}
+function veNgam() {
+  const ly = lyDoDung()
+  const phan = DO.tong / Math.max(1, Date.now() - DO.batDau) * 100
+  $('ttNgam').textContent = (ly ? `Tạm dừng: ${ly}. ` : 'Đang tò mò khi rảnh. ') + (DO.nhip ? `Đã chạy ${DO.nhip} nhịp, lâu nhất ${DO.max.toFixed(0)} ms, chiếm ${phan.toFixed(2)}% thời gian${worker ? ' (chạy riêng, không làm giật màn hình)' : ''}.` : '')
+}
+document.addEventListener('visibilitychange', veNgam)
+
+// ---------- kho ----------
+async function veKho() {
+  const k = await goi('kho')
+  $('soLieu').innerHTML = k.so.map(([t, n]) => `<div><b>${n}</b>${t}</div>`).join('')
+  $('benVung').textContent = k.benVung ? 'Trình duyệt đã cho lưu bền (không tự dọn khi máy đầy).' : 'Trình duyệt chưa cho lưu bền: nên xuất tệp .nova để giữ.'
+  veTim()
+  $('ds-hoan').innerHTML = k.hoan.map((g) => `<div>${thoat(g.ten || g.nhom)} <span class="mo">${new Date(g.luc).toLocaleString('vi-VN')}</span> <button class="lien" data-h="${g.nhom}">Hoàn tác</button></div>`).join('') || '<div class="mo">Chưa có gì.</div>'
+  $('ds-dl').innerHTML = k.dl.map((d) => `<div>${thoat(d.ten)} <span class="mo">${new Date(d.luc).toLocaleString('vi-VN')}</span> <button class="lien" data-dl="${thoat(d.ten)}">Quay về</button></div>`).join('') || '<div class="mo">Chưa có điểm lưu.</div>'
+  $('ds-mau').innerHTML = '<b>Dạy</b><br>' + MAU_DAY.map((m) => `${thoat(m[0])} — <i>${thoat(m[1])}</i>`).join('<br>') + '<br><br><b>Hỏi</b><br>' + MAU_HOI.map((m) => `${thoat(m[0])} — <i>${thoat(m[1])}</i>`).join('<br>')
+}
+async function veTim() {
+  const ds = await goi('tim', $('tim').value)
+  $('kq-tim').innerHTML = ds.map((p) => `<div>${thoat(p.chu)}${p.dk ? ' <span class="mo">(khi: ' + thoat(p.dk) + ')</span>' : ''}${p.tg != null ? ' <span class="mo">(năm ' + p.tg + ')</span>' : ''}<br><span class="mo tt-${p.tt}">${p.ten_tt}</span> <span class="mo">· c = ${p.c.toFixed(2)} · ${thoat(p.nguon)}</span></div>`).join('') || '<div class="mo">Không thấy.</div>'
+}
+$('tim').addEventListener('input', veTim)
+$('ds-hoan').addEventListener('click', async (e) => { const n = e.target.dataset.h; if (n && confirm('Hoàn tác việc này?')) { await goi('hoanTacNhom', n); ve() } })
+$('ds-dl').addEventListener('click', async (e) => { const n = e.target.dataset.dl; if (n && confirm('Quay về điểm lưu “' + n + '”? Mọi thay đổi sau đó sẽ được hoàn tác (vẫn hoàn tác lại được).')) { await goi('quayVe', n); ve() } })
+$('datDl').addEventListener('click', async () => { const t = $('tenDl').value.trim() || new Date().toLocaleString('vi-VN'); await goi('datDiemLuu', t); $('tenDl').value = ''; ve() })
+$('xuat').addEventListener('click', async () => {
+  const b = new Blob([await goi('xuat')], { type: 'application/json' })
+  const a = document.createElement('a'); a.href = URL.createObjectURL(b); a.download = `nova-${new Date().toISOString().slice(0, 10)}.nova`; a.click()
+  setTimeout(() => URL.revokeObjectURL(a.href), 5000)
+})
+$('nhapNut').addEventListener('click', () => $('nhap').click())
+$('taiMay').addEventListener('click', async () => {
+  if (!confirm('Thay bộ não trên máy này bằng bộ não mới nhất trên mây (gói gốc + mọi bài thầy AI)? Những gì bạn tự dạy trên máy này sẽ MẤT (nên xuất tệp .nova trước).')) return
+  $('taiMay').disabled = true; $('taiMay').textContent = 'Đang tải…'
+  const r = await goi('taiNaoMay')
+  if (r.ok) location.reload(); else { alert(r.loi); $('taiMay').disabled = false; $('taiMay').textContent = 'Tải não mới từ mây' }
+})
+$('nhap').addEventListener('change', async () => {
+  const f = $('nhap').files[0]; if (!f) return
+  try {
+    const chu = await f.text()
+    const n = await goi('kiemTep', chu)
+    if (!confirm(`Tệp hợp lệ: ${n} mệnh đề. Thay bộ não trên máy này bằng tệp này? (Nên xuất bản hiện tại trước.)`)) return
+    await goi('thayNao', chu); location.reload()
+  } catch (e) { alert('Không nhập được: ' + e.message) }
+  $('nhap').value = ''
+})
+
+// ---------- Học (thầy AI + báo cáo) ----------
+let dangHoc = false, ketQuaHoc = '', ngayXem = null
+async function hocThay(baoNgay) {
+  if (!san || dangHoc) return
+  dangHoc = true
+  try {
+    const r = await goi('dongBoThay')
+    if (r.tat) ketQuaHoc = 'Đang tắt học từ thầy AI.'
+    else if (r.loi) ketQuaHoc = `Chưa nối được thầy AI (${r.loi}). Có mạng sẽ học tiếp.`
+    else ketQuaHoc = r.bai ? `Vừa học ${r.bai} bài: ${r.moi} câu mới, ${r.them} câu thêm bằng chứng${r.tra_loi ? `, giải ${r.tra_loi} thắc mắc` : ''}${r.mau_thuan ? `, ${r.mau_thuan} chỗ khác ý (${r.theo_thay} theo thầy, ${r.theo_chu} theo bạn)` : ''}.` : 'Chưa có bài mới (thầy soạn bài mỗi 15 phút).'
+  } catch (e) { ketQuaHoc = 'Lỗi học: ' + e.message } finally { dangHoc = false }
+  if (baoNgay || theDangMo() === 't-hoc') ve()
+}
+const ten7 = (d) => { const [y, m, n] = d.split('-'); return `${n}/${m}` }
+async function veHoc() {
+  const bc = await goi('baoCaoHoc', ngayXem)
+  const hom = bc.ngay.at(-1), th = bc.thay
+  const nTh = th && th.ngay ? th.ngay[Object.keys(th.ngay).sort().at(-1)] : null
+  const o = [[hom.thay, 'thầy AI dạy'], [hom.chu, 'bạn dạy'], [hom.nova, 'NOVA tự suy ra'], [hom.giai_thay + hom.giai_chu, 'thắc mắc được giải'], [nTh ? nTh.loai : '–', 'câu bị loại (2 AI không đồng ý)'], [bc.tong, 'tổng mệnh đề NOVA biết']]
+  $('hocHomNay').innerHTML = o.map(([n, t]) => `<div><b>${n}</b>${t}</div>`).join('')
+  $('hocThem').textContent = th ? `Thầy đã soạn ${th.so_bai} bài, ${th.tong_cau} câu đạt. Chủ đề kế tiếp: ${th.chu_de_ke}. Câu hỏi đang chờ thầy: ${th.hoi_cho}.` : 'Không có mạng: chỉ hiện số liệu trên máy.'
+  // Biểu đồ cột chồng: một cột mỗi ngày, ba nguồn. Rê / chạm để xem số.
+  const max = Math.max(1, ...bc.ngay.map((d) => d.thay + d.chu + d.nova))
+  $('bieuDo').innerHTML = bc.ngay.map((d) => {
+    const tong = d.thay + d.chu + d.nova
+    const doan = [['nova', d.nova], ['chu', d.chu], ['thay', d.thay]].filter((x) => x[1]).map(([k, n]) => `<i style="height:${(n / max) * 100}%;background:var(--nguon-${k})"></i>`)
+    return `<div class="cot${d.ngay === bc.xem ? ' chon' : ''}" data-ngay="${d.ngay}" title="${ten7(d.ngay)}: thầy AI ${d.thay}, bạn ${d.chu}, NOVA ${d.nova}, giải ${d.giai_thay + d.giai_chu} thắc mắc">${tong ? `<b>${tong}</b>` : ''}${doan.reverse().join('')}</div>`
+  }).join('')
+  $('nhanNgay').innerHTML = bc.ngay.map((d) => `<span>${ten7(d.ngay)}</span>`).join('')
+  if (th && th.han_muc) {
+    const pt = Math.min(100, (th.han_muc.dung / th.han_muc.gioi_han) * 100)
+    $('thanhHm').style.width = pt.toFixed(1) + '%'
+    $('chuHm').textContent = `Đã dùng ${th.han_muc.dung.toLocaleString('vi-VN')} / ${th.han_muc.gioi_han.toLocaleString('vi-VN')} neuron (${pt.toFixed(0)}%)${th.han_muc.het ? ' · đã hết, 7 giờ sáng mai học tiếp' : ''}. Hạn mức đặt lại lúc 7 giờ sáng.`
+  } else { $('thanhHm').style.width = '0'; $('chuHm').textContent = 'Không có mạng.' }
+  const TEN = { thay: 'thầy AI', chu: 'bạn', nova: 'NOVA suy ra', khac: 'khác' }
+  $('tdCau').textContent = `Câu mới ngày ${ten7(bc.xem)} (${bc.cau.length})`
+  $('dsCauHoc').innerHTML = bc.cau.slice(0, 200).map((c) => `<div>${thoat(c.cau)} <span class="mo">· ${TEN[c.nguon] || c.nguon}</span></div>`).join('') || '<div class="mo">Chưa có câu mới.</div>'
+  const cd = bc.cai_dat
+  document.querySelectorAll('#cdThay button').forEach((b) => b.classList.toggle('hien', (b.dataset.v === '1') === cd.thay_bat))
+  document.querySelectorAll('#cdHuan button').forEach((b) => b.classList.toggle('hien', (b.dataset.v === '1') === cd.huan_luyen))
+  document.querySelectorAll('#cdDoan button').forEach((b) => b.classList.toggle('hien', (b.dataset.v === '1') === cd.doan_y_ai))
+  veVinhDanh()
+  $('lanHoc').textContent = (cd.lan_cuoi ? `Lần học gần nhất: ${new Date(cd.lan_cuoi.luc).toLocaleString('vi-VN')}. ` : '') + ketQuaHoc
+}
+// Bảng vinh danh người góp AI (thầy AI giữ; không có mã khóa, không có tài khoản).
+let lucVD = 0
+async function veVinhDanh() {
+  const o = $('vinhDanh')
+  if (Date.now() - lucVD < 30000) return
+  lucVD = Date.now()
+  try {
+    const v = await (await fetch(THAY_URL + '/vinh-danh')).json()
+    const so = (n) => Number(n || 0).toLocaleString('vi-VN')
+    o.classList.toggle('mo', !v.ds.length)
+    o.innerHTML = v.ds.length ? v.ds.slice(0, 20).map((c, i) => `<div class="vd-hang"><span>${['🥇', '🥈', '🥉'][i] || (i + 1) + '.'} ${thoat(c.ten)}${c.dang_gop ? '' : ' <span class="mo">(đã thôi)</span>'}</span><span>${so(c.cau)} câu${c.hom_nay ? ` <span class="mo">+${so(c.hom_nay)} hôm nay</span>` : ''}</span></div>`).join('') + `<div class="mo" style="margin-top:4px">${v.ds.filter((c) => c.dang_gop).length} người đang góp · ${so(v.tong_gop)} câu nhờ AI người góp</div>` : 'Chưa có ai góp AI. Bạn có tài khoản Cloudflare miễn phí thì góp được, NOVA học nhanh hơn.'
+  } catch { o.textContent = 'Không có mạng.' }
+}
+$('bieuDo').addEventListener('click', (e) => { const c = e.target.closest('.cot'); if (c) { ngayXem = c.dataset.ngay; veHoc() } })
+for (const [id, ten] of [['cdThay', 'thay_bat'], ['cdHuan', 'huan_luyen'], ['cdDoan', 'doan_y_ai']])
+  $(id).addEventListener('click', async (e) => { const v = e.target.dataset.v; if (v == null) return; await goi('caiDatThay', ten, v === '1'); if (ten === 'thay_bat' && v === '1') hocThay(true); ve() })
+
+// Kéo xuống ở đầu trang Học quá ~80px rồi thả thì học ngay (không có nút làm mới).
+function keoLamMoi(vung, lam) {
+  const bao = document.createElement('div'); bao.className = 'keoMoi'; document.body.appendChild(bao)
+  let y0 = -1, x0 = 0, dy = 0, xong = false
+  const oDau = (t) => { for (let e = t; e && e !== document.documentElement; e = e.parentElement) if (e.scrollTop > 0) return false; return true }
+  addEventListener('touchstart', (e) => {
+    y0 = -1; dy = 0; xong = false
+    if (e.touches.length !== 1 || !vung.contains(e.target) || !vung.classList.contains('hien') || !oDau(e.target) || e.target.closest('input,textarea,select')) return
+    y0 = e.touches[0].clientY; x0 = e.touches[0].clientX
+  }, { capture: true, passive: true })
+  addEventListener('touchmove', (e) => {
+    if (y0 < 0) return
+    if (e.touches.length !== 1) { y0 = -1; bao.classList.remove('hien'); return }
+    dy = e.touches[0].clientY - y0
+    if (dy <= 10 || Math.abs(e.touches[0].clientX - x0) > dy) { bao.classList.remove('hien'); return }
+    bao.classList.add('hien'); bao.textContent = dy > 80 ? '↻ Thả để làm mới' : '↓ Kéo xuống để làm mới'
+    bao.style.transform = 'translate(-50%,' + Math.min(dy, 120) * 0.5 + 'px)'
+  }, { capture: true, passive: true })
+  const tha = () => {
+    if (y0 >= 0 && dy > 80 && !xong) { xong = true; bao.textContent = '↻ Đang học…'; setTimeout(() => bao.classList.remove('hien'), 900); lam() }
+    else bao.classList.remove('hien')
+    y0 = -1; dy = 0
+  }
+  addEventListener('touchend', tha, true); addEventListener('touchcancel', tha, true)
+}
+keoLamMoi($('t-hoc'), () => { ketQuaHoc = 'Đang học…'; ve(); hocThay(true) })
+
+// ---------- Chép link NOVA (gửi cho người khác) ----------
+const LINK_NOVA = 'https://nova.mvuongweb.online/'
+$('chepLink').addEventListener('click', async () => {
+  let ok = false
+  try { await navigator.clipboard.writeText(LINK_NOVA); ok = true } catch (e) {
+    const t = document.createElement('textarea'); t.value = LINK_NOVA; t.style.cssText = 'position:fixed;opacity:0'; document.body.appendChild(t); t.select()
+    try { ok = document.execCommand('copy') } catch (e2) {} t.remove()
+  }
+  const b = $('chepLink'); b.textContent = ok ? '✓ Đã chép' : LINK_NOVA
+  setTimeout(() => { b.textContent = '📋 Chép link' }, ok ? 1500 : 6000)
+})
+
+// ---------- Lab ----------
+$('chayLab').addEventListener('click', async () => {
+  $('kq-lab').innerHTML = '<div class="the mo">Đang chạy…</div>'
+  const ra = await goi('lab')
+  const dat = ra.filter((r) => r.ket === 'dat').length, truot = ra.filter((r) => r.ket === 'truot').length
+  const daDo = DO.nhip ? `Đo trên máy này: ${DO.nhip} nhịp chạy ngầm, lâu nhất ${DO.max.toFixed(0)} ms, chiếm ${(DO.tong / Math.max(1, Date.now() - DO.batDau) * 100).toFixed(2)}% thời gian (mục tiêu ≤ 50 ms, ≤ 5%).` : 'Chưa có số đo chạy ngầm (mở thẻ Thắc mắc, để app mở vài phút).'
+  $('kq-lab').innerHTML = `<div class="the"><b class="dat">${dat} đạt</b> · <b class="truot">${truot} trượt</b> · ${ra.length - dat - truot} cần máy thật / chủ chấm<div class="mo" style="margin-top:6px">${daDo}</div></div>` +
+    '<div class="the"><table>' + ra.map((r) => `<tr><td class="${r.ket}">${r.ket === 'dat' ? '✓' : r.ket === 'truot' ? '✗' : '·'}</td><td><b>GĐ ${r.gd} #${r.so}</b> ${thoat(r.ten)}<br><span class="mo">${thoat(r.ghi)}${r.ms != null ? ' · ' + r.ms + ' ms' : ''}</span></td></tr>`).join('') + '</table></div>'
+})
+
+batDau().catch((e) => { $('trangThai').textContent = 'Lỗi mở bộ não: ' + e.message })

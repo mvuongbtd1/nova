@@ -1,0 +1,153 @@
+// NOVA – tiếng Việt có kiểm soát. Chỉ nhận các mẫu câu đã định; ngoài mẫu thì báo chưa hiểu, không đoán.
+// Mẫu câu là dữ liệu (MAU_DAY, MAU_HOI) để giai đoạn 5 sửa được.
+
+export const chuan = (s) => String(s || '').normalize('NFC').replace(/\s+/g, ' ').trim()
+export const boCuoi = (s) => chuan(s).replace(/[.!。…]+$/, '').trim()
+export const khoa = (s) => chuan(s).toLowerCase().replace(/^một /, '')
+
+// Gõ không dấu: các từ khung luôn có dấu khi gõ đúng. Gặp bản không dấu thì nhắc gõ lại.
+const KHONG_DAU = new Set(['la', 'co', 'khong', 'gi', 'dau', 'neu', 'mot', 'gay', 'truoc', 'hon', 'giong', 'biet', 'phai'])
+export function thieuDau(s) {
+  return chuan(s).toLowerCase().replace(/[?.,!]/g, '').split(' ').some((w) => KHONG_DAU.has(w))
+}
+
+export const QH_CHUAN = new Set(['là', 'là một', 'có', 'ở', 'bằng', 'gây ra', 'trước', 'sau', 'lớn hơn',
+  'nhỏ hơn', 'giống', 'trái với', 'dùng để', 'có bộ phận'])
+
+const bo = (s) => boCuoi(s).replace(/^(một|cái|con) (?=\S)/i, (m) => (/^một /i.test(m) ? '' : m))
+
+// Một vế câu khẳng định → bộ ba { ct, qh, dt, phu } (tên hiển thị, chưa đổi thành khóa).
+// biet(ten) cho biết tên đã là khái niệm trong kho chưa (để tách "X P" đúng chỗ).
+function ve(s, biet = () => false) {
+  s = boCuoi(s)
+  let m
+  if ((m = s.match(/^(.+?) không (là|có|ở|biết) (.+)$/i))) {
+    const qh = m[2].toLowerCase() === 'biết' ? 'có' : m[2].toLowerCase()
+    return { ct: m[1], qh, dt: bo(m[3]), phu: true }
+  }
+  if ((m = s.match(/^(.+?) không (\S+)$/i))) return { ct: m[1], qh: 'có', dt: m[2], phu: true, xp: true }
+  if ((m = s.match(/^(.+?) là một (.+)$/i))) return { ct: m[1], qh: 'là một', dt: m[2] }
+  if ((m = s.match(/^(.+?) của (.+?) là (.+)$/i))) return { ct: m[2], qh: m[1].toLowerCase(), dt: m[3] }
+  if ((m = s.match(/^(.+?) gây ra (.+)$/i))) return { ct: m[1], qh: 'gây ra', dt: m[2] }
+  if ((m = s.match(/^(.+?) có bộ phận (.+)$/i))) return { ct: m[1], qh: 'có bộ phận', dt: m[2] }
+  if ((m = s.match(/^(.+?) (lớn hơn|nhỏ hơn|trước|sau|giống|trái với|dùng để) (.+)$/i)))
+    return { ct: m[1], qh: m[2].toLowerCase(), dt: m[3] }
+  if ((m = s.match(/^(.+?) là (.+)$/i))) return { ct: m[1], qh: 'là', dt: bo(m[2]) }
+  if ((m = s.match(/^(.+?) có (.+)$/i))) return { ct: m[1], qh: 'có', dt: m[2] }
+  if ((m = s.match(/^(.+?) ở (.+)$/i))) return { ct: m[1], qh: 'ở', dt: m[2] }
+  if ((m = s.match(/^(.+?) biết (.+)$/i))) return { ct: m[1], qh: 'có', dt: m[2], xp: true }
+  // "X P." – chủ thể 1–3 từ và một từ tính chất / việc làm ("Chim bay.", "Đường ướt.").
+  const w = s.split(' ')
+  if (w.length >= 2 && w.length <= 5) {
+    for (let i = w.length - 1; i >= 1; i--) if (biet(w.slice(0, i).join(' '))) return { ct: w.slice(0, i).join(' '), qh: 'có', dt: w.slice(i).join(' '), xp: true }
+    if (w.length <= 4) return { ct: w.slice(0, -1).join(' '), qh: 'có', dt: w.at(-1), xp: true }
+  }
+  return null
+}
+
+export const MAU_DAY = [
+  ['X là Y.', 'Chim sẻ là chim.'], ['X là một Y.', 'Hà Nội là một thành phố.'], ['X có Y.', 'Chim có cánh.'],
+  ['X ở Y.', 'Huế ở Việt Nam.'], ['X không là / có / ở Y.', 'Cá voi không là cá.'],
+  ['Q của X là Y.', 'Thủ đô của Pháp là Pa-ri.'], ['Nếu A thì B.', 'Nếu trời mưa thì đường ướt.'],
+  ['A gây ra B.', 'Khói thuốc gây ra ung thư phổi.'], ['Năm N, sự việc.', 'Năm 1945, Việt Nam độc lập.'],
+  ['X giống / trái với Y.', 'Nóng trái với lạnh.'], ['X P. (tính chất, việc làm một từ)', 'Chim bay.'],
+  ['Cách [việc] X: các bước.', 'Cách chăm sóc cây: tưới nước, bón phân, nhổ cỏ.'], ['X còn gọi là Y.', 'Thành phố Hồ Chí Minh còn gọi là Sài Gòn.'],
+]
+export const MAU_HOI = [
+  ['X là gì?', 'Cá voi là gì?'], ['X có phải là Y không?', 'Cá voi có phải là cá không?'],
+  ['X có Y không?', 'Chim cánh cụt có bay không?'], ['Q của X là gì?', 'Thủ đô của Pháp là gì?'],
+  ['X ở đâu?', 'Huế ở đâu?'], ['Vì sao …?', 'Vì sao sẻ có cánh?'], ['Nếu A thì sao?', 'Nếu cá không có vây thì sao?'],
+  ['Cách [việc] X là gì?', 'Cách chăm sóc cây xoài là gì?'],
+  ['Chào hỏi, trò chuyện', 'Xin chào! / Bạn khỏe không? / Bạn là ai? / Mấy giờ rồi?'],
+]
+
+// Phân tích một câu. Trả về { kieu, ... } hoặc { kieu: 'chua_hieu' } / { kieu: 'thieu_dau' }.
+export function phanTich(cau, biet) {
+  const goc = chuan(cau)
+  if (!goc) return { kieu: 'rong' }
+  if (thieuDau(goc)) return { kieu: 'thieu_dau' }
+  const hoi = /\?\s*$/.test(goc)
+  // Bỏ lời gọi và từ đệm lịch sự: "NOVA ơi, sẻ có bay không ạ?" = "Sẻ có bay không?"
+  let s = goc.replace(/[?]+\s*$/, '').trim()
+  const boGoi = s.replace(/^(?:nova|bạn|em|cậu) ơi,?\s+/i, '').replace(/^cho (?:mình|tôi|em) hỏi,?\s+/i, '')
+  if (boGoi !== s) s = boGoi.replace(/^\p{Ll}/u, (c) => c.toUpperCase())
+  s = s.replace(/\s+(?:ạ|nhé|nha|nhỉ)(?=[.!]?$)/i, '').trim()
+  if (hoi) s = s.replace(/\s+(?:vậy|thế|hả|hở)$/i, '').trim()
+  let m
+  if (hoi) {
+    if ((m = s.match(/^vì sao (.+)$/i))) { const v = ve(m[1], biet); return v ? { kieu: 'vi_sao', ve: v, cau: goc } : { kieu: 'chua_hieu', cau: goc } }
+    if ((m = s.match(/^nếu (.+?) thì sao$/i))) { const v = ve(m[1], biet); return v ? { kieu: 'phan_thuc', ve: v, cau: goc } : { kieu: 'chua_hieu', cau: goc } }
+    if ((m = s.match(/^(.+?) có phải là (.+?) không$/i))) return { kieu: 'co_khong', ve: { ct: m[1], qh: 'là', dt: bo(m[2]) }, cau: goc }
+    if ((m = s.match(/^cách (.+?) là gì$/i)) || (m = s.match(/^làm sao để (.+)$/i))) {
+      const t = tachViec(m[1], biet)
+      if (t) return { kieu: 'thuoc_tinh', ct: t.x, qh: 'cách ' + t.viec, cau: goc }
+    }
+    if ((m = s.match(/^(.+?) của (.+?) là gì$/i))) return { kieu: 'thuoc_tinh', ct: m[2], qh: m[1].toLowerCase(), cau: goc }
+    if ((m = s.match(/^(.+?) là gì$/i))) return { kieu: 'la_gi', ct: m[1], cau: goc }
+    if ((m = s.match(/^(.+?) ở đâu$/i))) return { kieu: 'o_dau', ct: m[1], cau: goc }
+    if ((m = s.match(/^(.+?) (lớn hơn|nhỏ hơn|trước|sau|giống|trái với) (.+?) không$/i)))
+      return { kieu: 'co_khong', ve: { ct: m[1], qh: m[2].toLowerCase(), dt: m[3] }, cau: goc }
+    if ((m = s.match(/^(.+?) có (?:biết )?(.+?) không$/i))) return { kieu: 'co_khong', ve: { ct: m[1], qh: 'có', dt: m[2] }, cau: goc }
+    if ((m = s.match(/^(.+?) ở (.+?) không$/i))) return { kieu: 'co_khong', ve: { ct: m[1], qh: 'ở', dt: m[2] }, cau: goc }
+    if ((m = s.match(/^(.+?) là (.+?) không$/i))) return { kieu: 'co_khong', ve: { ct: m[1], qh: 'là', dt: bo(m[2]) }, cau: goc }
+    return { kieu: 'chua_hieu', cau: goc, hoi: true }
+  }
+  if ((m = s.match(/^(.+?) còn gọi là (.+)$/i))) return { kieu: 'ten_khac', chinh: m[1], phu: boCuoi(m[2]), cau: goc }
+  if ((m = s.match(/^cách (.+?)\s*:\s*(.+)$/i))) {
+    const t = tachViec(m[1], biet)
+    return t ? { kieu: 'day', ve: { ct: t.x, qh: 'cách ' + t.viec, dt: boCuoi(m[2]) }, loai: 'phuong_phap', cau: goc } : { kieu: 'chua_hieu', cau: goc, viec: true }
+  }
+  if ((m = s.match(/^nếu (.+?),? thì (.+)$/i))) {
+    const a = ve(m[1], biet), b = ve(m[2], biet)
+    if (a && b) return { kieu: 'day', ve: b, dk: [a], loai: 'quy_luat', cau: goc }
+    return { kieu: 'chua_hieu', cau: goc }
+  }
+  if ((m = s.match(/^năm (\d{1,4}),? (.+)$/i))) {
+    const v = ve(m[2], biet); return v ? { kieu: 'day', ve: v, tg: Number(m[1]), loai: 'su_kien', cau: goc } : { kieu: 'chua_hieu', cau: goc }
+  }
+  const v = ve(s, biet)
+  // Chủ thể đứng đầu câu: chữ hoa đầu câu chưa chắc là tên riêng (ctDau).
+  if (v) return { kieu: 'day', ve: { ...v, ctDau: !/ của /i.test(s) }, loai: 'khai_niem', cau: goc }
+  return { kieu: 'chua_hieu', cau: goc }
+}
+
+// "chăm sóc cây xoài" → { viec: 'chăm sóc', x: 'cây xoài' }: phần cuối dài nhất là khái niệm đã biết.
+function tachViec(cum, biet = () => false) {
+  const w = chuan(cum).split(' ')
+  for (let i = 1; i < w.length; i++) if (biet(w.slice(i).join(' '))) return { viec: w.slice(0, i).join(' ').toLowerCase(), x: w.slice(i).join(' ') }
+  return null
+}
+
+// Gợi ý mẫu gần nhất cho câu chưa hiểu (đếm từ khung trùng).
+export function goiY(cau, hoi) {
+  const ds = hoi ? MAU_HOI : MAU_DAY
+  const tu = new Set(chuan(cau).toLowerCase().split(/[\s?.,]+/))
+  let tot = ds[0], diem = -1
+  for (const m of ds) {
+    const d = m[0].toLowerCase().split(/[\s?./]+/).filter((w) => w.length > 1 && w === w.toLowerCase() && tu.has(w)).length
+    if (d > diem) { diem = d; tot = m }
+  }
+  return tot
+}
+
+// Hàm đổi khóa → tên, kèm biết tên nào là vị ngữ (động từ / tính từ: "chim bay", không phải "chim có bay").
+export const tenFn = (D) => Object.assign((k) => D.ten(k), { viNgu: (k) => (D.laViNgu ? D.laViNgu(k) : false) })
+
+// Bộ ba → câu tiếng Việt (để hiện và để giải thích).
+export function cauCua(t, T = (x) => x) {
+  const X = T(t.ct), Y = T(t.dt), q = t.qh, kh = t.phu ? 'không ' : ''
+  if (q === 'có') return T.viNgu && T.viNgu(t.dt) ? `${X} ${kh}${Y}` : `${X} ${kh}có ${Y}`
+  if (QH_CHUAN.has(q)) return `${X} ${kh}${q} ${Y}`
+  if (q.startsWith('cách ')) return `${hoa(q)} ${X}${kh ? ' không phải là' : ':'} ${Y}`
+  return `${hoa(q)} của ${X} ${kh}là ${Y}`
+}
+// Bộ ba → câu hỏi có / không.
+export function cauHoi(t, T = (x) => x) {
+  const X = hoa(T(t.ct)), Y = T(t.dt)
+  if (t.qh === 'có') return `${X} có ${Y} không?`
+  if (t.qh === 'là' || t.qh === 'là một') return `${X} có phải là ${Y} không?`
+  if (t.qh === 'ở') return `${X} có ở ${Y} không?`
+  if (t.qh.startsWith('cách ')) return `${hoa(t.qh)} ${T(t.ct)} có phải là: ${Y} không?`
+  return `${hoa(cauCua(t, T))} không?`
+}
+export const hoa = (s) => (s ? s[0].toUpperCase() + s.slice(1) : s)

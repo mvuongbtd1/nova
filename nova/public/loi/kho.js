@@ -1,0 +1,305 @@
+// NOVA – kho tri thức (giai đoạn 1–2).
+// Không bao giờ sửa đè: mọi thay đổi là một dòng nhật ký { seq, luc, viec, k, truoc, sau, ly_do, ai, nhom }.
+// Bản hiện tại (S) chỉ là kết quả đọc nhật ký, nên hoàn tác = thêm dòng ngược, xuất/nhập = chép nhật ký.
+// Khóa trong S: 'md:' mệnh đề, 'kn:' khái niệm, 'cx:' chờ xem (mâu thuẫn), 'dl:' điểm lưu,
+// 'yt:' ý tưởng (kho riêng, suy luận không đọc), 'tm:' NOVA đang thắc mắc, 'ch:' câu chưa trả lời được,
+// 'ki:' kinh nghiệm theo phép, 'ch_hinh' cấu hình.
+import { W_NGUON, tuBangChung, kyVong } from './chan-tri.js'
+import { khoa, chuan } from './ngon-ngu.js'
+
+export const PHIEN_BAN_CAU_TRUC = 1
+
+const sao = (x) => (x == null ? null : JSON.parse(JSON.stringify(x)))
+export const tv = (p) => tuBangChung(p.w.d, p.w.t)
+export const khoaBoBa = (t) => [t.ct, t.qh, t.dt].join('|') + (t.tg != null ? '@' + t.tg : '') +
+  (t.dk && t.dk.length ? '#' + t.dk.map((d) => [d.ct, d.qh, d.dt, d.phu ? 0 : 1].join('|')).join('&') : '')
+const maNguon = (n) => n.k + ':' + (n.ten || '')
+
+// Hàm băm FNV-1a: mã kiểm tra tệp .nova.
+export function bam(s) {
+  let h = 0x811c9dc5
+  for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 0x01000193) >>> 0 }
+  return h.toString(16).padStart(8, '0')
+}
+
+export class Kho {
+  constructor() {
+    this.nk = []
+    this.S = new Map()
+    this.ct = new Map() // khóa chủ thể → Set id mệnh đề
+    this.dt = new Map() // khóa đối tượng → Set id mệnh đề
+    this.ql = new Set() // id các quy luật (nếu … thì …)
+    this.nhom = new Map() // tiền tố khóa ('md:', 'cx:' …) → Set khóa
+    this.dem = new Map() // bộ nhớ đệm kết luận: khóa câu hỏi → { r, cham }
+    this.demTheo = new Map() // dấu ('c:khái niệm', 'QL') → Set khóa đệm, để xóa đúng chỗ khi kho đổi
+    this.demTrung = 0
+    this.nghe = null // hàm nhận các dòng mới để lưu bền (IndexedDB)
+    this._gd = null
+    this.gio = () => Date.now()
+  }
+
+  // Số thứ tự dòng tiếp theo (không dùng nk.length: bộ não nạp từ ảnh chụp bắt đầu bằng một dòng mang số lớn).
+  tiep() { return (this.nk.length ? this.nk[this.nk.length - 1].seq : 0) + 1 }
+  static tuNhatKy(nk) { const k = new Kho(); for (const d of nk) k._ap(d, true); k.nk = nk.slice(); return k }
+
+  // ---------- đọc ----------
+  lay(k) { return this.S.get(k) }
+  md(id) { return this.S.get('md:' + id) }
+  tatCa(tien) { return [...(this.nhom.get(tien) || [])].map((k) => this.S.get(k)) }
+  menhDe() { return this.tatCa('md:') }
+  conHieuLuc = (p) => p && p.tt !== 'bi_bac_bo'
+  cua(ct) { return [...(this.ct.get(ct) || [])].map((id) => this.md(id)).filter(this.conHieuLuc) }
+  toi(dt) { return [...(this.dt.get(dt) || [])].map((id) => this.md(id)).filter(this.conHieuLuc) }
+  quyLuat() { return [...this.ql].map((id) => this.md(id)).filter(this.conHieuLuc) }
+  // Tên → khóa khái niệm, đi qua bảng tên khác ('bd:'): "Sài Gòn" → "thành phố hồ chí minh".
+  khoaCua(ten) { let k = khoa(ten); for (let i = 0; i < 5; i++) { const b = this.S.get('bd:' + k); if (!b) break; k = b.ve } return k }
+  biet(ten) { return this.S.has('kn:' + this.khoaCua(ten)) }
+  // Tên để đặt giữa câu: tên chỉ gặp ở đầu câu thì viết thường chữ đầu, trừ tên nhiều chữ đều viết hoa (Hà Nội).
+  ten(k) {
+    const c = this.S.get('kn:' + k); if (!c) return k
+    if (!c.tuDau) return c.ten
+    const w = c.ten.split(' ')
+    if (w.length > 1 && w.every((x) => /^\p{Lu}/u.test(x))) return c.ten
+    // Một chữ viết hoa, là cá thể hoặc nơi chốn ("Huế ở Việt Nam", "Pip là một chim cánh cụt"): coi là tên riêng.
+    if (w.length === 1 && /^\p{Lu}/u.test(c.ten) && this.cua(k).some((p) => p.qh === 'là một' || p.qh === 'ở')) return c.ten
+    return c.ten[0].toLowerCase() + c.ten.slice(1)
+  }
+  laViNgu(k) { const c = this.S.get('kn:' + k); return !!(c && c.viNgu) }
+  khaiNiem() { return this.tatCa('kn:') }
+
+  // ---------- ghi ----------
+  _ap(d, phatLai) {
+    // Dòng ảnh chụp ('@anh'): cả bộ não ở một thời điểm (nạp não từ mây). Không hoàn tác được.
+    if (d.k === '@anh') { this._xoaDemHet(); for (const [k, v] of d.anh) this._ap({ k, sau: v }, true); if (!phatLai) this.nk.push(d); return }
+    const cu = this.S.get(d.k)
+    if (d.k.startsWith('md:')) { for (const p of [cu, d.sau]) if (p) this._xoaDem(['c:' + p.ct, 'c:' + p.dt, ...(p.dk && p.dk.length ? ['QL'] : [])]) }
+    else if (d.k.startsWith('bd:') || d.k.startsWith('cx:')) this._xoaDemHet()
+    if (d.k.startsWith('md:') && cu) this._boChiMuc(cu)
+    const tien = d.k.slice(0, d.k.indexOf(':') + 1)
+    if (!this.nhom.has(tien)) this.nhom.set(tien, new Set())
+    if (d.sau == null) { this.S.delete(d.k); this.nhom.get(tien).delete(d.k) } else { this.S.set(d.k, d.sau); this.nhom.get(tien).add(d.k) }
+    if (d.k.startsWith('md:') && d.sau) this._chiMuc(d.sau)
+    if (!phatLai) this.nk.push(d)
+  }
+  _chiMuc(p) {
+    for (const [m, x] of [[this.ct, p.ct], [this.dt, p.dt]]) { if (!m.has(x)) m.set(x, new Set()); m.get(x).add(p.id) }
+    if (p.dk && p.dk.length) this.ql.add(p.id)
+  }
+  // ---------- bộ nhớ đệm kết luận ----------
+  layDem(k) { const e = this.dem.get(k); if (!e) return null; this.dem.delete(k); this.dem.set(k, e); this.demTrung++; return e.r }
+  ghiDem(k, r, cham) {
+    this.dem.set(k, { r, cham })
+    for (const t of cham) { if (!this.demTheo.has(t)) this.demTheo.set(t, new Set()); this.demTheo.get(t).add(k) }
+    if (this.dem.size > 20000) { const cu = this.dem.keys().next().value; this.dem.delete(cu) }
+  }
+  _xoaDem(dau) { for (const t of dau) { const ks = this.demTheo.get(t); if (!ks) continue; for (const k of ks) this.dem.delete(k); this.demTheo.delete(t) } }
+  _xoaDemHet() { this.dem.clear(); this.demTheo.clear() }
+  _boChiMuc(p) { this.ct.get(p.ct)?.delete(p.id); this.dt.get(p.dt)?.delete(p.id); this.ql.delete(p.id) }
+
+  // Mọi thay đổi chạy trong một giao dịch: lưu bền một lần, hoàn tác theo nhóm.
+  giaoDich(ten, fn) {
+    if (this._gd) return fn()
+    this._gd = { nhom: 'g' + this.tiep(), ten, dong: [] }
+    try { return fn() } finally {
+      const gd = this._gd; this._gd = null
+      if (gd.dong.length && this.nghe) this.nghe(gd.dong)
+    }
+  }
+  dat(k, sau, viec, ly_do, ai = 'nova') {
+    const ghi = () => {
+      const d = { seq: this.tiep(), luc: this.gio(), viec, k, truoc: sao(this.S.get(k) ?? null), sau: sao(sau), ly_do, ai, nhom: this._gd.nhom, ten_nhom: this._gd.ten }
+      this._ap(d); this._gd.dong.push(d); return d
+    }
+    return this._gd ? ghi() : this.giaoDich(viec, ghi)
+  }
+  datCauHinh(k, v) { this.dat('ch_hinh:' + k, v, 'cấu hình', k, 'chu') }
+  cauHinh(k, macDinh) { const v = this.S.get('ch_hinh:' + k); return v === undefined ? macDinh : v }
+
+  // ---------- khái niệm ----------
+  khaiNiemCua(ten, dau = false, viNgu = false) {
+    const k = this.khoaCua(ten), cu = this.S.get('kn:' + k)
+    const goc = chuan(ten).replace(/^một /i, '')
+    if (!cu) this.dat('kn:' + k, { k, ten: goc, tenKhac: [], tuDau: !!dau, viNgu: !!viNgu, tao: this.gio() }, 'tạo khái niệm', ten)
+    else if ((cu.tuDau && !dau) || (viNgu && !cu.viNgu)) this.dat('kn:' + k, { ...cu, ...(cu.tuDau && !dau ? { ten: goc, tuDau: false } : {}), ...(viNgu ? { viNgu: true } : {}) }, 'sửa khái niệm', ten)
+    return k
+  }
+
+  // ---------- dạy ----------
+  // ve = { ct, qh, dt, phu }, nguon = { k: 'chu'|'chu_xn'|'goi'|'la'|'nova'|'suy', ten, cau, tu, w? }
+  day(ve, nguon, them = {}) {
+    return this.giaoDich('dạy: ' + (them.cau || ''), () => {
+      const t = { ct: this.khaiNiemCua(ve.ct, ve.ctDau), qh: ve.qh, dt: this.khaiNiemCua(ve.dt, false, ve.xp), tg: them.tg ?? null,
+        dk: (them.dk || []).map((d) => ({ ct: this.khaiNiemCua(d.ct), qh: d.qh, dt: this.khaiNiemCua(d.dt, false, d.xp), phu: !!d.phu })) }
+      const w0 = nguon.w ?? W_NGUON[nguon.k] ?? 1
+      const d = ve.phu ? 0 : w0
+      const kb = khoaBoBa(t)
+      const n = { ...nguon, luc: this.gio() }
+      // 1. Trùng hẳn (cùng bộ ba, cùng chiều)
+      const cung = this.cua(t.ct).filter((p) => khoaBoBa(p) === kb)
+      const cungChieu = cung.find((p) => (tv(p).f > 0.5) === !ve.phu)
+      if (cungChieu) {
+        if (cungChieu.nguon.some((x) => maNguon(x) === maNguon(n))) return { ket: 'da_biet', p: cungChieu }
+        const p = sao(cungChieu)
+        p.w = { d: p.w.d + d, t: p.w.t + w0 }; p.nguon.push(n); p.sua = this.gio(); p.pb++
+        p.tt = this.trangThai(p)
+        this.dat('md:' + p.id, p, 'thêm bằng chứng', 'nguồn độc lập: ' + maNguon(n), nguon.k)
+        return { ket: 'them_bang_chung', p: this.md(p.id) }
+      }
+      const id = 'm' + this.tiep()
+      const p = { id, loai: them.loai || 'khai_niem', ...t, w: { d, t: w0 }, nguon: [n], tt: 'chua_chac', tao: this.gio(),
+        sua: this.gio(), pb: 1, cau: them.cau || '' }
+      p.tt = this.trangThai(p)
+      this.dat('md:' + id, p, 'tạo', them.cau || '', nguon.k)
+      // 2. Mâu thuẫn
+      const dois = this.timMauThuan(this.md(id))
+      for (const q of dois) this.ghiMauThuan(this.md(id), q)
+      return { ket: dois.length ? 'mau_thuan' : 'moi', p: this.md(id), mau_thuan: dois }
+    })
+  }
+
+  trangThai(p) {
+    if (p.tt === 'bi_bac_bo') return 'bi_bac_bo'
+    if (this.mauThuanCua(p.id).length) return 'mau_thuan'
+    const ngoai = p.nguon.filter((n) => n.k !== 'nova' && n.k !== 'suy')
+    if (!ngoai.length) return 'gia_thuyet'
+    const doc = new Set(ngoai.map(maNguon)).size
+    return tv(p).c >= 0.8 && doc >= 2 ? 'da_xac_minh' : 'chua_chac'
+  }
+
+  timMauThuan(p) {
+    const dung = (x) => tv(x).f > 0.5
+    const ra = []
+    const chongTg = (a, b) => a.tg == null || b.tg == null || a.tg === b.tg
+    for (const q of this.cua(p.ct)) {
+      if (q.id === p.id || q.tt === 'bi_bac_bo') continue
+      if (khoaBoBa(q) === khoaBoBa(p) && dung(q) !== dung(p)) { ra.push(q); continue }
+      // Quan hệ một giá trị: cùng chủ thể, khác đối tượng, cùng thời gian
+      if (q.qh === p.qh && !QH_NHIEU.has(p.qh) && !p.qh.startsWith('cách ') && q.dt !== p.dt && dung(p) && dung(q) && chongTg(p, q) && !p.dk.length && !q.dk.length) { ra.push(q); continue }
+      // Trái nghĩa: X có A, X có B, A trái với B
+      if (q.qh === p.qh && (p.qh === 'có' || p.qh === 'là') && dung(p) && dung(q) && this.traiVoi(p.dt, q.dt) && !p.dk.length && !q.dk.length) ra.push(q)
+    }
+    return ra
+  }
+  traiVoi(a, b) {
+    return this.cua(a).some((x) => x.qh === 'trái với' && x.dt === b && tv(x).f > 0.5) ||
+      this.cua(b).some((x) => x.qh === 'trái với' && x.dt === a && tv(x).f > 0.5)
+  }
+  ghiMauThuan(a, b) {
+    const id = 'x' + this.tiep()
+    const ca = tv(a).c, cb = tv(b).c
+    this.dat('cx:' + id, { id, a: a.id, b: b.id, chenh: Math.abs(ca - cb), xong: false, tao: this.gio() }, 'mâu thuẫn', a.id + ' ↔ ' + b.id)
+    for (const p of [a, b]) { const q = sao(this.md(p.id)); q.tt = this.trangThai(q); this.dat('md:' + q.id, q, 'đổi trạng thái', 'mâu thuẫn') }
+  }
+  // Chủ chọn bên đúng: bên kia bị bác bỏ (không xóa).
+  chonBen(cxId, thangId) {
+    return this.giaoDich('chọn bên đúng', () => {
+      const x = this.lay('cx:' + cxId); if (!x || x.xong) return false
+      const thua = x.a === thangId ? x.b : x.a
+      this.dat('cx:' + cxId, { ...x, xong: true, thang: thangId }, 'xử mâu thuẫn', 'chủ chọn', 'chu')
+      const pt = sao(this.md(thua)); pt.tt = 'bi_bac_bo'; this.dat('md:' + thua, pt, 'bác bỏ', 'chủ chọn bên kia', 'chu')
+      const pw = sao(this.md(thangId)); pw.tt = this.trangThai(pw); this.dat('md:' + thangId, pw, 'đổi trạng thái', 'hết mâu thuẫn', 'chu')
+      return true
+    })
+  }
+  mauThuanCua(id) { return this.tatCa('cx:').filter((x) => !x.xong && (x.a === id || x.b === id)) }
+
+  // ---------- gộp hai tên chỉ cùng một vật (chủ xác nhận) ----------
+  // Chủ nói "X còn gọi là Y": Y thành tên khác của X. Y đã là khái niệm riêng thì gộp hết mệnh đề của Y vào X.
+  tenKhac(chinhTen, phuTen) {
+    if (this.khoaCua(phuTen) === this.khoaCua(chinhTen)) return { ket: 'da_biet' }
+    return this.giaoDich('tên khác: ' + chinhTen + ' = ' + phuTen, () => {
+      // Chỉ Y đã biết, X chưa: vẫn lấy X làm tên chính như chủ nói.
+      this.khaiNiemCua(chinhTen, true)
+      const phu = this.khoaCua(phuTen), chinh = this.khoaCua(chinhTen)
+      if (this.S.has('kn:' + phu)) { this.gopKhaiNiem(phuTen, chinhTen); return { ket: 'gop', chinh, phu } }
+      const kc = this.S.get('kn:' + chinh)
+      this.dat('kn:' + chinh, { ...kc, tenKhac: [...new Set([...(kc.tenKhac || []), phuTen])] }, 'thêm tên khác', phuTen, 'chu')
+      this.dat('bd:' + phu, { k: phu, ve: chinh }, 'tên khác', phuTen + ' → ' + kc.ten, 'chu')
+      return { ket: 'ten_khac', chinh, phu }
+    })
+  }
+  gopKhaiNiem(phuTen, chinhTen) {
+    const phu = this.khoaCua(phuTen), chinh = this.khoaCua(chinhTen)
+    if (phu === chinh || !this.S.has('kn:' + phu) || !this.S.has('kn:' + chinh)) return false
+    return this.giaoDich('gộp tên: ' + phuTen + ' = ' + chinhTen, () => {
+      const kp = this.S.get('kn:' + phu), kc = this.S.get('kn:' + chinh)
+      const doi = (x) => (x === phu ? chinh : x)
+      const lienQuan = this.menhDe().filter((p) => p.ct === phu || p.dt === phu || (p.dk || []).some((d) => d.ct === phu || d.dt === phu))
+      for (const p of lienQuan) {
+        const q = { ...sao(p), ct: doi(p.ct), dt: doi(p.dt), dk: (p.dk || []).map((d) => ({ ...d, ct: doi(d.ct), dt: doi(d.dt) })) }
+        const trung = this.cua(q.ct).find((x) => x.id !== p.id && khoaBoBa(x) === khoaBoBa(q) && (tv(x).f > 0.5) === (tv(q).f > 0.5))
+        if (trung) {
+          const m = sao(trung), co = new Set(m.nguon.map(maNguon))
+          for (const n of q.nguon) if (!co.has(maNguon(n))) { m.nguon.push(n); m.w = { d: m.w.d + (tv(q).f > 0.5 ? q.w.t : 0), t: m.w.t + q.w.t } }
+          m.tt = this.trangThai(m); this.dat('md:' + m.id, m, 'gộp bằng chứng', 'gộp tên', 'chu')
+          this.dat('md:' + p.id, null, 'gộp mệnh đề trùng', 'gộp tên', 'chu')
+        } else this.dat('md:' + p.id, q, 'đổi tên khái niệm', 'gộp tên', 'chu')
+      }
+      this.dat('kn:' + chinh, { ...kc, tenKhac: [...new Set([...(kc.tenKhac || []), kp.ten, ...(kp.tenKhac || [])])] }, 'thêm tên khác', kp.ten, 'chu')
+      this.dat('bd:' + phu, { k: phu, ve: chinh }, 'tên khác', kp.ten + ' → ' + kc.ten, 'chu')
+      this.dat('kn:' + phu, null, 'gộp khái niệm', 'gộp vào ' + kc.ten, 'chu')
+      return true
+    })
+  }
+
+  // ---------- hoàn tác, điểm lưu ----------
+  nhomGanDay(n = 20) {
+    const r = [], thay = new Set()
+    for (let i = this.nk.length - 1; i >= 0 && r.length < n; i--) {
+      const d = this.nk[i]
+      if (thay.has(d.nhom) || d.viec === 'hoàn tác' || d.k === '@anh') continue
+      thay.add(d.nhom); r.push({ nhom: d.nhom, ten: d.ten_nhom, luc: d.luc, ai: d.ai })
+    }
+    return r
+  }
+  hoanTacNhom(nhom) {
+    const dong = this.nk.filter((d) => d.nhom === nhom)
+    if (!dong.length || dong.some((d) => d.k === '@anh') || this.nk.some((d) => d.hoan_tac === nhom)) return false
+    return this.giaoDich('hoàn tác', () => {
+      for (const d of dong.slice().reverse()) {
+        const x = this.dat(d.k, d.truoc, 'hoàn tác', 'hoàn tác ' + nhom, 'chu'); x.hoan_tac = nhom
+      }
+      return true
+    })
+  }
+  datDiemLuu(ten) { this.dat('dl:' + ten, { ten, seq: this.tiep(), luc: this.gio() }, 'điểm lưu', ten, 'chu') }
+  quayVe(ten) {
+    const dl = this.lay('dl:' + ten); if (!dl) return false
+    const sau = this.nk.filter((d) => d.seq > dl.seq && d.k !== '@anh')
+    return this.giaoDich('quay về ' + ten, () => {
+      for (const d of sau.slice().reverse()) this.dat(d.k, d.truoc, 'hoàn tác', 'quay về điểm lưu ' + ten, 'chu')
+      return true
+    })
+  }
+
+  // ---------- xuất / nhập (.nova) ----------
+  xuat() {
+    const nk = JSON.stringify(this.nk)
+    return JSON.stringify({ dinh_dang: 'nova', cau_truc: PHIEN_BAN_CAU_TRUC, luc: this.gio(), so_dong: this.nk.length, ma: bam(nk), nk: this.nk })
+  }
+  static nhap(chu) {
+    const o = JSON.parse(chu)
+    if (o.dinh_dang !== 'nova') throw new Error('Không phải tệp .nova')
+    if (o.cau_truc > PHIEN_BAN_CAU_TRUC) throw new Error('Tệp của bản NOVA mới hơn')
+    if (bam(JSON.stringify(o.nk)) !== o.ma) throw new Error('Tệp hỏng (sai mã kiểm tra)')
+    return Kho.tuNhatKy(o.nk)
+  }
+  // ---------- ảnh chụp bộ não (kho trên mây) ----------
+  // Cả trạng thái hiện tại (không kèm lịch sử): máy mới tải một lần là dùng được, không phải học lại từng bài.
+  anhChup() {
+    const S = [...this.S.entries()]
+    return { dinh_dang: 'nova-anh', cau_truc: PHIEN_BAN_CAU_TRUC, seq: this.tiep() - 1, luc: this.gio(), tao: this.nk[0]?.luc || this.gio(), ma: bam(JSON.stringify(S)), S }
+  }
+  static tuAnh(o) {
+    if (!o || o.dinh_dang !== 'nova-anh') throw new Error('Không phải ảnh chụp bộ não NOVA')
+    if (o.cau_truc > PHIEN_BAN_CAU_TRUC) throw new Error('Ảnh chụp của bản NOVA mới hơn')
+    if (bam(JSON.stringify(o.S)) !== o.ma) throw new Error('Ảnh chụp hỏng (sai mã kiểm tra)')
+    return Kho.tuNhatKy([{ seq: o.seq, luc: o.tao || o.luc, viec: 'ảnh chụp', k: '@anh', anh: o.S, truoc: null, sau: null, ly_do: 'não từ mây ' + new Date(o.luc).toISOString(), ai: 'may', nhom: 'anh' + o.seq, ten_nhom: 'nạp não từ mây' }])
+  }
+  anh() { return JSON.stringify([...this.S.entries()].sort((a, b) => (a[0] < b[0] ? -1 : 1))) }
+}
+
+// Quan hệ cho phép nhiều giá trị (không coi khác đối tượng là mâu thuẫn).
+export const QH_NHIEU = new Set(['là', 'là một', 'có', 'ở', 'gây ra', 'trước', 'sau', 'lớn hơn', 'nhỏ hơn', 'giống',
+  'trái với', 'dùng để', 'có bộ phận'])
+export { kyVong }

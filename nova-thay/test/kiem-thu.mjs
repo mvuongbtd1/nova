@@ -1,0 +1,136 @@
+// Kiểm thử thầy AI với AI giả và KV giả (không tốn hạn mức).
+import assert from 'node:assert/strict'
+import W, { chayCron, docJSON, maHoa, giaiMa } from '../src/index.js'
+import { hopLe, traLoiCho } from '../src/loc.js'
+
+let ok = 0
+const t = (ten, fn) => Promise.resolve(fn()).then(() => { ok++; console.log('✓', ten) })
+
+// Bộ lọc
+await t('lọc câu', () => {
+  assert.equal(hopLe('Cá mập sống ở biển.'), 'Cá mập ở biển.')
+  assert.equal(hopLe('Chim có cánh'), 'Chim có cánh.')
+  assert.equal(hopLe('Hươu là một loài động vật.'), 'Hươu là động vật.')
+  assert.equal(hopLe('Voi là một động vật.'), 'Voi là động vật.')
+  assert.equal(hopLe('Hà Nội là một thành phố.'), 'Hà Nội là một thành phố.')
+  assert.equal(hopLe('Chim cánh cụt còn gọi là chim cánh cụt.'), null)
+  assert.equal(hopLe('Bò sát bò.'), null)
+  assert.equal(hopLe('Chim bay.'), 'Chim bay.')
+  assert.equal(hopLe('Nếu trời mưa thì đường ướt.'), 'Nếu trời mưa thì đường ướt.')
+  for (const x of ['Cá heo thở bằng phổi qua lỗ trên đầu.', 'Mèo thường ăn cá.', 'Chim co canh.', 'Cá có bay không?', 'Một số chim không bay.', 'Ca heo la thu.'])
+    assert.equal(hopLe(x), null, x)
+})
+await t('khớp câu trả lời với câu hỏi', () => {
+  assert.ok(traLoiCho('Chim cánh cụt có bay không?', 'Chim cánh cụt không bay.'))
+  assert.ok(traLoiCho('Thủ đô của Nhật Bản là gì?', 'Thủ đô của Nhật Bản là Tô-ky-ô.'))
+  assert.ok(traLoiCho('Cá heo có mang không?', 'Cá heo không có mang.'))
+  assert.ok(!traLoiCho('Cá heo có mang không?', 'Cá heo có vây.'))
+})
+await t('đọc JSON có rào', () => { assert.deepEqual(docJSON('```json\n["Đ","S"]\n```'), ['Đ', 'S']); assert.equal(docJSON('xx {"a":1} yy').a, 1) })
+
+// KV + AI giả
+const kv = new Map()
+const KHO = { async get(k, kieu) { const v = kv.get(k); return v == null ? null : kieu === 'json' ? JSON.parse(v) : v }, async put(k, v) { kv.set(k, v) } }
+let lanSoan = 0
+const AI_CAU = []
+const AI = {
+  async run(m, x) {
+    if (m.includes('gpt')) {
+      lanSoan++
+      const hoi = [...x.messages[1].content.matchAll(/^- (.+\?)$/gm)].map((a) => a[1])
+      return { usage: { neurons: 90 }, choices: [{ message: { content: JSON.stringify({ cau: ['Chó là thú.', 'Rùa là bò.', 'Mèo có ria.', 'Cá mập sống ở biển.', 'Chó là thú.', 'Mèo thường ngủ.', ...AI_CAU], tra_loi: hoi.map((h) => ({ hoi: h, cau: ['Cá heo không có mang.'] })) }) } }] }
+    }
+    if (m.includes('bge')) return { data: x.text.map((t) => [t.includes('vây') ? 1 : 0, t.includes('chân') ? 1 : 0, 0.1]) }
+    const ds = [...x.messages[0].content.matchAll(/^\d+\. (.+)$/gm)].map((a) => a[1])
+    return { usage: { neurons: 8 }, choices: [{ message: { content: JSON.stringify(ds.map((c) => (/bò\./.test(c) ? 'S' : 'Đ'))) } }] }
+  },
+}
+const env = { KHO, AI, MA_CHAY: 'bi-mat', KHOA_GOP: btoa(String.fromCharCode(...new Uint8Array(32).fill(7))) }
+const goi = (duong, o = {}) => W.fetch(new Request('https://x' + duong, { headers: { origin: 'https://nova.mvuongweb.online', 'content-type': 'application/json', ...(o.headers || {}) }, method: o.method || 'GET', body: o.body }), env, {})
+
+await t('nhận câu hỏi, bỏ trùng', async () => {
+  const r = await (await goi('/hoi', { method: 'POST', body: JSON.stringify({ ds: ['Cá heo có mang không?', 'Cá heo có mang không?', 'không phải câu hỏi'] }) })).json()
+  assert.equal(r.them, 1)
+})
+await t('một lần cron: lọc, chấm, lưu bài, trả lời thắc mắc', async () => {
+  const r = await chayCron(env, 1)
+  assert.equal(r.lo.length, 1)
+  const b = await (await goi('/bai?tu=0')).json()
+  assert.equal(b.bai.length, 1)
+  assert.deepEqual(b.bai[0].cau, ['Chó là thú.', 'Mèo có ria.', 'Cá mập ở biển.'])
+  assert.deepEqual(b.bai[0].tra_loi, [{ hoi: 'Cá heo có mang không?', cau: ['Cá heo không có mang.'] }])
+  const bc = await (await goi('/bao-cao')).json()
+  const n = Object.values(bc.ngay)[0]
+  assert.equal(n.nhan, 4); assert.equal(n.loai, 1); assert.equal(n.hoi_xong, 1)
+  assert.equal(bc.han_muc.dung, 98)
+})
+await t('lần sau không lặp câu đã dạy, câu hỏi đã trả lời không hỏi lại', async () => {
+  await chayCron(env, 1)
+  const b = await (await goi('/bai?tu=1')).json()
+  assert.equal(b.bai.length, 0)
+  const r = await (await goi('/hoi', { method: 'POST', body: JSON.stringify({ ds: ['Cá heo có mang không?'] }) })).json()
+  assert.equal(r.them, 0)
+})
+await t('dừng khi gần hết hạn mức', async () => {
+  const tt = JSON.parse(kv.get('tt')); tt.q_neuron = 9000; kv.set('tt', JSON.stringify(tt))
+  const n = lanSoan; const r = await chayCron(env)
+  assert.equal(r.bo_qua, 'het_han_muc'); assert.equal(lanSoan, n)
+})
+await t('/vec trả điểm giống theo nghĩa', async () => {
+  const r = await (await goi('/vec', { method: 'POST', body: JSON.stringify({ cau: 'cá mập có cái vây hông', ds: ['Cá mập có vây không?', 'Chó có bốn chân không?'] }) })).json()
+  assert.equal(r.diem.length, 2); assert.ok(r.diem[0] > 0.9 && r.diem[1] < 0.2)
+})
+await t('/chay cần mã', async () => { assert.equal((await goi('/chay', { method: 'POST' })).status, 403) })
+await t('CORS cho trang NOVA', async () => { assert.equal((await goi('/bao-cao')).headers.get('access-control-allow-origin'), 'https://nova.mvuongweb.online') })
+
+// ---------- người góp AI ----------
+const ACC_A = 'a'.repeat(32), ACC_B = 'b'.repeat(32), MA_TOT = 'T'.repeat(40), MA_NHIEU = 'N'.repeat(40), MA_HET = 'H'.repeat(40)
+let thuHoi = false, goiGop = 0
+const traJSON = (x, st = 200) => new Response(JSON.stringify(x), { status: st })
+async function fetchGia(url, o = {}) {
+  const ma = (o.headers?.authorization || '').slice(7)
+  if (ma === MA_TOT && thuHoi) return traJSON({ success: false, errors: [{ code: 10000, message: 'Authentication error' }] }, 403)
+  if (/\/accounts\?/.test(url)) return traJSON({ success: true, result: [{ id: ma === MA_HET ? ACC_B : ACC_A }] })
+  if (/workers\/scripts|kv\/namespaces|zones|members/.test(url)) return ma === MA_NHIEU ? traJSON({ success: true, result: [] }) : traJSON({ success: false, errors: [{ code: 10000 }] }, 403)
+  const m = url.match(/ai\/run\/(.+)$/)
+  if (m) {
+    if (ma === MA_HET && JSON.parse(o.body).max_tokens > 5) return traJSON({ success: false, errors: [{ code: 4006, message: 'you have used up your daily free allocation of 10,000 neurons' }] }, 429)
+    goiGop++
+    return traJSON({ success: true, result: await AI.run(m[1], JSON.parse(o.body)) })
+  }
+  return traJSON({ success: false }, 404)
+}
+env._fetch = fetchGia
+const gop = (o) => goi('/gop', { method: 'POST', body: JSON.stringify(o) }).then((r) => r.json())
+await t('mã hóa mã khóa người góp', async () => { const o = await maHoa(env, MA_TOT); assert.ok(!o.ma.includes('TTTT')); assert.equal(await giaiMa(env, o), MA_TOT) })
+await t('nhận người góp: chỉ mã CHỈ dùng AI, cất đã mã hóa', async () => {
+  assert.match((await gop({ ten: 'An', token: MA_NHIEU })).loi, /nhiều quyền/)
+  assert.match((await gop({ ten: '', token: MA_TOT })).loi, /tên/)
+  assert.match((await gop({ ten: 'An', token: 'ngan' })).loi, /dạng/)
+  const r = await gop({ ten: 'An <b>', token: MA_TOT }); assert.ok(r.ok); assert.equal(r.ten, 'An b')
+  assert.ok((await gop({ ten: 'Bình', token: MA_HET })).ok)
+  const luu = kv.get('gop:ds'); assert.ok(!luu.includes(MA_TOT) && !luu.includes(MA_HET), 'mã khóa lưu chữ thường')
+})
+await t('cron dùng AI người góp, gom thành một bài, ghi công lên bảng vinh danh', async () => {
+  // thầy chính đã hết hạn mức (bài trước) → chỉ người góp dạy
+  AI_CAU.push('Voi là thú.', 'Hổ có vằn.')
+  const truoc = JSON.parse(kv.get('tt')).seq, n0 = goiGop
+  const r = await chayCron(env, 3, fetchGia)
+  assert.equal(r.gop, 2); assert.ok(goiGop > n0, 'không gọi AI người góp')
+  const tt = JSON.parse(kv.get('tt')); assert.equal(tt.seq, truoc + 1, 'phải gom thành MỘT bài')
+  const b = JSON.parse(kv.get('bai:' + String(tt.seq).padStart(9, '0')))
+  assert.deepEqual(b.cau, ['Voi là thú.', 'Hổ có vằn.']); assert.deepEqual(b.gop, ['An b'])
+  const v = await (await goi('/vinh-danh')).json()
+  assert.equal(v.ds[0].ten, 'An b'); assert.equal(v.ds[0].cau, 2); assert.equal(v.ds[0].hom_nay, 2)
+  assert.equal(v.ds[1].ten, 'Bình'); assert.equal(v.ds[1].nghi, true)
+  assert.ok(!JSON.stringify(v).includes(ACC_A) && !JSON.stringify(v).includes('khoa'), 'lộ tài khoản / mã')
+})
+await t('người góp xóa mã khóa = thôi góp, vẫn còn tên trên bảng', async () => {
+  thuHoi = true
+  await chayCron(env, 3, fetchGia)
+  const c = JSON.parse(kv.get('gop:ds')).find((x) => x.ten === 'An b')
+  assert.equal(c.tat, true); assert.ok(!c.khoa)
+  const v = await (await goi('/vinh-danh')).json(); assert.equal(v.ds[0].dang_gop, false); assert.equal(v.ds[0].cau, 2)
+  const r = await chayCron(env, 3, fetchGia); assert.equal(r.bo_qua, 'het_han_muc')
+})
+console.log(`Xong: ${ok} bài đạt`)

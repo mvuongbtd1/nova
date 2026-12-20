@@ -1,0 +1,81 @@
+// NOVA – học từ thầy AI (Worker nova-thay, tài khoản Cloudflare riêng). Thầy CHỈ dạy NOVA, không trả lời người dùng.
+// Mỗi câu thầy dạy đã được HAI AI đồng ý (AI soạn + AI chấm) → ghi là hai nguồn độc lập 'thay:gpt' và 'thay:gemma'
+// (mỗi nguồn bằng chứng 2 → c = 0,8, hai nguồn → "đã xác minh").
+// Chế độ "Đang huấn luyện" (mặc định bật): thầy nói khác điều đã biết thì theo thầy. Tắt: theo điều chủ dạy.
+import { phanTich } from './ngon-ngu.js'
+import { hocCau } from './hoc.js'
+
+export const THAY_URL = 'https://nova-thay.nguyenkhoibtd.workers.dev'
+export const NGUON_THAY = [{ k: 'thay', ten: 'gpt' }, { k: 'thay', ten: 'gemma' }]
+
+// Câu hỏi gửi thầy: câu chủ hỏi mà NOVA chưa trả lời được + câu NOVA đang thắc mắc (dạng có/không hoặc cần gõ).
+export function cauHoiChoThay(kho) {
+  const ra = new Set()
+  for (const c of kho.tatCa('ch:')) if (!c.xong && /\?\s*$/.test(c.cau)) ra.add(c.cau.trim())
+  for (const q of kho.tatCa('tm:')) if (q.tt === 'cho' && !q.ch && (q.kieu === 'co_khong' || q.kieu === 'go') && /\?\s*$/.test(q.cau)) ra.add(q.cau.trim())
+  return [...ra].slice(0, 50)
+}
+
+const NGUON_CHU = new Set(['chu', 'chu_xn'])
+// Học một bài thầy gửi. Trả về số liệu { moi, them, da_biet, mau_thuan, theo_thay, theo_chu, tra_loi, khong_hieu }.
+export function hocBai(kho, bai, huanLuyen = kho.cauHinh('huan_luyen', true)) {
+  const kq = { moi: 0, them: 0, da_biet: 0, mau_thuan: 0, theo_thay: 0, theo_chu: 0, tra_loi: 0, khong_hieu: 0 }
+  kho.giaoDich(`Thầy AI dạy: ${bai.chu_de || ''} (bài ${bai.seq})`, () => {
+    const ds = [...(bai.cau || []).map((c) => [c, null]), ...(bai.tra_loi || []).flatMap((t) => (t.cau || []).map((c) => [c, t.hoi]))]
+    const moiP = []
+    for (const [cau] of ds) {
+      const pt = phanTich(cau, (t) => kho.biet(t))
+      if (pt.kieu !== 'day' && pt.kieu !== 'ten_khac') { kq.khong_hieu++; continue }
+      if (pt.kieu === 'ten_khac') { const r = hocCau(kho, pt, { ...NGUON_THAY[0], cau }); r.ket === 'da_biet' ? kq.da_biet++ : kq.moi++; continue }
+      const r1 = hocCau(kho, pt, { ...NGUON_THAY[0], cau })
+      const r2 = hocCau(kho, pt, { ...NGUON_THAY[1], cau })
+      if (r1.ket === 'moi' || r1.ket === 'mau_thuan') kq.moi++
+      else if (r1.ket === 'them_bang_chung' || r2.ket === 'them_bang_chung') kq.them++
+      else kq.da_biet++
+      if (r1.ket === 'mau_thuan') moiP.push(r1.p.id)
+    }
+    // Mâu thuẫn: đang huấn luyện thì theo thầy; tắt huấn luyện thì theo bên chủ dạy (bên khác không phải chủ thì để chủ chọn).
+    for (const id of moiP) for (const x of kho.mauThuanCua(id)) {
+      kq.mau_thuan++
+      const ben = x.a === id ? x.b : x.a
+      if (huanLuyen) { kho.chonBen(x.id, id); kq.theo_thay++ }
+      else if ((kho.md(ben)?.nguon || []).some((n) => NGUON_CHU.has(n.k))) { kho.chonBen(x.id, ben); kq.theo_chu++ }
+    }
+    // Đánh dấu câu hỏi đã được thầy trả lời.
+    for (const t of bai.tra_loi || []) {
+      if (!(t.cau || []).length) continue
+      let co = false
+      for (const c of kho.tatCa('ch:')) if (!c.xong && c.cau.trim() === t.hoi) { kho.dat('ch:' + c.id, { ...c, xong: true, thay: true }, 'câu chưa trả lời', 'thầy AI đã trả lời', 'thay'); co = true }
+      for (const q of kho.tatCa('tm:')) if (q.tt === 'cho' && q.cau.trim() === t.hoi) { kho.dat('tm:' + q.id, { ...q, tt: 'da_tra_loi', tra_loi: 'thay' }, 'thắc mắc', 'thầy AI trả lời', 'thay'); co = true }
+      if (co) kq.tra_loi++
+    }
+    kho.datCauHinh('thay_tu', Math.max(kho.cauHinh('thay_tu', 0), bai.seq || 0))
+  })
+  return kq
+}
+
+// Ngày theo giờ máy (yyyy-mm-dd).
+export const ngayMay = (t) => { const d = new Date(t); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}` }
+const NHOM_NGUON = (ai) => (ai === 'thay' ? 'thay' : ai === 'chu' || ai === 'chu_xn' ? 'chu' : ai === 'nova' || ai === 'suy' ? 'nova' : ai === 'goi' ? 'goi' : 'khac')
+
+// Báo cáo học tập đọc thẳng từ nhật ký: mỗi ngày bao nhiêu câu mới theo nguồn, bao nhiêu thắc mắc được giải.
+export function baoCaoHoc(kho, soNgay = 7, ngayXem = null, bay = kho.gio()) {
+  const ngay = {}
+  const mo = (d) => (ngay[d] ||= { thay: 0, chu: 0, nova: 0, goi: 0, khac: 0, giai_thay: 0, giai_chu: 0 })
+  const tu = ngayMay(bay - (soNgay - 1) * 86400e3)
+  const xem = ngayXem || ngayMay(bay)
+  const cauNgay = []
+  for (const d of kho.nk) {
+    const dn = ngayMay(d.luc)
+    if (dn < tu && dn !== xem) continue
+    if (d.k.startsWith('md:') && d.viec === 'tạo' && d.sau) {
+      const n = NHOM_NGUON(d.ai)
+      if (dn >= tu) mo(dn)[n]++
+      if (dn === xem && n !== 'goi') cauNgay.push({ cau: d.sau.cau || d.ly_do || '', nguon: n, luc: d.luc })
+    } else if (d.k.startsWith('tm:') && d.sau?.tt === 'da_tra_loi' && d.truoc?.tt === 'cho' && dn >= tu) mo(dn)[d.sau.tra_loi === 'thay' ? 'giai_thay' : 'giai_chu']++
+    else if (d.k.startsWith('ch:') && d.sau?.xong && !d.truoc?.xong && dn >= tu) mo(dn)[d.ai === 'thay' ? 'giai_thay' : 'giai_chu']++
+  }
+  const ds = []
+  for (let i = soNgay - 1; i >= 0; i--) { const d = ngayMay(bay - i * 86400e3); ds.push({ ngay: d, ...(ngay[d] || mo(d)) }) }
+  return { ngay: ds, xem, cau: cauNgay.slice(-300).reverse(), tong: kho.menhDe().filter((p) => p.tt !== 'bi_bac_bo').length }
+}

@@ -1,0 +1,192 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>NOVA</title>
+<meta name="description" content="NOVA – trí tuệ biểu tượng tự học, chạy hoàn toàn trên máy, không mạng nơ-ron.">
+<meta name="theme-color" content="#3730a3">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<style>
+  :root { --nen: #f5f6fb; --the: #fff; --chu: #1c1d2b; --mo: #6b6f85; --vien: #e3e5ef; --chinh: #3730a3; --nhat: #eef0ff;
+    --tot: #157347; --canh: #a15c00; --xau: #b42318; }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; }
+  body { font: 15px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; background: var(--nen); color: var(--chu);
+    display: flex; flex-direction: column; }
+  header { background: var(--chinh); color: #fff; padding: 10px 14px; display: flex; align-items: center; gap: 10px; }
+  header b { font-size: 18px; letter-spacing: .5px; }
+  header small { opacity: .8; font-size: 12px; flex: 1; min-width: 0; }
+  #chepLink { font: inherit; font-size: 12px; border: 1px solid rgba(255,255,255,.5); background: rgba(255,255,255,.12); color: #fff; border-radius: 14px; padding: 4px 10px; white-space: nowrap; }
+  main { flex: 1; overflow: auto; -webkit-overflow-scrolling: touch; }
+  .trang { display: none; padding: 12px; max-width: 720px; margin: 0 auto; }
+  .trang.hien { display: block; }
+  nav { display: flex; background: var(--the); border-top: 1px solid var(--vien); padding-bottom: env(safe-area-inset-bottom); }
+  nav button { flex: 1; border: 0; background: none; padding: 8px 2px 7px; font-size: 12px; color: var(--mo); position: relative; }
+  nav button span { display: block; font-size: 20px; line-height: 1.1; }
+  nav button.hien { color: var(--chinh); font-weight: 600; }
+  .cham { position: absolute; top: 3px; left: 55%; background: var(--xau); color: #fff; border-radius: 9px; font-size: 10px;
+    padding: 0 5px; min-width: 16px; line-height: 16px; display: none; }
+  /* Trò chuyện */
+  #dong { display: flex; flex-direction: column; gap: 8px; padding-bottom: 8px; }
+  .bong { padding: 8px 11px; border-radius: 12px; max-width: 88%; white-space: pre-wrap; word-wrap: break-word; }
+  .toi { align-self: flex-end; background: var(--chinh); color: #fff; border-bottom-right-radius: 4px; }
+  .nova { align-self: flex-start; background: var(--the); border: 1px solid var(--vien); border-bottom-left-radius: 4px; }
+  .nova .nhan { font-size: 11px; color: var(--mo); margin-top: 4px; }
+  .nova .ly { margin-top: 6px; font-size: 13px; color: var(--mo); border-left: 3px solid var(--vien); padding-left: 8px; display: none; }
+  .nova.mo-ly .ly { display: block; }
+  .lien { background: none; border: 0; color: var(--chinh); padding: 4px 0 0; font-size: 13px; text-decoration: underline; margin-right: 12px; }
+    .vd-hang { display: flex; justify-content: space-between; gap: 8px; padding: 4px 0; border-bottom: 1px solid var(--vien); font-size: 14px; color: var(--chu); } .vd-hang:last-child { border: 0; }
+  .tt-da_xac_minh, .tt-tinh { color: var(--tot); } .tt-chua_chac { color: var(--canh); } .tt-gia_thuyet, .tt-mau_thuan { color: var(--xau); }
+  #o-go { position: sticky; bottom: 0; background: var(--nen); padding: 8px 0 4px; display: flex; gap: 6px; }
+  #o-go input { flex: 1; }
+  input, textarea { font: inherit; padding: 9px 10px; border: 1px solid var(--vien); border-radius: 10px; background: var(--the); color: var(--chu); min-width: 0; }
+  .nut { font: inherit; border: 0; border-radius: 10px; padding: 9px 14px; background: var(--chinh); color: #fff; }
+  .nut.phu { background: var(--nhat); color: var(--chinh); }
+  .nut.nho { padding: 5px 10px; font-size: 13px; }
+  .hang-nut { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+  .the { background: var(--the); border: 1px solid var(--vien); border-radius: 12px; padding: 11px 12px; margin-bottom: 10px; }
+  .the h3 { margin: 0 0 6px; font-size: 15px; }
+  .mo { color: var(--mo); font-size: 13px; }
+  .goi-y { font-size: 13px; color: var(--mo); margin: 4px 0 10px; }
+  .goi-y button { background: var(--nhat); color: var(--chinh); border: 0; border-radius: 14px; padding: 4px 10px; margin: 3px 4px 0 0; font: inherit; font-size: 13px; }
+  .chon3 { display: inline-flex; border: 1px solid var(--vien); border-radius: 9px; overflow: hidden; }
+  .chon3 button { border: 0; background: var(--the); padding: 6px 11px; font: inherit; font-size: 13px; color: var(--mo); }
+  .chon3 button.hien { background: var(--chinh); color: #fff; }
+  .ds-md div { padding: 6px 0; border-bottom: 1px solid var(--vien); font-size: 14px; }
+  .ds-md div:last-child { border: 0; }
+  table { width: 100%; border-collapse: collapse; font-size: 13px; }
+  td { padding: 6px 4px; border-bottom: 1px solid var(--vien); vertical-align: top; }
+  .dat { color: var(--tot); } .truot { color: var(--xau); } .may { color: var(--mo); }
+  details summary { cursor: pointer; color: var(--chinh); }
+  .so { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+  .so div { background: var(--nhat); border-radius: 10px; padding: 8px; text-align: center; }
+  .so b { display: block; font-size: 18px; color: var(--chinh); }
+  /* Học: màu nguồn = 3 ô đầu bảng màu đã kiểm tra mù màu (xanh dương, cam, xanh ngọc) */
+  .hoc { --nguon-thay: #257de0; --nguon-chu: #f47230; --nguon-nova: #00b894; }
+  .o-mau { display: inline-block; width: 10px; height: 10px; border-radius: 3px; margin-right: 4px; vertical-align: -1px; }
+  .chu-giai { font-size: 12px; color: var(--mo); display: flex; gap: 12px; flex-wrap: wrap; margin-top: 6px; }
+  .bieu-do { display: flex; align-items: flex-end; gap: 6px; height: 140px; border-bottom: 1px solid var(--vien); margin-top: 8px; }
+  .cot { flex: 1; display: flex; flex-direction: column; justify-content: flex-end; height: 100%; gap: 2px; position: relative; cursor: pointer; }
+  .cot i { display: block; min-height: 0; }
+  .cot i:first-child { border-radius: 4px 4px 0 0; }
+  .cot b { position: absolute; top: -2px; left: 0; right: 0; text-align: center; font-size: 11px; font-weight: 600; color: var(--chu); transform: translateY(-100%); }
+  .cot.chon { outline: 2px solid var(--nhat); outline-offset: 2px; border-radius: 4px; }
+  .nhan-ngay { display: flex; gap: 6px; font-size: 11px; color: var(--mo); text-align: center; margin-top: 3px; }
+  .nhan-ngay span { flex: 1; }
+  .thanh { height: 8px; background: var(--nhat); border-radius: 4px; overflow: hidden; margin-top: 6px; }
+  .thanh i { display: block; height: 100%; background: var(--chinh); border-radius: 4px; }
+  .keoMoi { position: fixed; left: 50%; top: calc(6px + env(safe-area-inset-top)); transform: translate(-50%, 0); z-index: 99; background: #fff;
+    color: var(--chinh); border-radius: 99px; padding: 5px 14px; font-size: 13px; font-weight: 700; box-shadow: 0 3px 12px rgba(0,0,0,.18); display: none; pointer-events: none; }
+  .keoMoi.hien { display: block; }
+  .hang-cd { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-top: 8px; font-size: 14px; }
+</style>
+</head>
+<body>
+<header><b>NOVA</b><small id="trangThai">đang mở bộ não…</small><button id="chepLink" title="Chép link NOVA để gửi cho người khác">📋 Chép link</button></header>
+<main>
+  <section class="trang hien" id="t-chat">
+    <div class="goi-y">Dạy bằng câu mẫu, hỏi bằng câu có dấu chấm hỏi. Bấm để thử:
+      <div id="mau-nhanh"></div>
+    </div>
+    <div id="dong"></div>
+    <form id="o-go" autocomplete="off">
+      <input id="cau" placeholder="Ví dụ: Sẻ có bay không?" enterkeyhint="send">
+      <button class="nut">Gửi</button>
+    </form>
+  </section>
+
+  <section class="trang" id="t-thac">
+    <div class="the">
+      <h3>NOVA đang thắc mắc</h3>
+      <div class="mo">NOVA tự nghĩ ra khi rảnh. Không bắt buộc trả lời; câu bạn trả lời được ghi như một lần dạy, hoàn tác được.</div>
+      <div style="margin-top:8px">Tò mò: <span class="chon3" id="cheDo"><button data-v="bat">Bật</button><button data-v="sac">Chỉ khi sạc</button><button data-v="tat">Tắt</button></span></div>
+      <div class="mo" id="ttNgam" style="margin-top:6px"></div>
+    </div>
+    <div id="ds-thac"></div>
+    <details class="the"><summary>Kho ý tưởng của NOVA</summary><div id="ds-y" class="ds-md mo" style="margin-top:6px"></div></details>
+  </section>
+
+  <section class="trang" id="t-kho">
+    <div class="the"><div class="so" id="soLieu"></div><div class="mo" id="benVung" style="margin-top:8px"></div></div>
+    <div class="the">
+      <h3>Tìm trong kho</h3>
+      <input id="tim" placeholder="Gõ tên, ví dụ: chim" style="width:100%">
+      <div id="kq-tim" class="ds-md" style="margin-top:6px"></div>
+    </div>
+    <div class="the"><h3>Hoàn tác</h3><div id="ds-hoan" class="ds-md"></div></div>
+    <div class="the">
+      <h3>Điểm lưu</h3>
+      <div style="display:flex;gap:6px"><input id="tenDl" placeholder="Tên điểm lưu" style="flex:1"><button class="nut nho" id="datDl">Đặt</button></div>
+      <div id="ds-dl" class="ds-md" style="margin-top:6px"></div>
+    </div>
+    <div class="the">
+      <h3>Chuyển máy</h3>
+      <div class="mo">Xuất bộ não ra tệp .nova rồi nhập ở máy khác.</div>
+      <div class="hang-nut"><button class="nut nho" id="xuat">Xuất tệp .nova</button><button class="nut nho phu" id="nhapNut">Nhập tệp .nova</button></div>
+      <div class="mo" style="margin-top:8px">Kho trên mây: bộ não đã học sẵn mọi bài thầy AI (máy mới mở link tự tải). Tải về đây thì mất phần bạn tự dạy.</div>
+      <div class="hang-nut"><button class="nut nho phu" id="taiMay">Tải não mới từ mây</button></div>
+      <input type="file" id="nhap" accept=".nova,application/json" hidden>
+    </div>
+    <details class="the"><summary>Các mẫu câu NOVA hiểu</summary><div id="ds-mau" class="mo" style="margin-top:6px"></div></details>
+  </section>
+
+  <section class="trang hoc" id="t-hoc">
+    <div class="the">
+      <h3>Hôm nay NOVA học được</h3>
+      <div class="so" id="hocHomNay"></div>
+      <div class="mo" id="hocThem" style="margin-top:8px"></div>
+    </div>
+    <div class="the">
+      <h3>🏆 Bảng vinh danh: người góp AI</h3>
+      <div id="vinhDanh" class="mo">Đang tải…</div>
+      <a class="nut nho" href="gop.html" style="display:inline-block;margin-top:8px;text-decoration:none">🤝 Góp AI cho NOVA</a>
+    </div>
+    <div class="the">
+      <h3>7 ngày qua</h3>
+      <div class="bieu-do" id="bieuDo"></div>
+      <div class="nhan-ngay" id="nhanNgay"></div>
+      <div class="chu-giai"><span><i class="o-mau" style="background:var(--nguon-thay)"></i>Thầy AI</span><span><i class="o-mau" style="background:var(--nguon-chu)"></i>Bạn dạy</span><span><i class="o-mau" style="background:var(--nguon-nova)"></i>NOVA tự suy ra</span></div>
+    </div>
+    <div class="the">
+      <h3>Hạn mức AI hôm nay (miễn phí)</h3>
+      <div class="thanh"><i id="thanhHm" style="width:0"></i></div>
+      <div class="mo" id="chuHm" style="margin-top:4px"></div>
+    </div>
+    <div class="the">
+      <h3 id="tdCau">Câu mới</h3>
+      <div class="mo">Bấm vào cột của một ngày để xem câu của ngày đó.</div>
+      <div id="dsCauHoc" class="ds-md" style="margin-top:6px"></div>
+    </div>
+    <div class="the">
+      <h3>Thầy AI</h3>
+      <div class="mo">Thầy AI chỉ dạy NOVA, không trả lời bạn. Mỗi câu thầy dạy phải được hai AI cùng đồng ý. Kéo trang này xuống để học ngay.</div>
+      <div class="hang-cd">Học từ thầy AI <span class="chon3" id="cdThay"><button data-v="1">Bật</button><button data-v="0">Tắt</button></span></div>
+      <div class="hang-cd">Đang huấn luyện (khác ý thì theo thầy) <span class="chon3" id="cdHuan"><button data-v="1">Bật</button><button data-v="0">Tắt</button></span></div>
+      <div class="hang-cd">Nhờ AI đoán ý câu nói tự nhiên (khi có mạng) <span class="chon3" id="cdDoan"><button data-v="1">Bật</button><button data-v="0">Tắt</button></span></div>
+      <div class="mo" style="margin-top:4px">NOVA không hiểu câu bạn gõ thì đoán ý: trước hết so chữ ngay trên máy; chưa ra mới gửi riêng câu đó lên AI so nghĩa. Đoán xong luôn hỏi lại “Ý bạn là …?”, bạn bấm Đúng mới tính.</div>
+      <div class="mo" id="lanHoc" style="margin-top:8px"></div>
+    </div>
+  </section>
+
+  <section class="trang" id="t-lab">
+    <div class="the">
+      <h3>NOVA Lab</h3>
+      <div class="mo">Bài thử tự chấm của giai đoạn 1–4, chạy ngay trên máy này với kho thử riêng (không đụng bộ não của bạn).</div>
+      <div class="hang-nut"><button class="nut" id="chayLab">Chạy bài thử</button></div>
+    </div>
+    <div id="kq-lab"></div>
+  </section>
+</main>
+<nav>
+  <button data-t="t-chat" class="hien"><span>💬</span>Trò chuyện</button>
+  <button data-t="t-thac"><span>❓</span>Thắc mắc<i class="cham" id="chamThac"></i></button>
+  <button data-t="t-hoc"><span>📈</span>Học</button>
+  <button data-t="t-kho"><span>📚</span>Kho</button>
+  <button data-t="t-lab"><span>🧪</span>Lab</button>
+</nav>
+<script type="module" src="app.js"></script>
+<script>if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {})</script>
+</body>
+</html>

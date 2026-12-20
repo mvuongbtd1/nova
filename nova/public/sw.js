@@ -1,0 +1,25 @@
+// Service worker NOVA: cài ra màn hình và chạy được khi mất mạng (bộ não nằm trên máy).
+// Có mạng thì lấy bản mới nhất, mất mạng thì dùng bản đã giữ.
+'use strict'
+const KHO = 'nova-v10'
+const TEP = ['./', 'index.html', 'app.js', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png',
+  'loi/chan-tri.js', 'loi/ngon-ngu.js', 'loi/kho.js', 'loi/suy-luan.js', 'loi/to-mo.js', 'loi/lab.js', 'loi/luu.js', 'loi/goi-goc.js', 'loi/dong-co.js', 'loi/giao-tiep.js', 'loi/hoc.js', 'loi/thay-ai.js', 'loi/doan-y.js', 'loi/tinh-toan.js', 'gop.html', 'worker.js']
+self.addEventListener('install', (e) => { e.waitUntil(caches.open(KHO).then((c) => c.addAll(TEP)).catch(() => {})); self.skipWaiting() })
+self.addEventListener('activate', (e) => e.waitUntil((async () => {
+  for (const k of await caches.keys()) if (k !== KHO) await caches.delete(k)
+  await self.clients.claim()
+})()))
+self.addEventListener('fetch', (e) => {
+  const u = new URL(e.request.url)
+  // /may/: kho trên mây (bộ não lớn), không giữ trong bộ nhớ đệm.
+  if (e.request.method !== 'GET' || u.origin !== location.origin || u.pathname.startsWith('/may/')) return
+  e.respondWith((async () => {
+    try {
+      const r = await fetch(e.request, { cache: 'no-store' })
+      if (r.ok) { const c = await caches.open(KHO); c.put(e.request, r.clone()).catch(() => {}) }
+      return r
+    } catch (er) {
+      return (await caches.match(e.request, { ignoreSearch: true })) || (await caches.match('./')) || Response.error()
+    }
+  })())
+})

@@ -1,0 +1,7 @@
+{
+  "name": "nova-thay",
+  "private": true,
+  "type": "module",
+  "scripts": { "test": "node test/kiem-thu.mjs" },
+  "devDependencies": { "wrangler": "4.150.0" }
+}

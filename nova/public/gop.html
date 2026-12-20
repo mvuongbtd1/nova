@@ -1,0 +1,105 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Góp AI cho NOVA</title>
+<style>
+  :root { --nen: #f4f5fb; --the: #fff; --chu: #1d1f2b; --mo: #646a80; --vien: #e2e4ee; --chinh: #3a2fa3; --tot: #00875a; --xau: #c62828; }
+  @media (prefers-color-scheme: dark) { :root { --nen: #14151c; --the: #1e2030; --chu: #e9eaf2; --mo: #9aa0b8; --vien: #2e3146; --chinh: #8c82ff; --tot: #3ddc97; --xau: #ff6b6b; } }
+  * { box-sizing: border-box; }
+  body { margin: 0; font: 15px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; background: var(--nen); color: var(--chu); }
+  main { max-width: 640px; margin: 0 auto; padding: 14px 14px 40px; }
+  h1 { font-size: 20px; margin: 4px 0 6px; } h2 { font-size: 16px; margin: 0 0 6px; }
+  .the { background: var(--the); border: 1px solid var(--vien); border-radius: 12px; padding: 12px; margin-bottom: 12px; }
+  .mo { color: var(--mo); font-size: 13px; }
+  ol { margin: 4px 0; padding-left: 22px; } li { margin: 4px 0; }
+  label { display: block; font-size: 13px; color: var(--mo); margin: 8px 0 3px; }
+  input { width: 100%; font: inherit; padding: 9px 10px; border-radius: 10px; border: 1px solid var(--vien); background: var(--nen); color: var(--chu); }
+  button { font: inherit; border: 0; border-radius: 10px; padding: 10px 16px; background: var(--chinh); color: #fff; margin-top: 10px; width: 100%; }
+  button:disabled { opacity: .6; }
+  a { color: var(--chinh); }
+  #bao { margin-top: 8px; font-size: 14px; } .ok { color: var(--tot); } .loi { color: var(--xau); }
+  .hang { display: flex; justify-content: space-between; gap: 8px; padding: 5px 0; border-bottom: 1px solid var(--vien); font-size: 14px; } .hang:last-child { border: 0; }
+  details summary { cursor: pointer; color: var(--chinh); font-size: 14px; }
+</style>
+</head>
+<body>
+<main>
+  <a href="/">← Về NOVA</a>
+  <h1>🤝 Góp AI cho NOVA</h1>
+  <div class="the">
+    NOVA học bằng thầy AI miễn phí của Cloudflare. Mỗi tài khoản Cloudflare miễn phí được dùng AI khoảng <b>2.000 câu bài học mỗi ngày</b>. Bạn cho NOVA mượn phần miễn phí đó, NOVA sẽ học nhanh hơn.
+    <ul class="mo" style="padding-left:18px;margin:6px 0 0">
+      <li><b>Không tốn tiền</b>: tài khoản miễn phí, không cần thẻ. Hết phần miễn phí trong ngày thì AI tự dừng, không bị tính tiền.</li>
+      <li><b>Bạn không dạy chữ nào</b>: thầy chính của NOVA ra đề, AI của bạn soạn bài, rồi 2 AI kiểm tra mới cho vào não NOVA. Bạn chỉ góp “sức AI”.</li>
+      <li><b>An toàn</b>: mã khóa chỉ có quyền chạy AI (mã có quyền khác sẽ bị từ chối), được mã hóa khi cất. Muốn thôi góp: xóa mã đó trong Cloudflare là xong.</li>
+      <li>Tên bạn hiện trên <b>bảng vinh danh</b> cùng số câu đã góp.</li>
+    </ul>
+  </div>
+
+  <div class="the">
+    <h2>Cách lấy mã khóa (làm trên điện thoại được)</h2>
+    <ol>
+      <li>Mở <a href="https://dash.cloudflare.com/sign-up" target="_blank" rel="noopener">dash.cloudflare.com</a>, đăng ký miễn phí bằng email rồi bấm link xác nhận trong email.</li>
+      <li>Trong trang Cloudflare, bấm menu ☰ → <b>AI</b> → <b>Workers AI</b>.</li>
+      <li>Bấm <b>Use REST API</b> → <b>Create a Workers AI API Token</b> → <b>Create API Token</b>.</li>
+      <li>Bấm <b>Copy</b> để chép mã (mã chỉ hiện một lần).</li>
+      <li>Quay lại trang này: ghi tên, dán mã, bấm <b>Góp AI</b>.</li>
+    </ol>
+    <details>
+      <summary>Không thấy nút trên? Tạo mã kiểu khác</summary>
+      <ol class="mo">
+        <li>Mở <a href="https://dash.cloudflare.com/profile/api-tokens" target="_blank" rel="noopener">dash.cloudflare.com/profile/api-tokens</a> → <b>Create Token</b> → dòng <b>Create Custom Token</b> bấm <b>Get started</b>.</li>
+        <li>Token name: <b>nova</b>. Permissions: chọn <b>Account</b> → <b>Workers AI</b> → <b>Edit</b> (thêm một dòng <b>Workers AI</b> → <b>Read</b> nếu có). KHÔNG thêm quyền khác.</li>
+        <li>Account Resources: <b>Include</b> → tài khoản của bạn → <b>Continue to summary</b> → <b>Create Token</b> → <b>Copy</b>.</li>
+      </ol>
+    </details>
+    <div class="mo" style="margin-top:6px">Tên nút trên Cloudflare có thể hơi khác một chút tùy lúc.</div>
+  </div>
+
+  <div class="the">
+    <h2>Góp AI</h2>
+    <label for="ten">Tên của bạn (hiện trên bảng vinh danh)</label>
+    <input id="ten" maxlength="30" placeholder="Ví dụ: Minh Anh" autocomplete="nickname">
+    <label for="token">Mã khóa Cloudflare</label>
+    <input id="token" placeholder="Dán mã vừa chép" autocomplete="off" spellcheck="false">
+    <div id="oAcc" hidden>
+      <label for="acc">Account ID (32 ký tự, có trên trang Workers AI → Use REST API)</label>
+      <input id="acc" placeholder="Dán Account ID" autocomplete="off" spellcheck="false">
+    </div>
+    <button id="gui">Góp AI</button>
+    <div id="bao"></div>
+  </div>
+
+  <div class="the">
+    <h2>🏆 Bảng vinh danh</h2>
+    <div id="vd" class="mo">Đang tải…</div>
+  </div>
+</main>
+<script type="module">
+import { THAY_URL } from './loi/thay-ai.js'
+const $ = (id) => document.getElementById(id)
+const thoat = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]))
+const so = (n) => Number(n || 0).toLocaleString('vi-VN')
+async function veVD() {
+  try {
+    const v = await (await fetch(THAY_URL + '/vinh-danh')).json()
+    $('vd').classList.toggle('mo', !v.ds.length)
+    $('vd').innerHTML = v.ds.length ? v.ds.map((c, i) => `<div class="hang"><span>${['🥇', '🥈', '🥉'][i] || (i + 1) + '.'} ${thoat(c.ten)}${c.dang_gop ? '' : ' <span class="mo">(đã thôi)</span>'}</span><span>${so(c.cau)} câu${c.hom_nay ? ` <span class="mo">+${so(c.hom_nay)} hôm nay</span>` : ''}</span></div>`).join('') : 'Chưa có ai góp. Bạn là người đầu tiên nhé!'
+  } catch { $('vd').textContent = 'Không tải được (mất mạng?).' }
+}
+$('gui').addEventListener('click', async () => {
+  const bao = $('bao'); bao.className = ''; bao.textContent = 'Đang kiểm tra mã khóa…'
+  $('gui').disabled = true
+  try {
+    const r = await (await fetch(THAY_URL + '/gop', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ ten: $('ten').value, token: $('token').value, acc: $('acc').value }) })).json()
+    if (r.ok) { bao.className = 'ok'; bao.textContent = `✓ Cảm ơn ${r.ten}! Trong vòng 15 phút, AI của bạn bắt đầu soạn bài cho NOVA.`; $('token').value = ''; veVD() }
+    else { bao.className = 'loi'; bao.textContent = r.loi || 'Không góp được.'; if (r.can_acc) $('oAcc').hidden = false }
+  } catch { bao.className = 'loi'; bao.textContent = 'Không gửi được (mất mạng?).' }
+  $('gui').disabled = false
+})
+veVD()
+</script>
+</body>
+</html>

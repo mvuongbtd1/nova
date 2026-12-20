@@ -1,0 +1,13 @@
+name: Kiểm thử
+on: [push, pull_request]
+jobs:
+  kiem-thu:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - name: NOVA
+        run: cd nova && node test/kiem-thu.mjs
+      - name: Thầy AI
+        run: cd nova-thay && node test/kiem-thu.mjs

@@ -1,0 +1,13 @@
+// Worker nova-thay: thầy AI của NOVA (Cloudflare Worker).
+// Đưa lên: xem SO-TAY.md. Kiểm thử: npm test.
+{
+  "name": "nova-thay",
+  "main": "src/index.js",
+  "account_id": "<ACCOUNT_ID_CUA_BAN>",
+  "compatibility_date": "2026-10-01",
+  "workers_dev": true,
+  "ai": { "binding": "AI" },
+  "kv_namespaces": [{ "binding": "KHO", "id": "<KV_ID_CUA_BAN>" }],
+  "triggers": { "crons": ["*/15 * * * *"] },
+  "observability": { "enabled": true }
+}

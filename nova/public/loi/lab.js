@@ -1,0 +1,524 @@
+// NOVA Lab – bài thử tự chấm cho giai đoạn 1–4. Chạy trong app (thẻ Lab) và trong kiểm thử (npm test).
+// Bài nào cần máy thật (tắt tab giữa lúc ghi, đo trên điện thoại, chủ chấm) thì ghi "cần máy thật".
+import { Kho, tv } from './kho.js'
+import { phanTich } from './ngon-ngu.js'
+import { hoi } from './suy-luan.js'
+import { traLoiGiaoTiep } from './giao-tiep.js'
+import { hocBai, baoCaoHoc, cauHoiChoThay } from './thay-ai.js'
+import { ghiCauChuaBiet } from './to-mo.js'
+import { doanYA, chonTheoNghia, boDau } from './doan-y.js'
+import { tinhToan } from './tinh-toan.js'
+import { timKhoangTrong, capNhatThacMac, thacMacDangHien, traLoiThacMac, ketHop, thuNghiem, loaiSuy, loaiSuyQuanHe, chuyenPhuongPhap, GIOI_HAN, donKhoYTuong } from './to-mo.js'
+
+function ok(dk, ly) { if (!dk) throw new Error(ly || 'sai') }
+const moi = () => new Kho()
+export function day(kho, cau, nguon = { k: 'chu' }) {
+  const pt = phanTich(cau, (t) => kho.biet(t))
+  if (pt.kieu === 'ten_khac') return kho.tenKhac(pt.chinh, pt.phu)
+  if (pt.kieu !== 'day') throw new Error('không phải câu dạy: ' + cau)
+  return kho.day(pt.ve, nguon, { cau: pt.cau, dk: pt.dk, tg: pt.tg, loai: pt.loai })
+}
+export function hoiCau(kho, cau) {
+  const pt = phanTich(cau, (t) => kho.biet(t))
+  return hoi(kho, pt)
+}
+const daySo = (kho, ds, nguon) => ds.forEach((c) => day(kho, c, nguon))
+const cot = (n, tien) => Array.from({ length: n }, (_, i) => tien + ' ' + (i + 1))
+
+export const BAI = [
+  // ===== Giai đoạn 1–2 =====
+  { gd: '1–2', so: 1, ten: 'Ghi nhớ: dạy 500 câu, mở lại, hỏi lại', chay() {
+    const k = moi(); const X = cot(500, 'vật thử')
+    X.forEach((x, i) => day(k, `${x} có màu ${i % 7}.`))
+    const k2 = Kho.nhap(k.xuat())
+    let dung = 0
+    X.forEach((x, i) => { if (/^Có/.test(hoiCau(k2, `${x} có màu ${i % 7} không?`).chu)) dung++ })
+    ok(dung === 500, `đúng ${dung}/500`)
+    return `500/500 đúng sau khi mở lại`
+  } },
+  { gd: '1–2', so: 2, ten: 'Chống mất dữ liệu khi tắt tab giữa lúc ghi', may: true, ghiMay: 'chạy trên trình duyệt thật trong kiểm thử tự động (test/tat-tab.cjs: giết trình duyệt 30 lần giữa lúc ghi)' },
+  { gd: '1–2', so: 3, ten: 'Biết mình không biết: 100 câu về điều chưa dạy', chay() {
+    const k = moi(); daySo(k, ['Chim là động vật.', 'Chim có cánh.', 'Sẻ là chim.', 'Huế ở Việt Nam.'])
+    let bia = 0
+    for (let i = 0; i < 100; i++) {
+      const r = hoiCau(k, i % 2 ? `Vật lạ ${i} có cánh không?` : `Vật lạ ${i} là gì?`)
+      if (!r.chua_biet) bia++
+    }
+    ok(bia === 0, `${bia} câu bịa`)
+    return '100/100 trả lời “chưa biết”'
+  } },
+  { gd: '1–2', so: 4, ten: 'Phát hiện mâu thuẫn: 50 cặp trái nhau giữa 500 câu đúng', chay() {
+    const k = moi()
+    for (let i = 0; i < 500; i++) day(k, `Mẫu ${i} có đặc điểm ${i}.`)
+    let bat = 0
+    for (let i = 0; i < 50; i++) { const r = day(k, `Mẫu ${i * 7} không có đặc điểm ${i * 7}.`, { k: 'goi', ten: 'gói thử' }); if (r.ket === 'mau_thuan') bat++ }
+    const nham = k.tatCa('cx:').length - bat
+    ok(bat >= 48 && nham <= 2, `bắt ${bat}/50, nhầm ${nham}`)
+    return `bắt ${bat}/50, báo nhầm ${nham}`
+  } },
+  { gd: '1–2', so: 5, ten: 'Trùng lặp: dạy lại 100 câu, chỉ nguồn độc lập mới tăng bằng chứng', chay() {
+    const k = moi(); const X = cot(100, 'loài')
+    X.forEach((x) => day(k, `${x} có lông.`))
+    const n0 = k.menhDe().length
+    X.forEach((x) => day(k, `${x} có lông.`))
+    ok(k.menhDe().length === n0, 'tạo bản trùng')
+    ok(k.menhDe().every((p) => p.w.t === 4), 'cùng nguồn mà bằng chứng tăng')
+    X.forEach((x) => day(k, `${x} có lông.`, { k: 'goi', ten: 'sách' }))
+    ok(k.menhDe().length === n0 && k.menhDe().every((p) => p.w.t === 7 && p.tt === 'da_xac_minh'), 'nguồn độc lập không cộng đúng')
+    return 'không bản trùng; bằng chứng 4 → 7 khi thêm nguồn độc lập'
+  } },
+  { gd: '1–2', so: 6, ten: 'Truy nguồn: hỏi “vì sao” 50 câu', chay() {
+    const k = moi()
+    for (let i = 0; i < 50; i++) { day(k, `Giống ${i} là cây.`, { k: 'goi', ten: 'Sách TNXH 3' }) }
+    day(k, 'Cây có rễ.')
+    let dung = 0
+    for (let i = 0; i < 50; i++) { const r = hoiCau(k, `Vì sao giống ${i} có rễ?`); if (r.ly_do.some((d) => /Sách TNXH 3/.test(d)) && r.ly_do.some((d) => /bạn dạy/.test(d))) dung++ }
+    ok(dung === 50, `${dung}/50`)
+    return '50/50 đọc ra đúng nguồn'
+  } },
+  { gd: '1–2', so: 7, ten: 'Hoàn tác: nhập gói 1.000 câu rồi quay lại điểm lưu', chay() {
+    const k = moi(); daySo(k, ['Chim là động vật.', 'Sẻ là chim.'])
+    const truoc = k.anh()
+    k.datDiemLuu('trước gói')
+    const sau1 = k.anh()
+    for (let i = 0; i < 1000; i++) day(k, `Vật ${i} ở kho ${i % 10}.`, { k: 'goi', ten: 'gói lớn' })
+    k.quayVe('trước gói')
+    ok(k.anh() === sau1, 'kho khác trước khi nhập')
+    ok(truoc !== sau1, 'điểm lưu phải được ghi')
+    return 'kho giống hệt trước khi nhập'
+  } },
+  { gd: '1–2', so: 8, ten: 'Chuyển máy: xuất .nova, nhập lại', chay() {
+    const k = moi(); daySo(k, ['Chim là động vật.', 'Sẻ là chim.', 'Cá voi không là cá.', 'Thủ đô của Pháp là Pa-ri.'])
+    day(k, 'Thủ đô của Pháp là Li-ông.', { k: 'goi', ten: 'x' })
+    const k2 = Kho.nhap(k.xuat())
+    ok(k2.anh() === k.anh() && JSON.stringify(k2.nk) === JSON.stringify(k.nk), 'khác nhau')
+    let loi = ''
+    try { const o = JSON.parse(k.xuat()); o.nk[0].sau.ten = 'sửa'; Kho.nhap(JSON.stringify(o)) } catch (e) { loi = e.message }
+    ok(/hỏng/.test(loi), 'tệp bị sửa phải bị từ chối')
+    return 'mệnh đề, nhật ký, trạng thái giống hệt; tệp sửa lén bị từ chối'
+  } },
+  // ===== Giai đoạn 3 =====
+  { gd: '3', so: 1, ten: 'Suy diễn 2–5 bước', chay() {
+    const k = moi(); const L = ['bậc 1', 'bậc 2', 'bậc 3', 'bậc 4', 'bậc 5', 'bậc 6']
+    for (let i = 0; i < 5; i++) day(k, `${L[i]} là ${L[i + 1]}.`, { k: 'chu_xn' })
+    for (let n = 2; n <= 5; n++) {
+      const r = hoiCau(k, `${L[0]} có phải là ${L[n]} không?`)
+      ok(/^(Có|Có lẽ)/.test(r.chu), `${n} bước: ${r.chu}`)
+      ok(r.r.mdGoc.length === n, `${n} bước: chuỗi ${r.r.mdGoc.length}`)
+    }
+    ok(hoiCau(k, 'Bậc 6 có phải là bậc 1 không?').chua_biet, 'không được suy ngược chiều')
+    return 'chuỗi 2–5 bước đúng đáp án và đúng độ dài'
+  } },
+  { gd: '3', so: 2, ten: 'Ngoại lệ kiểu chim cánh cụt', chay() {
+    const k = moi(); daySo(k, ['Chim bay.', 'Chim cánh cụt là chim.', 'Chim cánh cụt không bay.', 'Pip là một chim cánh cụt.', 'Sẻ là chim.'])
+    const a = hoiCau(k, 'Chim cánh cụt có bay không?'), b = hoiCau(k, 'Pip có bay không?'), c = hoiCau(k, 'Sẻ có bay không?')
+    ok(/^(Không|Có lẽ không)/.test(a.chu) && a.r.luat === 'tra_truc_tiep', 'chim cánh cụt: ' + a.chu)
+    ok(/Có lẽ không/.test(b.chu), 'Pip: ' + b.chu)
+    ok(/Có lẽ có/.test(c.chu), 'sẻ: ' + c.chu)
+    ok(b.ly_do.some((d) => /trường hợp riêng/.test(d)), 'thiếu câu ngoại lệ')
+    return 'đúng 3/3 theo quy tắc ngoại lệ'
+  } },
+  { gd: '3', so: 3, ten: 'Không bịa: câu không suy ra được', chay() {
+    const k = moi(); daySo(k, ['Chim là động vật.', 'Sẻ là chim.', 'Chim có cánh.', 'Mèo là thú.'])
+    const ds = ['Mèo có cánh không?', 'Sẻ có phải là thú không?', 'Cá có cánh không?', 'Động vật có cánh không?', 'Sẻ ở đâu?']
+    for (const c of ds) ok(hoiCau(k, c).chua_biet, 'bịa: ' + c + ' → ' + hoiCau(k, c).chu)
+    return `${ds.length}/${ds.length} “chưa biết”`
+  } },
+  { gd: '3', so: 4, ten: 'Quy nạp và tương tự chỉ ra giả thuyết; quy nạp cần ≥ 3 ví dụ, không ví dụ ngược', chay() {
+    const k = moi(); daySo(k, ['Sẻ là chim.', 'Cò là chim.', 'Sẻ có mỏ.', 'Cò có mỏ.'])
+    ok(hoiCau(k, 'Chim có mỏ không?').chua_biet, '2 ví dụ đã quy nạp')
+    daySo(k, ['Đại bàng là chim.', 'Đại bàng có mỏ.'])
+    const r = hoiCau(k, 'Chim có mỏ không?')
+    ok(r.tt === 'gia_thuyet' && /đoán/.test(r.chu), '3 ví dụ: ' + r.chu)
+    daySo(k, ['Gà là chim.', 'Gà không có mỏ.'])
+    ok(hoiCau(k, 'Chim có mỏ không?').chua_biet, 'có ví dụ ngược mà vẫn quy nạp')
+    daySo(k, ['Mèo giống hổ.', 'Hổ có ria.'])
+    const t = hoiCau(k, 'Mèo có ria không?')
+    ok(t.tt === 'gia_thuyet', 'tương tự: ' + t.chu)
+    return 'quy nạp 2 ví dụ: không; 3 ví dụ: giả thuyết; có ví dụ ngược: không; tương tự: giả thuyết'
+  } },
+  { gd: '3', so: 5, ten: 'Phản thực không rò rỉ', chay() {
+    const k = moi(); daySo(k, ['Nếu trời mưa thì đường ướt.', 'Cá có vây.', 'Nếu cá không có vây thì cá bơi chậm.'])
+    const truoc = k.anh(), n = k.nk.length
+    const r = hoiCau(k, 'Nếu trời mưa thì sao?')
+    ok(/đường có ướt|đường ướt/i.test(r.chu), r.chu)
+    const r2 = hoiCau(k, 'Nếu cá không có vây thì sao?')
+    ok(/bơi chậm/.test(r2.chu) && r2.ly_do.some((d) => /Cá có vây/i.test(d)), r2.chu)
+    ok(k.anh() === truoc && k.nk.length === n, 'kho thật bị đổi')
+    ok(/^Có/.test(hoiCau(k, 'Cá có vây không?').chu), 'câu thường bị ảnh hưởng')
+    return 'kho thật không đổi một dòng'
+  } },
+  { gd: '3', so: 6, ten: 'Tính lại đúng khi mệnh đề gốc đổi', chay() {
+    const k = moi(); daySo(k, ['Sẻ là chim.', 'Chim là động vật.'])
+    ok(/^(Có|Có lẽ)/.test(hoiCau(k, 'Sẻ có phải là động vật không?').chu), 'trước')
+    const nhom = k.nhomGanDay(1)[0].nhom
+    k.hoanTacNhom(nhom)
+    ok(hoiCau(k, 'Sẻ có phải là động vật không?').chua_biet, 'sau hoàn tác vẫn còn kết luận cũ')
+    return 'kết luận phản ánh bản sửa'
+  } },
+  { gd: '3', so: 7, ten: 'Ngân sách: kho 20.000 mệnh đề, câu khó dưới 300 ms', chay() {
+    const k = moi()
+    for (let i = 0; i < 4000; i++) { day(k, `nút ${i} là nút ${Math.floor(i / 3)}.`); day(k, `nút ${i} có dấu ${i % 50}.`); day(k, `nút ${i} ở vùng ${i % 30}.`); day(k, `nút ${i} có màu ${i % 9}.`); day(k, `nút ${i} giống nút ${(i * 7) % 4000}.`) }
+    let max = 0
+    for (let i = 0; i < 30; i++) { const t0 = Date.now(); hoiCau(k, `Nút ${3999 - i} có dấu ${(i * 13) % 50} không?`); max = Math.max(max, Date.now() - t0) }
+    ok(max < 300, `chậm nhất ${max} ms`)
+    return `${k.menhDe().length} mệnh đề, chậm nhất ${max} ms (máy này; điện thoại cần đo thật)`
+  } },
+  { gd: '3', so: '7b', ten: 'Ngân sách, kho lớn gấp 5: 100.000 mệnh đề, câu khó dưới 300 ms', chay() {
+    const k = moi(), N = 20000, t0 = Date.now()
+    for (let i = 0; i < N; i++) { day(k, `nút ${i} là nút ${Math.floor(i / 3)}.`); day(k, `nút ${i} có dấu ${i % 50}.`); day(k, `nút ${i} ở vùng ${i % 30}.`); day(k, `nút ${i} có màu ${i % 9}.`); day(k, `nút ${i} giống nút ${(i * 7) % N}.`) }
+    const nap = Date.now() - t0
+    let max = 0
+    for (let i = 0; i < 30; i++) { const t = Date.now(); hoiCau(k, `Nút ${N - 1 - i * 31} có dấu ${(i * 13) % 50} không?`); max = Math.max(max, Date.now() - t) }
+    ok(k.menhDe().length === 5 * N, 'thiếu mệnh đề')
+    ok(max < 300, `chậm nhất ${max} ms`)
+    return `${k.menhDe().length} mệnh đề (dạy hết trong ${(nap / 1000).toFixed(1)} giây), câu khó chậm nhất ${max} ms`
+  } },
+  { gd: '3', so: 8, ten: 'Giải thích dễ hiểu (chủ chấm 30 chuỗi)', may: true },
+  { gd: '3', so: 9, ten: 'Theo điều kiện và giải thích ngược', chay() {
+    const k = moi(); daySo(k, ['Nếu trời mưa thì đường ướt.', 'Trời mưa.'])
+    const r = hoiCau(k, 'Đường có ướt không?')
+    ok(/Có lẽ có/.test(r.chu) && r.ly_do.some((d) => /nếu trời có mưa thì đường có ướt|nếu trời mưa thì đường ướt/i.test(d)), r.chu + ' | ' + r.ly_do[0])
+    const k2 = moi(); daySo(k2, ['Nếu trời mưa thì đường ướt.', 'Nếu tuyết tan thì đường ướt.', 'Đường ướt.'])
+    const v = hoiCau(k2, 'Vì sao đường ướt?')
+    ok(v.ly_do.length === 2 && v.ly_do.every((d) => /Có thể vì/.test(d)), v.chu + ' ' + v.ly_do.join(' / '))
+    return 'suy theo điều kiện đúng; “vì sao” liệt kê 2 giải thích có thể'
+  } },
+  { gd: '3', so: 10, ten: 'Mâu thuẫn ngang hàng: nêu cả hai bên và cho chọn', chay() {
+    const k = moi(); day(k, 'Thủ đô của Úc là Xít-ni.'); day(k, 'Thủ đô của Úc là Can-bê-ra.', { k: 'goi', ten: 'sách' })
+    const r = hoiCau(k, 'Thủ đô của Úc là gì?')
+    ok(r.tt === 'mau_thuan' && r.chon, r.chu)
+    k.chonBen(r.chon.cx, [r.chon.a, r.chon.b].find((p) => p.dt === 'can-bê-ra').id)
+    const r2 = hoiCau(k, 'Thủ đô của Úc là gì?')
+    ok(/Can-bê-ra/.test(r2.chu) && !/Xít-ni/.test(r2.chu), r2.chu)
+    return 'nêu 2 bên kèm nguồn; chọn xong chỉ còn bên đúng'
+  } },
+  // ===== Giai đoạn 4 =====
+  { gd: '4', so: 1, ten: 'Dò thiếu thuộc tính (chó, mèo, bò có 4 chân; ngựa?)', chay() {
+    const k = moi(); daySo(k, ['Chó là thú.', 'Mèo là thú.', 'Bò là thú.', 'Ngựa là thú.', 'Chó có 4 chân.', 'Mèo có 4 chân.', 'Bò có 4 chân.'])
+    capNhatThacMac(k)
+    const ds = thacMacDangHien(k)
+    ok(ds.some((q) => q.cau === 'Ngựa có 4 chân không?'), ds.map((q) => q.cau).join(' | '))
+    return 'sinh đúng câu “Ngựa có 4 chân không?”'
+  } },
+  { gd: '4', so: 2, ten: 'Xếp hàng tò mò: câu chủ hỏi chưa trả lời được đứng đầu', chay() {
+    const k = moi(); daySo(k, ['Sao chổi có đuôi.', 'Chó là thú.', 'Mèo là thú.', 'Bò là thú.', 'Ngựa là thú.', 'Chó có 4 chân.', 'Mèo có 4 chân.', 'Bò có 4 chân.'])
+    k.dat('ch:c1', { id: 'c1', cau: 'Vì sao trời mưa?', xong: false, tao: k.gio() }, 'câu chưa trả lời', '')
+    capNhatThacMac(k)
+    const ds = thacMacDangHien(k)
+    ok(ds[0] && /Vì sao trời mưa/.test(ds[0].cau), ds.map((q) => q.cau).join(' | '))
+    return 'câu chủ hỏi đứng đầu'
+  } },
+  { gd: '4', so: 3, ten: 'Loại suy cấu trúc (mèo và hổ giống nhau, hổ ăn thịt → mèo?)', chay() {
+    const k = moi(); daySo(k, ['Mèo là thú.', 'Hổ là thú.', 'Mèo có ria.', 'Hổ có ria.', 'Mèo có móng vuốt.', 'Hổ có móng vuốt.', 'Hổ có ăn thịt.'])
+    const ds = loaiSuy(k)
+    const y = ds.find((u) => u.t.ct === 'mèo' && u.t.dt === 'ăn thịt')
+    ok(y, 'không sinh ý tưởng')
+    // độ tin theo công thức tương tự: giống = 3/4 (f), 3/4 (c); "hổ ăn thịt" (1; 0,8)
+    const mong = { f: 0.75, c: 0.75 * 0.75 * 0.8 }
+    ok(Math.abs(y.tv.f - mong.f) < 1e-9 && Math.abs(y.tv.c - mong.c) < 1e-9, JSON.stringify(y.tv))
+    return `ý tưởng “mèo có ăn thịt”, f = ${y.tv.f.toFixed(2)}, c = ${y.tv.c.toFixed(2)}`
+  } },
+  { gd: '4', so: 4, ten: 'Bác ý tưởng trái với điều đã xác minh', chay() {
+    const k = moi(); daySo(k, ['Cá là động vật.', 'Ếch là động vật.', 'Cá có vây.', 'Ếch có vây.', 'Cá có mang.', 'Ếch có mang.', 'Ếch có chân.'])
+    day(k, 'Cá không có chân.', { k: 'chu_xn' })
+    ketHop(k, { phep: 'loai_suy' })
+    ok(!k.tatCa('yt:').some((y) => y.t && y.t.ct === 'cá' && y.t.dt === 'chân'), 'ý tưởng trái điều đã xác minh vẫn vào kho ý tưởng')
+    return 'bị loại ngay, không vào kho ý tưởng'
+  } },
+  { gd: '4', so: 5, ten: 'Cách ly: ý tưởng chưa kiểm chứng không lọt vào câu trả lời', chay() {
+    const k = moi(); daySo(k, ['Mèo là thú.', 'Hổ là thú.', 'Mèo có ria.', 'Hổ có ria.', 'Mèo có móng vuốt.', 'Hổ có móng vuốt.', 'Hổ có ăn thịt.'])
+    ketHop(k, { phep: 'loai_suy' })
+    ok(k.tatCa('yt:').some((y) => y.t && y.t.ct === 'mèo'), 'chưa có ý tưởng')
+    ok(hoiCau(k, 'Mèo có ăn thịt không?').chua_biet, 'ý tưởng lọt vào câu trả lời')
+    return 'câu trả lời không dùng ý tưởng'
+  } },
+  { gd: '4', so: 6, ten: 'Ý tưởng xác nhận nhờ hệ quả: dùng được, ghi “NOVA suy ra”', chay() {
+    const k = moi(); daySo(k, ['Mèo là thú.', 'Hổ là thú.', 'Mèo có ria.', 'Hổ có ria.', 'Mèo có móng vuốt.', 'Hổ có móng vuốt.', 'Hổ có ăn thịt.', 'Mèo mướp là một mèo.', 'Mèo mướp có ăn thịt.'])
+    ketHop(k, { phep: 'loai_suy' })
+    const y = k.tatCa('yt:').find((x) => x.t && x.t.ct === 'mèo' && x.t.dt === 'ăn thịt')
+    ok(y, 'chưa có ý tưởng')
+    ok(thuNghiem(k, y.id) === 'xac_nhan', 'không xác nhận')
+    const r = hoiCau(k, 'Mèo có ăn thịt không?')
+    ok(/NOVA suy ra, chưa ai xác nhận/.test(r.chu) && r.tt === 'gia_thuyet', r.chu)
+    return r.chu
+  } },
+  { gd: '4', so: 7, ten: 'Chống tràn: ép sinh ý tưởng 250 lượt trong hơn 300 ngày', chay() {
+    const k = moi(); let gio = Date.UTC(2026, 11, 20, 8); k.gio = () => gio
+    for (let i = 0; i < 60; i++) daySo(k, [`loài ${i} là nhóm.`, `loài ${i} có a.`, `loài ${i} có b.`, `loài ${i} có riêng ${i}.`])
+    for (let n = 0; n < 1000; n++) { if (n % 3 === 0) gio += 864e5; if (n % 4) continue; ketHop(k, { phep: 'loai_suy' }); if (n % 5 === 0) capNhatThacMac(k) }
+    const yt = k.tatCa('yt:').length
+    const theoNgay = new Map(); for (const q of k.tatCa('tm:')) { const d = Math.floor(q.tao / 864e5); theoNgay.set(d, (theoNgay.get(d) || 0) + 1) }
+    const maxNgay = Math.max(0, ...theoNgay.values())
+    ok(yt <= GIOI_HAN.y_tuong, `kho ý tưởng ${yt}`)
+    ok(maxNgay <= GIOI_HAN.cau_moi_ngay + GIOI_HAN.y_moi_lan * 3, `một ngày ${maxNgay} câu`)
+    ok(thacMacDangHien(k).length <= 5, 'hiện quá 5 câu')
+    return `kho ý tưởng ${yt} ≤ 200; hiện ≤ 5 câu`
+  } },
+  { gd: '4', so: 8, ten: 'Ngân sách chạy ngầm trên điện thoại (≤ 50 ms mỗi lát, ≤ 5%)', may: true },
+  { gd: '4', so: 9, ten: 'Hoàn tác: xác nhận một ý tưởng rồi hoàn tác', chay() {
+    const k = moi(); daySo(k, ['Mèo là thú.', 'Hổ là thú.', 'Mèo có ria.', 'Hổ có ria.', 'Mèo có móng vuốt.', 'Hổ có móng vuốt.', 'Hổ có ăn thịt.'])
+    ketHop(k, { phep: 'loai_suy' })
+    const truoc = k.anh()
+    const y = k.tatCa('yt:').find((x) => x.t && x.t.ct === 'mèo')
+    thuNghiem(k, y.id)
+    const q = thacMacDangHien(k).find((x) => x.y_tuong === y.id)
+    ok(q, 'không hỏi chủ để thử ý tưởng')
+    traLoiThacMac(k, q.id, 'co')
+    ok(/^Có lẽ có|^Có/.test(hoiCau(k, 'Mèo có ăn thịt không?').chu), 'trả lời Có mà chưa học')
+    for (const g of k.nhomGanDay(2)) k.hoanTacNhom(g.nhom)
+    ok(k.anh() === truoc, 'kho không về như trước')
+    return 'kho và ý tưởng về đúng như trước'
+  } },
+  { gd: '4', so: 10, ten: 'Bỏ qua 2 lần thì thôi hỏi; câu trả lời đi vào kho như một lần dạy', chay() {
+    const k = moi(); let gio = Date.UTC(2026, 11, 20); k.gio = () => gio
+    daySo(k, ['Chó là thú.', 'Mèo là thú.', 'Bò là thú.', 'Ngựa là thú.', 'Dê là thú.', 'Chó có 4 chân.', 'Mèo có 4 chân.', 'Bò có 4 chân.'])
+    capNhatThacMac(k)
+    const q = thacMacDangHien(k).find((x) => /4 chân/.test(x.cau))
+    traLoiThacMac(k, q.id, 'bo_qua'); gio += 31 * 864e5; capNhatThacMac(k)
+    ok(thacMacDangHien(k).some((x) => x.id === q.id), 'hết 30 ngày phải hỏi lại')
+    traLoiThacMac(k, q.id, 'bo_qua'); gio += 61 * 864e5; capNhatThacMac(k)
+    ok(!thacMacDangHien(k).some((x) => x.id === q.id), 'bỏ qua 2 lần vẫn hỏi')
+    const q2 = thacMacDangHien(k).find((x) => /4 chân/.test(x.cau) && x.id !== q.id)
+    ok(q2, 'không hỏi con vật còn lại')
+    traLoiThacMac(k, q2.id, 'co')
+    const p = k.cua(q2.t.ct).find((x) => x.dt === '4 chân')
+    ok(p && p.nguon[0].k === 'chu' && tv(p).f === 1, 'câu trả lời không vào kho')
+    return 'bỏ qua 2 lần thì thôi; trả lời Có thành mệnh đề nguồn “chủ”'
+  } },
+  // ===== Phần thêm (sau giai đoạn 4) =====
+  { gd: 'thêm', so: 1, ten: 'Bộ nhớ đệm kết luận: hỏi lại dùng đệm, dạy điều mới thì không trả lời cũ', chay() {
+    const k = moi(); daySo(k, ['Chim là động vật.', 'Chim có bay.', 'Sẻ là chim.', 'Sáo là chim.'])
+    const a = hoiCau(k, 'Sẻ có bay không?').chu, t0 = k.demTrung
+    ok(hoiCau(k, 'Sẻ có bay không?').chu === a && k.demTrung === t0 + 1, 'lần hỏi thứ hai không dùng đệm')
+    day(k, 'Sẻ không bay.')
+    ok(/không/.test(hoiCau(k, 'Sẻ có bay không?').chu), 'vẫn trả lời theo kết luận cũ sau khi dạy ngoại lệ')
+    ok(/^Có lẽ có/.test(hoiCau(k, 'Sáo có bay không?').chu), 'xóa đệm nhầm chỗ')
+    day(k, 'Chim không bay.')
+    ok(!/^Có lẽ có/.test(hoiCau(k, 'Sáo có bay không?').chu), 'đệm không xóa khi loại cha đổi')
+    return 'trúng đệm khi hỏi lại; ngoại lệ mới và loại cha đổi đều làm mới câu trả lời'
+  } },
+  { gd: 'thêm', so: 2, ten: 'Tên khác: “X còn gọi là Y” gộp hai khái niệm, hoàn tác được', chay() {
+    const k = moi(); daySo(k, ['Thành phố Hồ Chí Minh ở Việt Nam.', 'Việt Nam ở châu Á.', 'Sài Gòn có chợ Bến Thành.'])
+    const truoc = k.anh()
+    const r = day(k, 'Thành phố Hồ Chí Minh còn gọi là Sài Gòn.')
+    ok(r.ket === 'gop', 'không gộp')
+    ok(/^Có/.test(hoiCau(k, 'Thành phố Hồ Chí Minh có chợ Bến Thành không?').chu), 'tên chính không nhận điều đã biết về tên khác')
+    ok(/Việt Nam/.test(hoiCau(k, 'Sài Gòn ở đâu?').chu), 'tên khác không tra được')
+    ok(/^Có/.test(hoiCau(k, 'Sài Gòn ở châu Á không?').chu), 'tên khác không suy luận được')
+    k.hoanTacNhom(k.nk.at(-1).nhom)
+    ok(k.anh() === truoc, 'hoàn tác không về như cũ')
+    return 'gộp xong hỏi bằng tên nào cũng được; hoàn tác về như cũ'
+  } },
+  { gd: 'thêm', so: 3, ten: 'Tự phát hiện hai tên có thể là một, hỏi chủ', chay() {
+    const k = moi()
+    daySo(k, ['Mèo mun là thú.', 'Mèo mun có 4 chân.', 'Mèo mun có đuôi.', 'Mun là thú.', 'Mun có 4 chân.', 'Mun có đuôi.', 'Mun có mắt xanh.',
+      'Mèo vàng là thú.', 'Mèo vàng có 4 chân.', 'Mèo vàng có đuôi.', 'Mèo vàng có lông vàng.', 'Vàng là thú.', 'Vàng có 4 chân.', 'Vàng có đuôi.', 'Vàng có lông vàng.', 'Chó là thú.', 'Chó có 4 chân.'])
+    capNhatThacMac(k)
+    const ds = thacMacDangHien(k).filter((q) => q.kieu === 'gop')
+    ok(ds.length === 1 && /vàng/i.test(ds[0].cau), 'không hỏi đúng cặp trùng (' + ds.map((q) => q.cau).join('; ') + ')')
+    traLoiThacMac(k, ds[0].id, 'khong'); capNhatThacMac(k)
+    ok(!thacMacDangHien(k).some((q) => q.kieu === 'gop'), 'trả lời Không rồi vẫn hỏi lại')
+    day(k, 'Mèo mun có mắt xanh.'); capNhatThacMac(k)
+    const q = thacMacDangHien(k).find((x) => x.kieu === 'gop')
+    ok(q, 'không hỏi cặp mun / mèo mun')
+    traLoiThacMac(k, q.id, 'co')
+    ok(k.khoaCua('mun') === k.khoaCua('mèo mun'), 'trả lời Có mà không gộp')
+    return 'hỏi “' + q.cau + '”; Không thì thôi hỏi, Có thì gộp'
+  } },
+  { gd: 'thêm', so: 4, ten: 'Trí nhớ phương pháp: “Cách V X: …”, mượn cách của loại cha hoặc vật giống', chay() {
+    const k = moi(); daySo(k, ['Cây là thực vật.', 'Cây xoài là cây.', 'Cách chăm sóc cây: tưới nước, bón phân.', 'Cam là quả.', 'Bưởi giống cam.', 'Cách bóc cam: bóc vỏ, tách múi.'])
+    const a = hoiCau(k, 'Cách chăm sóc cây là gì?')
+    ok(/tưới nước/.test(a.chu) && a.tt !== 'chua_biet', 'không nhớ cách đã dạy')
+    const b = hoiCau(k, 'Cách chăm sóc cây xoài là gì?')
+    ok(/tưới nước/.test(b.chu) && b.tt === 'chua_chac', 'không mượn cách của loại cha: ' + b.chu)
+    const c = hoiCau(k, 'Làm sao để bóc bưởi?')
+    ok(/tách múi/.test(c.chu) && c.tt === 'gia_thuyet', 'không mượn cách của vật giống: ' + c.chu)
+    ok(hoiCau(k, 'Cách tưới cam là gì?').chua_biet, 'bịa ra cách chưa ai dạy')
+    return 'cây xoài mượn của cây (chưa chắc); bưởi mượn của cam (giả thuyết)'
+  } },
+  { gd: 'thêm', so: 5, ten: 'Chuyển phương pháp thành ý tưởng, hỏi chủ, trả lời Có thì vào kho', chay() {
+    const k = moi(); daySo(k, ['Chó là thú.', 'Mèo là thú.', 'Chó có 4 chân.', 'Mèo có 4 chân.', 'Chó có lông.', 'Mèo có lông.', 'Cách chăm sóc chó: cho ăn, tắm.'])
+    const u = chuyenPhuongPhap(k)
+    ok(u.length === 1 && u[0].t.ct === 'mèo', 'không đề xuất cho mèo')
+    ketHop(k, { phep: 'chuyen_pp' })
+    const y = k.tatCa('yt:').find((x) => x.phep === 'chuyen_pp')
+    ok(thuNghiem(k, y.id) === 'cho', 'không hỏi chủ')
+    const q = thacMacDangHien(k).find((x) => x.y_tuong === y.id)
+    traLoiThacMac(k, q.id, 'co')
+    ok(/cho ăn/.test(hoiCau(k, 'Cách chăm sóc mèo là gì?').chu), 'trả lời Có mà không vào kho')
+    return 'hỏi “' + q.cau + '”'
+  } },
+  { gd: 'thêm', so: 6, ten: 'Loại suy quan hệ: thủ đô của A là B, B ở A (2 cặp mẫu) → Pa-ri ở Pháp', chay() {
+    const k = moi(); daySo(k, ['Việt Nam là một quốc gia.', 'Nhật Bản là một quốc gia.', 'Pháp là một quốc gia.', 'Thủ đô của Việt Nam là Hà Nội.', 'Hà Nội ở Việt Nam.',
+      'Thủ đô của Nhật Bản là Tô-ky-ô.', 'Tô-ky-ô ở Nhật Bản.', 'Thủ đô của Pháp là Pa-ri.', 'Huế ở Việt Nam.', 'Ai Cập ở châu Phi.', 'Cá voi ở biển.'])
+    const ra = loaiSuyQuanHe(k).map((x) => `${x.t.ct} ${x.t.qh} ${x.t.dt}`)
+    ok(ra.includes('pa-ri ở pháp'), 'không ra “Pa-ri ở Pháp”')
+    ok(ra.length === 1, 'ra ý tưởng thừa: ' + ra.join('; '))
+    return 'chỉ ra “Pa-ri ở Pháp”, không ra thủ đô của châu Phi hay biển'
+  } },
+  { gd: 'thêm', so: 7, ten: 'So sánh giả thuyết trong thế giới tạm: hệ quả trái thực tế thì xếp sau', chay() {
+    const k = moi(); daySo(k, ['Nếu trời mưa thì đường ướt.', 'Nếu trời mưa thì đất ướt.', 'Nếu tuyết tan thì đường ướt.', 'Nếu tuyết tan thì suối đầy.', 'Đất không ướt.', 'Suối đầy.'])
+    const truoc = k.anh()
+    const r = hoiCau(k, 'Vì sao đường ướt?')
+    const i1 = r.ly_do.findIndex((x) => /tuyết tan/.test(x)), i2 = r.ly_do.findIndex((x) => /Có thể vì trời mưa/.test(x))
+    ok(i1 >= 0 && i2 > i1, 'xếp hạng sai: ' + r.ly_do.join(' | '))
+    ok(r.ly_do.some((x) => /thực tế không phải/.test(x)) && r.ly_do.some((x) => /đúng là vậy/.test(x)), 'không nêu hệ quả')
+    ok(k.anh() === truoc, 'thử giả thuyết làm đổi kho thật')
+    return 'tuyết tan (suối đầy: khớp) xếp trên trời mưa (đất ướt: trái); kho không đổi'
+  } },
+  { gd: 'thêm', so: 8, ten: 'Chào hỏi, trò chuyện: hiểu câu giao tiếp thường gặp, không lẫn với tri thức', chay() {
+    const k = moi(); daySo(k, ['Chim là động vật.', 'Chim có bay.', 'Sẻ là chim.'])
+    const truoc = k.menhDe().length
+    const ngay = new Date(2026, 11, 20, 8, 5)
+    const thu = { 'Xin chào!': /^(Chào|Xin chào)/, 'chào NOVA': /^(Chào|Xin chào)/, 'Hello': /^(Chào|Xin chào)/, 'Bạn khỏe không?': /[Kk]hỏe|ổn/, 'NOVA ơi, bạn là ai?': /Mình là NOVA/,
+      'Cảm ơn bạn nhiều nhé': /Không có gì|vui/, 'Tạm biệt': /Tạm biệt|Hẹn gặp/, 'Bạn làm được gì?': /Dạy mình/, 'Mấy giờ rồi?': /8 giờ 05, chủ nhật, ngày 20 tháng 12/, 'Giỏi quá!': /Cảm ơn|Hihi|khen/, 'Tôi tên gì?': /chưa biết tên/,
+      'Chào buổi sáng': /[Bb]uổi sáng/, 'Bạn ăn cơm chưa?': /ăn/, 'Tôi mệt quá': /[Nn]ghỉ/, 'Ai tạo ra bạn?': /Claude/, 'Bạn mấy tuổi?': /tuổi/,
+      'Bạn có cần mạng không?': /mất mạng vẫn chạy/, 'Kể chuyện cười đi': /./, 'Đố vui đi': /Đáp án/, 'Chúc mừng năm mới': /năm mới/, 'Thời tiết hôm nay thế nào?': /không lên mạng/ }
+    for (const [c, r] of Object.entries(thu)) { const t = traLoiGiaoTiep(k, c, ngay); ok(t && r.test(t.chu), `“${c}” → ${t ? t.chu : 'không hiểu'}`) }
+    for (const c of ['Sẻ có bay không?', 'Chim là động vật.', 'Bạn bè là người thân.', 'Chào mào là chim.', 'Tôi có hai con mèo.', 'Không khí có ô-xi.', 'Thời tiết là trạng thái của khí quyển.', 'Mèo vui.'])
+      ok(!traLoiGiaoTiep(k, c, ngay), `câu tri thức bị coi là giao tiếp: ${c}`)
+    // Câu ghép: đáp phần chào, phần sau để hiểu như tri thức; "Không, …" chỉ là lời đệm.
+    const g = traLoiGiaoTiep(k, 'Chào NOVA, sẻ có bay không?', ngay)
+    ok(g && /hào/.test(g.chu) && g.con === 'sẻ có bay không?', 'không tách câu ghép')
+    ok(/Có lẽ có/.test(hoiCau(k, g.con).chu), 'phần sau câu ghép không hiểu được')
+    const g2 = traLoiGiaoTiep(k, 'Không, sẻ không bay.', ngay)
+    ok(g2 && g2.chu === '' && g2.con === 'sẻ không bay.', 'lời đệm “Không,” bị đáp riêng')
+    ok(/Có lẽ có/.test(hoiCau(k, 'NOVA ơi, sẻ có bay không ạ?').chu), 'không bỏ được lời gọi và từ đệm')
+    ok(k.menhDe().length === truoc, 'giao tiếp làm thêm mệnh đề')
+    return `hiểu ${Object.keys(thu).length} kiểu câu giao tiếp và câu ghép; câu tri thức vẫn đi đúng đường`
+  } },
+  { gd: 'thêm', so: 9, ten: 'Dạy NOVA cách đáp và tên của chủ; hoàn tác được', chay() {
+    const k = moi(); const truoc = k.anh()
+    const a = traLoiGiaoTiep(k, 'Tôi tên là dương.')
+    ok(/Dương/.test(a.chu), 'không nhớ tên')
+    for (let i = 0; i < 10; i++) ok(/chào Dương/i.test(traLoiGiaoTiep(k, 'Xin chào', new Date(2026, 0, 1, 9)).chu), 'chào không gọi tên')
+    ok(/Dương/.test(traLoiGiaoTiep(k, 'Bạn có nhớ tên tôi không?').chu), 'không nhắc lại được tên')
+    const b = traLoiGiaoTiep(k, 'Khi tôi nói “Chúc mừng năm mới” thì trả lời “Chúc Dương năm mới vui vẻ!”')
+    ok(/Đã nhớ/.test(b.chu), 'không dạy được câu đáp')
+    ok(traLoiGiaoTiep(k, 'chúc mừng năm mới!!').chu === 'Chúc Dương năm mới vui vẻ!', 'không đáp đúng câu đã dạy')
+    traLoiGiaoTiep(k, 'Khi tôi nói xin chào thì trả lời Chào chủ nhân!')
+    ok(traLoiGiaoTiep(k, 'Xin chào').chu === 'Chào chủ nhân!', 'câu chủ dạy không được ưu tiên hơn câu gốc')
+    const k2 = Kho.nhap(k.xuat())
+    ok(traLoiGiaoTiep(k2, 'Chúc mừng năm mới').chu === 'Chúc Dương năm mới vui vẻ!', 'xuất / nhập mất câu giao tiếp')
+    for (const g of k.nhomGanDay(3)) k.hoanTacNhom(g.nhom)
+    ok(k.anh() === truoc, 'hoàn tác không về như cũ')
+    return 'nhớ tên, đáp đúng câu đã dạy (ưu tiên hơn câu gốc), giữ khi xuất / nhập, hoàn tác về như cũ'
+  } },
+  { gd: 'thêm', so: 10, ten: 'Thầy AI: câu hai AI cùng đồng ý là “đã xác minh”, trả lời thắc mắc, học lại không cộng thêm', chay() {
+    const k = moi(); daySo(k, ['Chim có cánh.'])
+    ghiCauChuaBiet(k, 'Cá heo có mang không?')
+    ok(cauHoiChoThay(k).includes('Cá heo có mang không?'), 'không gửi câu chưa trả lời được cho thầy')
+    const bai = { seq: 1, chu_de: 'thử', cau: ['Cá heo là thú.', 'Chim có cánh.', 'Câu này không theo mẫu nào cả hết'], tra_loi: [{ hoi: 'Cá heo có mang không?', cau: ['Cá heo không có mang.'] }] }
+    const r = hocBai(k, bai)
+    ok(r.moi === 2 && r.them === 1 && r.khong_hieu === 1 && r.tra_loi === 1, 'đếm sai: ' + JSON.stringify(r))
+    const p = k.cua(k.khoaCua('cá heo')).find((x) => x.qh === 'là')
+    ok(p && p.tt === 'da_xac_minh' && p.nguon.length === 2, 'câu thầy dạy chưa là “đã xác minh”')
+    ok(/^Không/.test(hoiCau(k, 'Cá heo có mang không?').chu), 'không trả lời được câu thầy đã dạy')
+    ok(k.tatCa('ch:').every((c) => c.xong), 'câu chưa trả lời không được đánh dấu xong')
+    ok(k.cauHinh('thay_tu', 0) === 1, 'không nhớ đã học tới bài nào')
+    const n = k.nk.length; const r2 = hocBai(k, bai)
+    ok(r2.moi === 0 && r2.them === 0, 'học lại bài cũ vẫn cộng bằng chứng')
+    ok(k.nk.length - n <= 1, 'học lại bài cũ ghi thêm nhật ký')
+    return 'câu thầy dạy: 2 nguồn, đã xác minh; giải thắc mắc; học lại không cộng thêm'
+  } },
+  { gd: 'thêm', so: 11, ten: 'Đang huấn luyện: khác ý thì theo thầy; tắt huấn luyện thì theo chủ', chay() {
+    const k = moi(); day(k, 'Dơi là chim.'); day(k, 'Dơi không là thú.')
+    hocBai(k, { seq: 1, cau: ['Dơi không là chim.'] }, true)
+    const cuaDoi = () => k.menhDe().filter((x) => x.ct === k.khoaCua('dơi'))
+    const ds = cuaDoi().filter((x) => x.qh === 'là' && x.dt === k.khoaCua('chim'))
+    ok(ds.find((x) => tv(x).f < 0.5)?.tt === 'da_xac_minh' && ds.find((x) => tv(x).f > 0.5)?.tt === 'bi_bac_bo', 'đang huấn luyện mà không theo thầy')
+    hocBai(k, { seq: 2, cau: ['Dơi là thú.'] }, false)
+    const ds2 = cuaDoi().filter((x) => x.dt === k.khoaCua('thú'))
+    ok(ds2.find((x) => tv(x).f < 0.5)?.tt !== 'bi_bac_bo' && ds2.find((x) => tv(x).f > 0.5)?.tt === 'bi_bac_bo', 'tắt huấn luyện mà không theo chủ')
+    ok(/thầy AI/.test(hoiCau(k, 'Dơi có phải là chim không?').ly_do.join(' ')), '“Vì sao” không ghi nguồn thầy AI')
+    return 'huấn luyện bật → bên thầy thắng; tắt → bên chủ thắng; lý do ghi “thầy AI dạy”'
+  } },
+  { gd: 'thêm', so: 12, ten: 'Báo cáo học tập: đếm câu mới mỗi ngày theo nguồn', chay() {
+    const k = moi(); let bay = new Date(2026, 11, 18, 9).getTime(); k.gio = () => bay
+    day(k, 'Chim có cánh.'); hocBai(k, { seq: 1, cau: ['Cá heo là thú.', 'Cá mập là cá.'] })
+    bay += 86400e3; hocBai(k, { seq: 2, cau: ['Mèo là thú.'] }); day(k, 'Mèo có ria.')
+    const bc = baoCaoHoc(k, 7, null, bay)
+    const h = bc.ngay.at(-1), q = bc.ngay.at(-2)
+    ok(bc.ngay.length === 7 && h.thay === 1 && h.chu === 1 && q.thay === 2 && q.chu === 1, 'đếm sai: ' + JSON.stringify([q, h]))
+    ok(bc.cau.length === 2 && bc.cau.some((c) => c.nguon === 'thay' && /Mèo là thú/.test(c.cau)), 'danh sách câu trong ngày sai')
+    return 'đếm đúng theo ngày và nguồn, có danh sách câu từng ngày'
+  } },
+  { gd: 'thêm', so: 13, ten: 'Đoán ý câu nói tự nhiên (cách A, trên máy): sửa về mẫu, tên gõ khác kiểu, nhớ cách nói đã xác nhận', chay() {
+    const k = moi(); daySo(k, ['Cá mập là cá.', 'Cá có vây.', 'Sẻ là chim.', 'Chim có cánh.', 'Chim bay.', 'Hà Nội ở Việt Nam.', 'Cá voi là thú.', 'Thủ đô của Nhật Bản là Tô-ky-ô.', 'Tô-ky-ô ở Nhật Bản.'])
+    const cap = [['Con cá mập có cái vây hông?', 'Cá mập có vây không?'], ['Hà Nội nằm chỗ nào?', 'Hà Nội ở đâu?'], ['Sẻ bay được không', 'Sẻ có bay không?'],
+      ['Tại sao sẻ có cánh?', 'Vì sao sẻ có cánh?'], ['Cá voi là cá phải không?', 'Cá voi có phải là cá không?'], ['Mình muốn biết cá voi là con gì', 'Cá voi là gì?'], ['Cá mập sống ở đâu vậy?', 'Cá mập ở đâu?']]
+    for (const [noi, mau] of cap) { const d = doanYA(k, noi); ok(d.cau === mau && d.cach === 'A', `“${noi}” → ${JSON.stringify(d.cau)}, cần “${mau}”`) }
+    ok(doanYA(k, 'Tokyo ở đâu?', true).cau === 'Tô-ky-ô ở đâu?', 'không nhận ra Tokyo là Tô-ky-ô')
+    ok(!doanYA(k, 'Sao Hỏa ở đâu?', true).cau, 'đoán bừa tên chưa biết')
+    ok(doanYA(k, 'Cá mập có vây?').cau === 'Cá mập có vây không?', 'không ra câu kế thừa từ loại cha')
+    day(k, 'Chó có bốn chân.')
+    const lo = doanYA(k, 'Con cún có mấy chân?')
+    ok(!lo.cau && lo.ung_vien.includes('Chó có bốn chân không?'), 'cách A không được đoán chữ đồng nghĩa (cún = chó), phải để cách B so nghĩa')
+    ok(chonTheoNghia(['A?', 'B?'], [0.79, 0.5])?.ds.join() === 'A?' && chonTheoNghia(['A?', 'B?', 'C?'], [0.72, 0.7, 0.6]).ds.join() === 'A?,B?' && !chonTheoNghia(['A?'], [0.6]), 'cách B chọn sai ngưỡng')
+    k.dat('dy:' + boDau('Cá mập có mấy cái vây?'), { noi: 'Cá mập có mấy cái vây?', cau: 'Cá mập có vây không?' }, 'đoán ý', '', 'chu')
+    ok(doanYA(k, 'cá mập có mấy cái vây').cach === 'nho', 'không nhớ cách nói chủ đã xác nhận')
+    return '7 cách nói thường gặp về đúng mẫu, Tokyo = Tô-ky-ô, không đoán bừa, nhớ cách nói đã xác nhận'
+  } },
+  { gd: 'thêm', so: 14, ten: 'Tò mò hỏi hai tên gần giống (bỏ dấu giống hệt) có phải là một không', chay() {
+    const k = moi(); daySo(k, ['Tô-ky-ô ở Nhật Bản.', 'Tokyo là một thành phố.', 'Cá heo là thú.', 'Cá hồi là cá.'])
+    const g = timKhoangTrong(k).filter((x) => x.loai === 'ten_gan')
+    ok(g.length === 1 && [g[0].a, g[0].b].sort().join('|') === [k.khoaCua('Tô-ky-ô'), k.khoaCua('Tokyo')].sort().join('|'), 'không thấy / thấy sai cặp tên gần giống: ' + JSON.stringify(g))
+    capNhatThacMac(k)
+    const q = thacMacDangHien(k).find((x) => x.kieu === 'gop')
+    ok(q && /có phải là một không/.test(q.cau), 'không hỏi chủ')
+    traLoiThacMac(k, q.id, 'co')
+    ok(k.khoaCua('Tokyo') === k.khoaCua('Tô-ky-ô'), 'trả lời Có mà không gộp')
+    return 'hỏi “… có phải là một không?”; Có thì gộp; cá heo / cá hồi không bị hỏi'
+  } },
+  { gd: 'thêm', so: 15, ten: 'Kho trên mây: ảnh chụp bộ não nạp lại y hệt, học tiếp không trùng số, không hoàn tác mất ảnh chụp', chay() {
+    const k = moi(); daySo(k, ['Chim là động vật.', 'Chim có cánh.', 'Sẻ là chim.', 'Nếu trời mưa thì đường ướt.', 'Thành phố Hồ Chí Minh ở Việt Nam.', 'Thành phố Hồ Chí Minh còn gọi là Sài Gòn.'])
+    hocBai(k, { seq: 7, chu_de: 'thử', cau: ['Cá heo là thú.', 'Cá heo không có mang.'] })
+    const anh = JSON.parse(JSON.stringify(k.anhChup()))
+    const k2 = Kho.tuAnh(anh)
+    ok(k2.anh() === k.anh(), 'nạp ảnh chụp không ra bộ não y hệt')
+    ok(hoiCau(k2, 'Sẻ có cánh không?').chu === hoiCau(k, 'Sẻ có cánh không?').chu && /Việt Nam/.test(hoiCau(k2, 'Sài Gòn ở đâu?').chu), 'não nạp từ ảnh chụp trả lời khác')
+    ok(k2.cauHinh('thay_tu', 0) === 7, 'không nhớ đã học tới bài nào của thầy')
+    const truocId = new Set(k2.menhDe().map((p) => p.id))
+    day(k2, 'Cá voi là thú.')
+    const moiP = k2.menhDe().find((p) => p.cau === 'Cá voi là thú.')
+    ok(moiP && !truocId.has(moiP.id) && k2.nk.at(-1).seq > anh.seq, 'học tiếp bị trùng số với ảnh chụp')
+    ok(!k2.nhomGanDay(20).some((g) => g.nhom.startsWith('anh')) && !k2.hoanTacNhom('anh' + anh.seq), 'hoàn tác được ảnh chụp')
+    for (const g of k2.nhomGanDay(1)) k2.hoanTacNhom(g.nhom)
+    const k3 = Kho.nhap(k2.xuat())
+    ok(k3.anh() === k2.anh(), 'xuất / nhập não có ảnh chụp bị sai')
+    let loi = ''; try { const h = JSON.parse(JSON.stringify(anh)); h.S[0][1] = 'sửa'; Kho.tuAnh(h) } catch (e) { loi = e.message }
+    ok(/hỏng/.test(loi), 'không phát hiện ảnh chụp bị sửa')
+    return 'nạp lại y hệt, trả lời như cũ, học tiếp không trùng số, xuất / nhập được, ảnh chụp hỏng bị từ chối'
+  } },
+  { gd: 'thêm', so: 16, ten: 'Bộ tính toán: phép tính, số bằng chữ, phân số, đổi đơn vị, so sánh, chẵn lẻ, nguyên tố; không bắt nhầm câu tri thức', chay() {
+    const DUNG = [
+      ['15 nhân 7 bằng mấy?', '15 × 7 = 105.'], ['(3 + 5) x 2 = ?', '(3 + 5) × 2 = 16.'], ['Tính 2 + 3 * 4', '2 + 3 × 4 = 14.'],
+      ['17 chia 5', '17 : 5 = 3 (dư 2)'], ['20% của 150', '= 30.'], ['căn bậc hai của 81', '√81 = 9.'], ['căn 2', '√2 ≈ 1,414214.'],
+      ['mười lăm cộng hai mươi mốt', '15 + 21 = 36.'], ['một trăm lẻ năm trừ 5', '105 − 5 = 100.'], ['hai triệu ba trăm nghìn cộng 1', '= 2.300.001.'],
+      ['1/2 + 1/3', '1/2 + 1/3 = 5/6.'], ['2 mũ 10', '= 1.024.'], ['5 bình phương', '= 25.'], ['2,5 + 1,25', '= 3,75.'], ['1.000.000 : 4', '= 250.000.'],
+      ['0,1 + 0,2', '= 0,3.'], ['1 chia 3', '1/3 (≈ 0,333)'], ['-5 + 3', '−5 + 3 = −2.'], ['10 chia 0', 'Không chia được cho 0.'], ['căn -4', 'số âm'],
+      ['3 km bằng bao nhiêu m?', '3 km = 3.000 m.'], ['500 g bằng bao nhiêu kg', '500 g = 0,5 kg.'], ['2 giờ 30 phút bằng bao nhiêu phút', '= 150 phút.'],
+      ['1 giờ rưỡi bằng bao nhiêu phút', '= 90 phút.'], ['2 lạng bằng bao nhiêu g', '= 200 g.'], ['1 ngày có bao nhiêu giờ', '1 ngày = 24 giờ.'], ['2 kg bằng bao nhiêu m', 'khác loại đo'],
+      ['7 là số chẵn hay lẻ', '7 là số lẻ.'], ['7 có phải số chẵn không', 'Không. 7 là số lẻ.'], ['97 có phải là số nguyên tố không', 'Có.'], ['91 có phải số nguyên tố không', 'Không.'],
+      ['3/4 lớn hơn 2/3 không', 'Có. 3/4 > 2/3.'], ['12 và 21 số nào lớn hơn', '21 lớn hơn.'],
+    ]
+    for (const [c, mong] of DUNG) { const r = tinhToan(c); ok(r && r.tt === 'tinh' && r.chu.includes(mong), `“${c}” → ${r && r.chu} (mong: ${mong})`) }
+    const vs = tinhToan('2 + 3 x 4').ly_do.join('\n')
+    ok(/Nhân, chia trước/.test(vs) && /3 × 4 = 12/.test(vs) && /Nguồn:/.test(vs), 'Vì sao? không có các bước')
+    ok(/Quy đồng/.test(tinhToan('1/2 + 1/3').ly_do.join(' ')), 'phân số không quy đồng')
+    for (const c of ['Năm 1945, Việt Nam độc lập.', 'Chó có 4 chân không?', 'Hai con mèo có mấy chân?', 'Có mấy con mèo?', 'Một con chó', 'Việt Nam có bao nhiêu tỉnh?', 'Sài Gòn ở đâu?', 'Tôi có 5 quả táo', '3 km là gì', 'mấy giờ rồi', 'Xin chào!'])
+      ok(tinhToan(c) === null, `bắt nhầm câu thường “${c}”: ${JSON.stringify(tinhToan(c))}`)
+    return `${DUNG.length} phép đúng, có các bước “Vì sao?”, 11 câu thường không bị bắt nhầm`
+  } },
+]
+
+export function chayLab() {
+  const ra = []
+  for (const b of BAI) {
+    if (b.may) { ra.push({ ...b, ket: 'may', ghi: b.ghiMay || 'cần máy thật' }); continue }
+    const t0 = Date.now()
+    try { const ghi = b.chay(); ra.push({ ...b, ket: 'dat', ghi, ms: Date.now() - t0 }) } catch (e) { ra.push({ ...b, ket: 'truot', ghi: e.message, ms: Date.now() - t0 }) }
+  }
+  return ra
+}

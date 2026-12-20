@@ -1,0 +1,8 @@
+// Worker nova: app NOVA (trí tuệ biểu tượng tự học) – chỉ có tệp tĩnh trong public/, mọi suy luận chạy trên máy người dùng.
+// Đưa lên bằng .github/workflows/nova.yml. Kiểm thử: npm test. Xem SO-TAY.md.
+{
+  "name": "nova",
+  "compatibility_date": "2026-10-01",
+  "workers_dev": true,
+  "assets": { "directory": "public", "not_found_handling": "single-page-application" }
+}
