@@ -11,6 +11,10 @@ export const AI_SOAN = '@cf/openai/gpt-oss-120b'
 export const AI_CHAM = '@cf/google/gemma-4-26b-a4b-it'
 const AI_VEC = '@cf/baai/bge-m3' // tạo vector để NOVA đoán ý câu nói tự nhiên (cách B)
 export const GIOI_HAN_NEURON = 10000 // miễn phí mỗi ngày (theo giờ UTC)
+// Cloudflare có lúc báo 4006 "hết lượt" khi mới dùng ít (chủ 21/12): nghỉ 2 giờ rồi thử lại, không nghỉ cả ngày.
+const THU_LAI = 2 * 3600e3
+const hetNay = (tt, hom = ngayUTC()) => tt.het === hom && Date.now() - (tt.het_luc || 0) < THU_LAI
+const laHetNgay = (m) => /4006|daily free allocation|neurons? (?:quota|limit)/i.test(m)
 const DUNG_TOI_NAP = 9300 // chấm giáo án rẻ: vẫn chấm khi thầy đã ngừng soạn bài
 const DUNG_TOI = 8000 // chừa ~2.000 neuron cho "tai / miệng" (người dùng trò chuyện) và cho chắc
 const LO_MOI_LAN = 3 // tối đa số lô mỗi lần cron
@@ -218,8 +222,8 @@ export async function chayCron(env, gioiHanLo = LO_MOI_LAN, f = fetch) {
   if (tt.q_ngay !== hom) { tt.q_ngay = hom; tt.q_neuron = 0; tt.het = '' }
   const ds = await docGop(env)
   const chon = chonGop(ds, hom)
-  const thayHet = tt.het === hom || tt.q_neuron >= DUNG_TOI
-  const coNap = tt.het !== hom && tt.q_neuron < DUNG_TOI_NAP && !!env.KHO.list && (await env.KHO.list({ prefix: 'cho:', limit: 1 })).keys.length > 0
+  const thayHet = hetNay(tt, hom) || tt.q_neuron >= DUNG_TOI
+  const coNap = !hetNay(tt, hom) && tt.q_neuron < DUNG_TOI_NAP && !!env.KHO.list && (await env.KHO.list({ prefix: 'cho:', limit: 1 })).keys.length > 0
   if (thayHet && !chon.length && !coNap) return { bo_qua: 'het_han_muc', neuron: tt.q_neuron }
   const daHoi = new Set(tt.da_hoi)
   const hoiCho = ((await env.KHO.get('hoi', 'json')) || []).filter((h) => !daHoi.has(maCau(h.cau)))
@@ -239,7 +243,9 @@ export async function chayCron(env, gioiHanLo = LO_MOI_LAN, f = fetch) {
     try { cong(laNoi ? await motLoNoi(env, tt, dem, env.AI, { goiAI, docJSON, AI_SOAN, AI_CHAM }) : await motLo(env, tt, conHoi(), dem)) } catch (e) {
       ng.loi++; kq.push({ loi: String(e?.message || e).slice(0, 200) })
       // Hết hạn mức (hoặc AI lỗi liên tục): nghỉ tới ngày sau / lần sau.
-      if (/neuron|quota|limit|4006|capacity|daily/i.test(String(e?.message || e))) { tt.het = hom; break }
+      const m = String(e?.message || e)
+      if (laHetNgay(m)) { tt.het = hom; tt.het_luc = Date.now(); break }
+      if (/capacity|limit|429|3040|overload|timeout/i.test(m)) break // AI bận tạm thời: lần cron sau thử lại
       if (dem.neuron === truoc) break
     }
   }
@@ -320,7 +326,7 @@ async function soNghia(req, env) {
   const ds = (Array.isArray(b.ds) ? b.ds : []).map((x) => String(x || '').slice(0, 200)).slice(0, 300)
   if (!cau || !ds.length) return { diem: [] }
   const tt = await docTT(env)
-  if (tt.het === ngayUTC()) return { loi: 'het_han_muc' }
+  if (hetNay(tt)) return { loi: 'het_han_muc' }
   const tat = [cau, ...ds], vec = []
   for (let i = 0; i < tat.length; i += 100) { const r = await env.AI.run(AI_VEC, { text: tat.slice(i, i + 100) }); vec.push(...(r?.data || [])) }
   if (vec.length !== tat.length) return { loi: 'thieu_vector' }
@@ -333,7 +339,7 @@ async function taiMieng(req, env, loai) {
   if (env.GIOI_HAN) { const { success } = await env.GIOI_HAN.limit({ key: (req.headers.get('cf-connecting-ip') || 'x') + loai }); if (!success) return { loi: 'qua_nhanh' } }
   const b = await req.json().catch(() => ({}))
   const tt = await docTT(env)
-  if (tt.het === ngayUTC()) return { loi: 'het_han_muc' }
+  if (hetNay(tt)) return { loi: 'het_han_muc' }
   const cat = (x, n) => String(x || '').replace(/\s+/g, ' ').trim().slice(0, n)
   const dauVao = loai === 'tai'
     ? [{ role: 'system', content: HE_TAI }, { role: 'user', content: cat(b.cau, 200) }]
@@ -350,13 +356,15 @@ async function taiMieng(req, env, loai) {
 // Mỗi lần cron lấy tối đa NAP_MOI_LAN câu đầu hàng: lọc như câu thầy viết → gemma chấm → câu đạt thành bài
 // (nguồn "AI ngoài") trong não chung; máy nào cũng học dần qua /bai.
 const NAP_GOI_TOI_DA = 2000, NAP_MOI_LAN = 200, NAP_LO = 50
+let napDem = 0
 async function napGiaoAn(req, env) {
   if (!env.MA_CHU || req.headers.get('x-ma-chu') !== env.MA_CHU) return { loi: 'sai_ma' }
   const b = await req.json().catch(() => ({}))
   const chuDe = String(b.chu_de || '').replace(/\s+/g, ' ').trim().slice(0, 100) || 'giáo án'
   const cau = [...new Set((Array.isArray(b.cau) ? b.cau : []).map((c) => String(c || '').replace(/\s+/g, ' ').trim().slice(0, 200)).filter((c) => c.length > 3))].slice(0, NAP_GOI_TOI_DA)
   if (!cau.length) return { vao_hang: 0 }
-  await env.KHO.put('cho:' + String(Date.now()).padStart(15, '0') + ':' + Math.random().toString(36).slice(2, 6), JSON.stringify({ chu_de: chuDe, cau }), { metadata: { n: cau.length } })
+  // Cùng một mili-giây thì giữ đúng thứ tự gửi (số đếm trước phần ngẫu nhiên).
+  await env.KHO.put('cho:' + String(Date.now()).padStart(15, '0') + ':' + String(napDem++ % 1e6).padStart(6, '0') + Math.random().toString(36).slice(2, 6), JSON.stringify({ chu_de: chuDe, cau }), { metadata: { n: cau.length } })
   return { vao_hang: cau.length }
 }
 // Cron: chấm một phần hàng chờ. Trả về { nhan, loai, cho } và cộng số liệu vào ngày.
@@ -413,7 +421,7 @@ async function baoCao(env, demHang = false) {
   const daHoi = new Set(tt.da_hoi)
   const cho = ((await env.KHO.get('hoi', 'json')) || []).filter((h) => !daHoi.has(maCau(h.cau))).length
   const K = await docKhuon(env)
-  return { giao_an: { cho: tt.nap_cho || 0, loai: (tt.nap_loai || []).slice(0, 30) }, cach_noi: { hoi: K.hoi.length, dap: K.dap.length, gv: K.gv.length, chua_hieu: (tt.pv_chua || []).slice(0, 5), nguoi_cho: ((await env.KHO.get('chua', 'json')) || []).length, nguoi_sua: tt.nguoi_sua || 0 }, ngay, han_muc: { dung: Math.round(tt.q_ngay === hom ? tt.q_neuron : 0), gioi_han: GIOI_HAN_NEURON, het: tt.het === hom }, so_bai: tt.seq, chu_de_ke: CHUONG_TRINH[tt.chu_de % CHUONG_TRINH.length].join(': '), hoi_cho: cho, tong_cau: tt.biet.length }
+  return { giao_an: { cho: tt.nap_cho || 0, loai: (tt.nap_loai || []).slice(0, 30) }, cach_noi: { hoi: K.hoi.length, dap: K.dap.length, gv: K.gv.length, chua_hieu: (tt.pv_chua || []).slice(0, 5), nguoi_cho: ((await env.KHO.get('chua', 'json')) || []).length, nguoi_sua: tt.nguoi_sua || 0 }, ngay, han_muc: { dung: Math.round(tt.q_ngay === hom ? tt.q_neuron : 0), gioi_han: GIOI_HAN_NEURON, het: hetNay(tt, hom) }, so_bai: tt.seq, chu_de_ke: CHUONG_TRINH[tt.chu_de % CHUONG_TRINH.length].join(': '), hoi_cho: cho, tong_cau: tt.biet.length }
 }
 
 export default {

@@ -79,6 +79,19 @@ await t('dừng khi gần hết hạn mức', async () => {
   const n = lanSoan; const r = await chayCron(env)
   assert.equal(r.bo_qua, 'het_han_muc'); assert.equal(lanSoan, n)
 })
+await t('AI báo 4006 thì nghỉ 2 giờ rồi thử lại (không nghỉ cả ngày); AI bận tạm thời thì không nghỉ', async () => {
+  const W2 = await import('../src/index.js')
+  const kv5 = new Map(), env5 = { KHO: { async get(k, kieu) { const v = kv5.get(k); return v == null ? null : kieu === 'json' ? JSON.parse(v) : v }, async put(k, v) { kv5.set(k, v) }, async list() { return { keys: [] } } } }
+  let loi = '4006: you have used up your daily free allocation of 10,000 neurons', goi5 = 0
+  env5.AI = { async run() { goi5++; throw new Error(loi) } }
+  await W2.chayCron(env5, 1)
+  let tt = JSON.parse(kv5.get('tt')); assert.equal(tt.het, W2.ngayUTC()); assert.ok(tt.het_luc)
+  const n = goi5; assert.equal((await W2.chayCron(env5, 1)).bo_qua, 'het_han_muc'); assert.equal(goi5, n)
+  tt.het_luc = Date.now() - 3 * 3600e3; kv5.set('tt', JSON.stringify(tt))
+  loi = '3040: Capacity temporarily exceeded'
+  await W2.chayCron(env5, 1); assert.equal(goi5, n + 1, 'quá 2 giờ mà không thử lại')
+  tt = JSON.parse(kv5.get('tt')); assert.ok(Date.now() - tt.het_luc > 2 * 3600e3, 'AI bận tạm thời mà bị coi là hết lượt')
+})
 await t('/vec trả điểm giống theo nghĩa', async () => {
   const r = await (await goi('/vec', { method: 'POST', body: JSON.stringify({ cau: 'cá mập có cái vây hông', ds: ['Cá mập có vây không?', 'Chó có bốn chân không?'] }) })).json()
   assert.equal(r.diem.length, 2); assert.ok(r.diem[0] > 0.9 && r.diem[1] < 0.2)
