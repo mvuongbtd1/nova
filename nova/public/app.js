@@ -321,7 +321,7 @@ async function hocThay(baoNgay) {
     const r = await goi('dongBoThay')
     if (r.tat) ketQuaHoc = 'Đang tắt học từ thầy AI.'
     else if (r.loi) ketQuaHoc = `Chưa nối được thầy AI (${r.loi}). Có mạng sẽ học tiếp.`
-    else ketQuaHoc = r.bai ? `Vừa học ${r.bai} bài: ${r.moi} câu mới, ${r.them} câu thêm bằng chứng${r.cach_noi ? `, ${r.cach_noi} cách nói` : ''}${r.tra_loi ? `, giải ${r.tra_loi} thắc mắc` : ''}${r.mau_thuan ? `, ${r.mau_thuan} chỗ khác ý (${r.theo_thay} theo thầy, ${r.theo_chu} theo bạn)` : ''}.` : 'Chưa có bài mới (thầy soạn bài mỗi 15 phút).'
+    else ketQuaHoc = r.bai ? `Vừa học ${r.bai} bài: ${r.moi} câu mới, ${r.them} câu thêm bằng chứng${r.cach_noi ? `, ${r.cach_noi} cách nói` : ''}${r.tra_loi ? `, giải ${r.tra_loi} thắc mắc` : ''}${r.thi ? `, kiểm tra: hiểu ${r.thi.hieu}/${r.thi.n}, đúng ${r.thi.dung}/${r.thi.n}` : ''}${r.mau_thuan ? `, ${r.mau_thuan} chỗ khác ý (${r.theo_thay} theo thầy, ${r.theo_chu} theo bạn)` : ''}.` : 'Chưa có bài mới (thầy soạn bài mỗi 15 phút).'
   } catch (e) { ketQuaHoc = 'Lỗi học: ' + e.message } finally { dangHoc = false }
   if (baoNgay || theDangMo() === 't-hoc') ve()
 }
@@ -360,6 +360,11 @@ async function veHoc() {
     : tn.dang_hoc ? `<div>Đang học… <b>${Math.round(tn.tien * 100)}%</b></div>`
     : tn.san ? `<div>Nghe đúng <b>${tn.dung == null ? '?' : Math.round(tn.dung * 100) + '%'}</b> câu thử để riêng · học từ <b>${tn.so_mau.toLocaleString('vi-VN')}</b> câu mẫu · trọng số ${tn.kb} KB</div><div class="mo">Học lúc ${new Date(tn.luc).toLocaleString('vi-VN')}${tn.cu ? ' · có cách nói mới, sẽ học lại khi rảnh' : ''}</div>`
     : '<div class="mo">Chưa học (để app mở vài giây là học xong).</div>'
+  const kt = bc.kiem_tra || [], ptk = (a, n) => (n ? Math.round((a / n) * 100) : 0)
+  $('kiemTra').innerHTML = !kt.length ? '<div class="mo">Chưa có bài kiểm tra (thầy hỏi thử kèm mỗi bài mới).</div>'
+    : `<div>${ten7(kt.at(-1).ngay)}: hiểu <b>${ptk(kt.at(-1).hieu, kt.at(-1).n)}%</b> · đúng <b>${ptk(kt.at(-1).dung, kt.at(-1).n)}%</b> <span class="mo">(${kt.at(-1).n} câu)</span></div>`
+      + (kt.length > 1 ? `<div class="mo">Các ngày trước (đúng): ${kt.slice(0, -1).map((d) => `${ten7(d.ngay)} ${ptk(d.dung, d.n)}%`).join(' · ')}</div>` : '')
+      + (kt.at(-1).sai.length ? `<details style="margin-top:4px"><summary class="mo">Câu chưa đúng (${kt.at(-1).sai.length})</summary>${kt.at(-1).sai.slice().reverse().map((x) => `<div style="font-size:13px;margin-top:4px">❓ ${thoat(x.hoi)}<br><span class="mo">NOVA: ${thoat(x.nova)}</span><br><span class="mo">Đáp án: ${thoat(x.dap)}</span></div>`).join('')}</details>` : '')
   // Cách nói: tỉ lệ hiểu câu nói tự nhiên (thầy AI phỏng vấn) + số khuôn trên máy này.
   const ngNoi = th && th.ngay ? Object.keys(th.ngay).sort().map((d) => [d, th.ngay[d].noi]).filter((x) => x[1] && x[1].pv_hoi) : []
   const pt = (n) => Math.round((n.pv_hieu / n.pv_hoi) * 100)

@@ -18,6 +18,7 @@ const CAU_MOI_LO = 40
 const HOI_MOI_LO = 8
 const GOP_LO_MOI_LAN = 6 // tối đa số lô chạy bằng AI người góp mỗi lần cron (giới hạn CPU / lượt gọi của gói miễn phí)
 const GOP_TOI_DA = 50 // tối đa số người góp
+const HOI_THU_MOI_LO = 5 // câu hỏi kiểm tra NOVA mỗi lô (chủ 21/12)
 const NOI_MOI = 5 // cứ 5 lô của thầy chính thì 1 lô dạy cách nói (~20% hạn mức)
 
 const NGUON_CHO = ['https://nova.mvuongweb.online', 'https://nova.mvuongweb1.workers.dev']
@@ -54,7 +55,8 @@ export const HE_SOAN = `Bạn là thầy giáo dạy NOVA, một trí tuệ ch�
 - X còn gọi là Y. (tên khác của cùng một vật)
 Luật: X, Y là danh từ ngắn 1–4 từ, viết ĐỦ chữ (viết "bò sát", không viết "bò"; "giáp xác", không viết "giáp"). Một vật luôn dùng đúng một tên. Không dấu phẩy trong tên. Tên nước ngoài viết theo kiểu sách giáo khoa Việt Nam (Tô-ky-ô, Pa-ri, Luân Đôn, Bắc Kinh, Oa-sinh-tơn).
 Chỉ viết điều CHẮC CHẮN đúng với mọi trường hợp, kiến thức phổ thông tiểu học. Không dùng "thường", "có thể", "một số", "nhiều", "rất". Không ý kiến, không câu dài.
-Trả về đúng JSON: {"cau":["...", "..."], "tra_loi":[{"hoi":"câu hỏi y nguyên","cau":["..."]}]}`
+"hoi_thu": câu hỏi KIỂM TRA, hỏi tự nhiên như người dùng hỏi (đa dạng: "… là gì?", "… là con gì?", "… ăn gì?", "Con gì …?", "… ở đâu?", "… có … không?", "…, đúng không?", "… có mấy …?"), mỗi câu hỏi hỏi tới đúng MỘT câu trong "cau" (ghi y nguyên câu đó).
+Trả về đúng JSON: {"cau":["...", "..."], "tra_loi":[{"hoi":"câu hỏi y nguyên","cau":["..."]}], "hoi_thu":[{"hoi":"...?","cau":"câu y nguyên trong cau"}]}`
 
 // Gọi AI, cộng neuron đã dùng vào bộ đếm.
 export async function goiAI(ai, mo_hinh, dauVao, dem) {
@@ -94,6 +96,7 @@ export async function motLo(env, tt, hoiCho, dem, ai = env.AI) {
   if (gan.length) yeu += `\nĐã dạy rồi (đừng viết lại, nhưng dùng lại đúng tên các vật này): ${gan.join(' ')}`
   if (hoi.length) yeu += `\nNOVA đang thắc mắc. Trả lời từng câu hỏi bằng 1–3 câu theo mẫu (trả lời "không" thì viết câu phủ định), đưa vào "tra_loi":\n` + hoi.map((h) => '- ' + h.cau).join('\n')
   else yeu += '\nKhông có câu hỏi: "tra_loi": [].'
+  yeu += `\nViết ${HOI_THU_MOI_LO} "hoi_thu" về ${HOI_THU_MOI_LO} câu khác nhau trong "cau".`
   const ra = docJSON(await goiAI(ai, AI_SOAN, { messages: [{ role: 'system', content: HE_SOAN }, { role: 'user', content: yeu }], max_tokens: 5000, reasoning_effort: 'low', response_format: { type: 'json_object' } }, dem)) || {}
   const biet = tt._biet || (tt._biet = new Set(tt.biet))
   const ung = [] // { cau, hoi? }
@@ -117,6 +120,15 @@ export async function motLo(env, tt, hoiCho, dem, ai = env.AI) {
   for (const h of hoi) tt.da_hoi.push(maCau(h.cau))
   for (const x of nhan) tt.biet.push(x.m)
   tt.gan[cd] = (tt.gan[cd] || []).concat(bai.cau).slice(-40)
+  // Câu hỏi kiểm tra (chủ 21/12): chỉ giữ câu hỏi về câu ĐÃ ĐẠT trong bài này, đáp án chính là câu đó.
+  const daDat = new Map(bai.cau.map((c) => [maCau(c), c]))
+  const kt = []
+  for (const h of Array.isArray(ra.hoi_thu) ? ra.hoi_thu : []) {
+    const hoiT = String(h?.hoi || '').trim().slice(0, 150), c = hopLe(String(h?.cau || ''))
+    if (hoiT.length < 4 || !c || !daDat.has(maCau(c))) continue
+    if (!kt.some((x) => x.hoi === hoiT)) kt.push({ hoi: /\?$/.test(hoiT) ? hoiT : hoiT + '?', dap: daDat.get(maCau(c)) })
+  }
+  if (kt.length) bai.kiem_tra = kt.slice(0, HOI_THU_MOI_LO)
   return { sinh: goc.length + soTL, qua_loc: ung.length, nhan: nhan.length, loai: ung.length - nhan.length, hoi_nhan: hoi.length, hoi_xong: hoiXong.size, bai }
 }
 
@@ -255,12 +267,12 @@ export async function chayCron(env, gioiHanLo = LO_MOI_LAN, f = fetch) {
     await env.KHO.put('gop:ds', JSON.stringify(ds))
   }
   // Gom mọi lô của lần này thành MỘT bài (tiết kiệm lượt ghi KV miễn phí).
-  const coCau = baiLo.filter((b) => b.cau.length || b.tra_loi.length || b.khuon_hoi?.length || b.khuon_dap?.length || b.gv?.length)
+  const coCau = baiLo.filter((b) => b.cau.length || b.tra_loi.length || b.khuon_hoi?.length || b.khuon_dap?.length || b.gv?.length || b.kiem_tra?.length)
   if (coCau.length) {
     const bai = { seq: tt.seq + 1, luc: Date.now(), mon: coCau[0].mon, chu_de: [...new Set(coCau.map((b) => b.chu_de))].join(', ').slice(0, 200), cau: coCau.flatMap((b) => b.cau), tra_loi: [] }
     for (const b of coCau) for (const t of b.tra_loi) { const x = bai.tra_loi.find((y) => y.hoi === t.hoi); if (x) x.cau.push(...t.cau); else bai.tra_loi.push({ hoi: t.hoi, cau: [...t.cau] }) }
     const gop = [...new Set(coCau.map((b) => b.gop).filter(Boolean))]; if (gop.length) bai.gop = gop
-    for (const k of ['khuon_hoi', 'khuon_dap', 'gv']) { const ds = coCau.flatMap((b) => b[k] || []); if (ds.length) bai[k] = ds }
+    for (const k of ['khuon_hoi', 'khuon_dap', 'gv', 'kiem_tra']) { const ds = coCau.flatMap((b) => b[k] || []); if (ds.length) bai[k] = ds }
     tt.seq = bai.seq
     await env.KHO.put('bai:' + so(bai.seq), JSON.stringify(bai))
   }

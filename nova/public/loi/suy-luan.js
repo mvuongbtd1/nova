@@ -6,7 +6,7 @@ import { suyDien, tuongTu, quyNap, gop, kyVong, chuTin, BAC, TEN_BAC, TEN_TT } f
 import { tv, khoaBoBa } from './kho.js'
 import { noiDap } from './cach-noi.js'
 import { soLuong } from './tinh-toan.js'
-import { khoa, cauCua, hoa, QH_CHUAN, tenFn, docDem } from './ngon-ngu.js'
+import { khoa, chuan, cauCua, hoa, QH_CHUAN, tenFn, docDem } from './ngon-ngu.js'
 
 export const NGAN_SACH = { buoc: 2000, sau: 5, ms: 300, san: 0.2 }
 const LA = new Set(['là', 'là một'])
@@ -29,6 +29,7 @@ export class LopTam {
   laViNgu(k) { return this.goc.laViNgu ? this.goc.laViNgu(k) : false }
   mauThuanCua(id) { return this.goc.mauThuanCua ? this.goc.mauThuanCua(id) : [] }
   khoaCua(t) { return this.goc.khoaCua ? this.goc.khoaCua(t) : khoa(t) }
+  menhDe() { return (this.goc.menhDe ? this.goc.menhDe() : []).filter((p) => !this.tat.has(p.id)).concat(this.them) }
 }
 
 function moiNganSach(ns = {}) { const n = { ...NGAN_SACH, ...ns }; return { ...n, con: n.buoc, het: Date.now() + n.ms, can: false } }
@@ -459,6 +460,18 @@ export function hoi(D, pt, nsTuy) {
     const chu = `${hoa(nhan)}: ` + ds.map((g) => g.ten + (g.ds.length ? ` (${g.ds.slice(0, 10).join(', ')}${g.ds.length > 10 ? '…' : ''})` : '')).join('; ') + '.'
     return { chu, tt: 'tra_cuu', ly_do: ds.map((g) => `• ${hoa(g.ten)} ${nhan}${g.ds.length ? `, nên ${g.ds.join(', ')} cũng vậy` : ''}.`) }
   }
+  if (pt.kieu === 'co_khong' && pt.xac_nhan) {
+    // Hỏi xác nhận: trả lời câu khẳng định (bỏ "không") rồi nói "Đúng" / "Không đúng" theo câu chủ nói.
+    const res = hoi(D, { ...pt, xac_nhan: false, ve: { ...pt.ve, phu: false } }, nsTuy)
+    const mc = String(res.chu).match(/^(?:có lẽ |mình đoán là )?(có|không)[.:,]/i)
+    const co = res.nhan === 'co' ? true : res.nhan === 'khong' ? false : mc ? mc[1].toLowerCase() === 'có' : null
+    if (co == null || !res.t) return res
+    const dem = res.t && res.t.qh === 'có' && docDem(String(pt.ve.dt)) && docDem(String(pt.ve.dt)).n != null
+    const su = dem ? cauCua(res.t, T) : cauCua({ ...kk({ ...pt.ve, phu: false }), phu: !co }, T)
+    const dungKhong = co !== !!pt.ve.phu
+    const muc = res.tt === 'da_xac_minh' || res.tt === 'tra_cuu' ? '' : res.tt === 'chua_chac' ? 'có lẽ ' : 'mình đoán là '
+    return { ...res, chu: hoa(`${muc}${dungKhong ? 'đúng' : 'không đúng'}. ${hoa(su)}.`) }
+  }
   if (pt.kieu === 'co_khong') {
     const t = kk(pt.ve)
     const hd = t.qh === 'có' && docDem(t.dt)
@@ -577,4 +590,66 @@ export function phanThuc(D, a, ns) {
   const gs = cauCua(a, T)
   const chu = hq.length ? `Giả sử ${gs.toLowerCase()} thì: ${[...new Set(hq)].slice(0, 6).join('; ')}.` : `Giả sử ${gs.toLowerCase()} thì mình chưa suy ra được điều gì thêm.`
   return { chu, tt: 'gia_thuyet', ly_do: tat.length ? ['Tạm bỏ trong thế giới giả sử:', ...tat.map((q) => `• ${cauCua({ ...q, phu: !dung(q) }, T)}`)] : [], phan_thuc: true }
+}
+
+// ---------- khung hỏi chung (chủ 21/12) ----------
+// Mọi điều NOVA biết dạng "X [quan hệ] Y" đều hỏi lại được bằng cách thay một chỗ bằng từ hỏi:
+// "Cây trắc dùng để làm gì?" (biết "Cây trắc dùng để làm đồ nội thất"), "Con gì ăn chuột?" (biết "Mèo ăn chuột"),
+// "Cá voi là con gì?". Câu hỏi thành khuôn so khớp với câu của từng điều biết; X chưa có thì mượn của loài (có lẽ).
+const TU_HOI = ['những con gì', 'những gì', 'những ai', 'cái gì', 'con gì', 'cây gì', 'điều gì', 'việc gì', 'món gì', 'loài gì', 'vật gì', 'chất gì', 'nước nào', 'chỗ nào', 'nơi nào', 'cái nào', 'con nào', 'loài nào', 'gì', 'ai', 'nào', 'đâu']
+  .map((t) => t.split(' '))
+const ESC = (x) => x.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+export function tachKhung(cau) {
+  const s = chuan(cau).replace(/[?!.]+$/, '').replace(/^(?:nova|bạn|em|cậu) ơi,?\s+/i, '').replace(/^cho (?:mình|tôi|em) hỏi,?\s+/i, '')
+    .replace(/\s+(?:vậy|thế|hả|hở|ạ|nhỉ|nha|nhé|vậy ta|thế nhỉ)$/i, '').toLowerCase()
+    .replace(/(^|\s)(?:sống|nằm|mọc|có mặt) ở(?=\s)/g, '$1ở').replace(/(^|\s)một (?=\S)/g, '$1')
+  const w = s.split(' ')
+  for (let i = 0; i < w.length; i++) for (const t of TU_HOI) {
+    if (w.slice(i, i + t.length).join(' ') !== t.join(' ')) continue
+    const trai = w.slice(0, i).join(' '), phai = w.slice(i + t.length).join(' ')
+    if (!trai && !phai) return null
+    if (/(?:^|\s)(?:không|hông|ko|chưa)$/.test(phai)) return null
+    const re = new RegExp('^' + (trai ? ESC(trai) + ' ' : '') + '(.+?)' + (phai ? ' ' + ESC(phai) : '') + '$')
+    return { s, trai, phai, tu: t.join(' '), re }
+  }
+  return null
+}
+export function hoiKhung(D, cau, nsTuy) {
+  const k = tachKhung(cau)
+  if (!k) return null
+  const ns = moiNganSach(nsTuy), T = tenOf(D)
+  const K = (x) => (D.khoaCua ? D.khoaCua(x) : khoa(x))
+  // Chủ thể là khái niệm đã biết đứng đầu (dài nhất trước).
+  let x = null
+  const tw = k.trai.split(' ').filter(Boolean)
+  for (let n = tw.length; n >= 1 && !x; n--) { const c = K(tw.slice(0, n).join(' ')); if (D.cua(c).length) x = c }
+  const cau1 = (p, ct) => cauCua({ ...p, ct, phu: false }, T).toLowerCase().replace(/(^|\s)một (?=\S)/g, '$1')
+  const tim = [], thay = new Set()
+  const xet = (p, ct, ke) => {
+    if (!dung(p) || p.dk?.length || p.loai === 'quy_luat') return
+    const c = cau1(p, ct), m = c.match(k.re)
+    if (!m || !m[1] || thay.has(c)) return
+    thay.add(c); tim.push({ p, c, ke, o: m[1] })
+  }
+  if (x) {
+    for (const p of D.cua(x)) xet(p, x, null)
+    if (!tim.length) {
+      const phu = new Set(D.cua(x).filter((p) => !dung(p)).map((p) => p.qh + '|' + p.dt))
+      for (const a of toTien(D, x, ns).slice(0, 6)) for (const p of D.cua(a.n)) if (!phu.has(p.qh + '|' + p.dt)) xet(p, x, a)
+    }
+  } else if (!k.trai && D.menhDe) {
+    let dem = 0
+    for (const p of D.menhDe()) { if (++dem > 30000) break; xet(p, p.ct, null) }
+  } else return { chua_biet: true, hieu: false, chu: `Mình chưa biết ${k.s}.`, tt: 'chua_biet', ly_do: [] }
+  if (!tim.length) return { chua_biet: true, hieu: !!x || !k.trai, chu: `Mình chưa biết ${k.s}.`, tt: 'chua_biet', ly_do: [] }
+  const ly = tim.slice(0, 10).map((o) => `• ${cauCua({ ...o.p, phu: false }, T)}: ${nguonChu(o.p)}`)
+  if (!k.trai) {
+    const ten = [...new Set(tim.map((o) => o.o))]
+    return { chu: `${hoa(ten.slice(0, 10).join(', '))}${ten.length > 10 ? '…' : ''} ${k.phai}.`, tt: 'tra_cuu', ly_do: ly, khung: true }
+  }
+  if (tim[0].ke) {
+    const o = tim[0]
+    return { chu: `Có lẽ ${o.c} (vì ${T(x)} là ${T(o.ke.n)}, mà ${cauCua({ ...o.p, phu: false }, T).toLowerCase()}).`, tt: 'chua_chac', ly_do: ly, khung: true }
+  }
+  return { chu: tim.slice(0, 5).map((o) => hoa(o.c) + (o.p.tt === 'da_xac_minh' ? '' : ` (${TEN_TT[o.p.tt]})`)).join('. ') + '.', tt: 'tra_cuu', ly_do: ly, khung: true }
 }

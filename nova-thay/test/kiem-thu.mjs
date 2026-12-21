@@ -39,7 +39,7 @@ const AI = {
     if (m.includes('gpt')) {
       lanSoan++
       const hoi = [...x.messages[1].content.matchAll(/^- (.+\?)$/gm)].map((a) => a[1])
-      return { usage: { neurons: 90 }, choices: [{ message: { content: JSON.stringify({ cau: ['Chó là thú.', 'Rùa là bò.', 'Mèo có ria.', 'Cá mập sống ở biển.', 'Chó là thú.', 'Mèo thường ngủ.', ...AI_CAU], tra_loi: hoi.map((h) => ({ hoi: h, cau: ['Cá heo không có mang.'] })) }) } }] }
+      return { usage: { neurons: 90 }, choices: [{ message: { content: JSON.stringify({ cau: ['Chó là thú.', 'Rùa là bò.', 'Mèo có ria.', 'Cá mập sống ở biển.', 'Chó là thú.', 'Mèo thường ngủ.', ...AI_CAU], tra_loi: hoi.map((h) => ({ hoi: h, cau: ['Cá heo không có mang.'] })), hoi_thu: [{ hoi: 'Cá mập sống ở đâu', cau: 'Cá mập sống ở biển.' }, { hoi: 'Rùa là con gì?', cau: 'Rùa là bò.' }, { hoi: 'Chó là con gì?', cau: 'Chó là thú.' }] }) } }] }
     }
     if (m.includes('bge')) return { data: x.text.map((t) => [t.includes('vây') ? 1 : 0, t.includes('chân') ? 1 : 0, 0.1]) }
     const ds = [...x.messages[0].content.matchAll(/^\d+\. (.+)$/gm)].map((a) => a[1])
@@ -60,6 +60,8 @@ await t('một lần cron: lọc, chấm, lưu bài, trả lời thắc mắc', 
   assert.equal(b.bai.length, 1)
   assert.deepEqual(b.bai[0].cau, ['Chó là thú.', 'Mèo có ria.', 'Cá mập ở biển.'])
   assert.deepEqual(b.bai[0].tra_loi, [{ hoi: 'Cá heo có mang không?', cau: ['Cá heo không có mang.'] }])
+  // câu hỏi kiểm tra chỉ về câu đã đạt ("Rùa là bò." bị loại), đáp án là câu đã đạt
+  assert.deepEqual(b.bai[0].kiem_tra, [{ hoi: 'Cá mập sống ở đâu?', dap: 'Cá mập ở biển.' }, { hoi: 'Chó là con gì?', dap: 'Chó là thú.' }])
   const bc = await (await goi('/bao-cao')).json()
   const n = Object.values(bc.ngay)[0]
   assert.equal(n.nhan, 4); assert.equal(n.loai, 1); assert.equal(n.hoi_xong, 1)

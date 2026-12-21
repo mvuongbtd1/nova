@@ -2,9 +2,9 @@
 // Bài nào cần máy thật (tắt tab giữa lúc ghi, đo trên điện thoại, chủ chấm) thì ghi "cần máy thật".
 import { Kho, tv } from './kho.js'
 import { phanTich, chuVoNghia } from './ngon-ngu.js'
-import { hoi } from './suy-luan.js'
+import { hoi, hoiKhung } from './suy-luan.js'
 import { traLoiGiaoTiep, doanGiaoTiep, coXungHo } from './giao-tiep.js'
-import { hocBai, baoCaoHoc, cauHoiChoThay, cauChuaHieuChoThay, daGuiChuaHieu } from './thay-ai.js'
+import { hocBai, baoCaoHoc, cauHoiChoThay, cauChuaHieuChoThay, daGuiChuaHieu, chamThi } from './thay-ai.js'
 import { ghiCauChuaBiet } from './to-mo.js'
 import { doanYA, chonTheoNghia, boDau, giongChu } from './doan-y.js'
 import { tinhToan } from './tinh-toan.js'
@@ -688,6 +688,35 @@ export const BAI = [
     for (const c of ['con bò có 4 chân 10 con bò có mấy chân', 'Gà có mấy chân?', '2 giờ 30 phút bằng bao nhiêu phút', 'Hôm nay trời nắng. Hỏi Lan có mấy quả táo?', 'Việt Nam có bao nhiêu tỉnh?', '15 nhân 7 bằng mấy?'])
       ok(!giaiLoiVan(c), `bắt nhầm “${c}”: ${giaiLoiVan(c)?.chu}`)
     return `${DUNG.length} dạng bài giải đúng, có bài giải và đáp số, không bắt nhầm`
+  } },
+  { gd: 'thêm', so: 27, ten: 'Hỏi xác nhận (“…, đúng không?”) và khung hỏi chung: mọi điều đã biết hỏi lại được bằng gì / con gì / ai / đâu, mượn của loài khi chưa biết', chay() {
+    const k = moi(); daySo(k, ['Mèo là thú.', 'Chó là thú.', 'Chim là động vật.', 'Cá là động vật.', 'Rắn là bò sát.', 'Lớn trái với bé.', 'Cây trắc dùng để làm đồ nội thất.', 'Mèo ăn chuột.', 'Cá voi là thú.', 'Cá voi không phải là cá.', 'Chim ăn sâu.', 'Sẻ là chim.', 'Cá thở bằng mang.', 'Cá mập là cá.', 'Gà có 2 chân.'])
+    const h = (c) => hoiCau(k, c).chu
+    ok(/^(?:Có lẽ )?đúng\. Rắn là bò sát\.$/i.test(h('Rắn là bò sát, đúng chứ?')), h('Rắn là bò sát, đúng chứ?'))
+    ok(/đúng\. Lớn trái với bé/i.test(h('Lớn trái với bé, đúng không?')), h('Lớn trái với bé, đúng không?'))
+    ok(/không đúng\. Cá voi không phải là cá/i.test(h('Cá voi là cá phải không?')), h('Cá voi là cá phải không?'))
+    ok(/^(?:Có lẽ )?đúng/i.test(h('Cá voi không phải là cá, đúng không?')), h('Cá voi không phải là cá, đúng không?'))
+    ok(/không đúng\. Gà có 2 chân/i.test(h('Gà có 4 chân đúng không?')), h('Gà có 4 chân đúng không?'))
+    ok(/đúng/i.test(h('Có phải rắn là bò sát không?')) && /đúng/i.test(h('Cá voi là thú à?')), 'có phải … không / … à')
+    ok(phanTich('Sẻ có bay không hả?', () => true).xac_nhan !== true, '“không hả” là câu hỏi có/không thường')
+    const kh = (c) => hoiKhung(k, c)?.chu || ''
+    ok(/đồ nội thất/.test(kh('Cây trắc dùng để làm gì?')), kh('Cây trắc dùng để làm gì?'))
+    ok(kh('Con gì ăn chuột?') === 'Mèo ăn chuột.', kh('Con gì ăn chuột?'))
+    ok(/cá voi là thú/i.test(kh('Cá voi là con gì?')), kh('Cá voi là con gì?'))
+    ok(/^Có lẽ sẻ ăn sâu/.test(kh('Sẻ ăn gì?')), 'mượn của loài: ' + kh('Sẻ ăn gì?'))
+    ok(/^Có lẽ cá mập thở bằng mang/.test(kh('Cá mập thở bằng gì?')), kh('Cá mập thở bằng gì?'))
+    ok(/mèo.*chó.*cá voi.* là thú/i.test(kh('Con gì là thú?')), kh('Con gì là thú?'))
+    const cv = hoiKhung(k, 'Cá voi thở bằng gì?')
+    ok(cv && cv.chua_biet && cv.hieu, 'không có thì nói chưa biết (và biết là mình hiểu câu hỏi)')
+    ok(!hoiKhung(k, 'Chó là thú.'), 'câu không có từ hỏi không phải khung hỏi')
+    // Chấm bài thầy kiểm tra
+    ok(chamThi('Mèo ăn chuột.', { chu: 'Mèo ăn chuột (chưa chắc).', tt: 'tra_cuu' }).dung, 'chấm: trả lời đúng mà chấm sai')
+    ok(chamThi('Cá heo không có mang.', { chu: 'Không. Cá heo không có mang.', tt: 'da_xac_minh' }).dung, 'chấm: phủ định đúng')
+    ok(chamThi('Gà có 2 chân.', { chu: 'Không đúng. Gà có 2 chân.', tt: 'chua_chac' }).dung, 'chấm: "Không đúng." rồi nói đúng sự thật')
+    ok(!chamThi('Cá heo không có mang.', { chu: 'Có. Cá heo có mang.', tt: 'chua_chac' }).dung, 'chấm: ngược nghĩa mà chấm đúng')
+    const c1 = chamThi('Mèo ăn chuột.', { chu: 'Mình chưa hiểu câu này.' }), c2 = chamThi('Mèo ăn chuột.', { chu: 'Mình chưa biết mèo ăn gì.', tt: 'chua_biet' })
+    ok(!c1.hieu && !c1.dung && c2.hieu && !c2.dung, 'chấm: chưa hiểu / chưa biết')
+    return 'đúng / không đúng theo điều đã biết; gì / con gì / ai trả lời từ mọi quan hệ, mượn của loài; chấm bài kiểm tra'
   } },
 ]
 

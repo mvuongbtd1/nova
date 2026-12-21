@@ -3,6 +3,7 @@
 // (mỗi nguồn bằng chứng 2 → c = 0,8, hai nguồn → "đã xác minh").
 // Chế độ "Đang huấn luyện" (mặc định bật): thầy nói khác điều đã biết thì theo thầy. Tắt: theo điều chủ dạy.
 import { phanTich } from './ngon-ngu.js'
+import { boDau } from './doan-y.js'
 import { hocCau } from './hoc.js'
 import { chuanKhuon, khuonHoiHopLe, khuonDapHopLe } from './cach-noi.js'
 import { chuanGT, GIAO_TIEP_GOC } from './giao-tiep.js'
@@ -109,4 +110,21 @@ export function baoCaoHoc(kho, soNgay = 7, ngayXem = null, bay = kho.gio()) {
   const ds = []
   for (let i = soNgay - 1; i >= 0; i--) { const d = ngayMay(bay - i * 86400e3); ds.push({ ngay: d, ...(ngay[d] || mo(d)) }) }
   return { ngay: ds, xem, cau: cauNgay.slice(-300).reverse(), tong: kho.menhDe().filter((p) => p.tt !== 'bi_bac_bo').length }
+}
+
+// ---------- thầy kiểm tra (chủ 21/12) ----------
+// Chấm câu trả lời của NOVA cho câu hỏi kiểm tra: hiểu (không phải "chưa hiểu" / "Ý bạn là") và đúng
+// (≥ 60% chữ có nghĩa của đáp án có trong câu trả lời, cùng khẳng định / phủ định).
+const RONG = new Set(['la', 'co', 'cua', 'o', 'khong', 'va', 'mot', 'con', 'cai', 'nhung', 'cac', 'duoc', 'thi', 'rat', 'le', 'dung', 'chua', 'chac'])
+const chuThi = (x) => ' ' + boDau(String(x).toLowerCase()).replace(/[^a-z0-9 ]+/g, ' ').replace(/\s+/g, ' ').trim() + ' '
+export function chamThi(dap, ra) {
+  const chu = String(ra?.chu || '').split('\n').filter((l) => !/^\((?:Hiểu là|Tai)/.test(l)).join(' ').trim()
+  if (!chu || ra.doan || /chưa hiểu|Ý bạn là|Bạn gõ có dấu/i.test(chu)) return { hieu: false, dung: false }
+  if (ra.tt === 'chua_biet' || /^Mình chưa biết/i.test(chu)) return { hieu: true, dung: false }
+  const a = chuThi(dap), b = chuThi(chu)
+  const tu = a.trim().split(' ').filter((w) => w && !RONG.has(w))
+  const co = tu.filter((w) => b.includes(' ' + w + ' ')).length
+  const than = chuThi(chu.replace(/^(?:có lẽ |mình đoán là )?(?:có|không|đúng|không đúng|sai)[.:,]\s*/i, ''))
+  const phu = (x) => / khong /.test(x)
+  return { hieu: true, dung: tu.length > 0 && co / tu.length >= 0.6 && phu(a) === phu(than) }
 }

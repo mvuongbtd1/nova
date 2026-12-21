@@ -57,6 +57,7 @@ const bo = (s) => boCuoi(s).replace(/^(một|cái|con) (?=\S)/i, (m) => (/^một
 function ve(s, biet = () => false) {
   s = boCuoi(s)
   let m
+  if ((m = s.match(/^(.+?) không phải là (.+)$/i))) return { ct: m[1], qh: 'là', dt: bo(m[2]), phu: true }
   if ((m = s.match(/^(.+?) không (là|có|ở|biết) (.+)$/i))) {
     const qh = m[2].toLowerCase() === 'biết' ? 'có' : m[2].toLowerCase()
     return { ct: m[1], qh, dt: qh === 'có' ? soHoa(bo(m[3])) : bo(m[3]), phu: true }
@@ -94,6 +95,7 @@ export const MAU_HOI = [
   ['X có Y không?', 'Chim cánh cụt có bay không?'], ['Q của X là gì?', 'Thủ đô của Pháp là gì?'],
   ['X ở đâu?', 'Huế ở đâu?'], ['Vì sao …?', 'Vì sao sẻ có cánh?'], ['Nếu A thì sao?', 'Nếu cá không có vây thì sao?'],
   ['Cách [việc] X là gì?', 'Cách chăm sóc cây xoài là gì?'], ['X có mấy Y?', 'Gà có mấy chân?'], ['Con gì có N Y?', 'Con gì có 6 chân?'],
+  ['X là Y, đúng không?', 'Rắn là bò sát, đúng chứ?'], ['X [làm gì] gì? / Con gì [làm gì]?', 'Cây trắc dùng để làm gì? / Con gì ăn chuột?'],
   ['Chào hỏi, trò chuyện', 'Xin chào! / Bạn khỏe không? / Bạn là ai? / Mấy giờ rồi?'],
 ]
 
@@ -102,11 +104,19 @@ export function phanTich(cau, biet) {
   const goc = chuan(cau)
   if (!goc) return { kieu: 'rong' }
   if (thieuDau(goc)) return { kieu: 'thieu_dau' }
-  const hoi = /\?\s*$/.test(goc) || /\scó (?:mấy|bao nhiêu|bao nhiu) \S+(?: \S+){0,2}$/i.test(goc)
+  const hoi = /\?\s*$/.test(goc) || /\scó (?:mấy|bao nhiêu|bao nhiu) \S+(?: \S+){0,2}$/i.test(goc) || /[,\s](?:đúng|phải) (?:không|hông|ko|chứ)\s*$/i.test(goc)
   // Bỏ lời gọi và từ đệm lịch sự: "NOVA ơi, sẻ có bay không ạ?" = "Sẻ có bay không?"
   let s = goc.replace(/[?]+\s*$/, '').trim()
   const boGoi = s.replace(/^(?:nova|bạn|em|cậu) ơi,?\s+/i, '').replace(/^cho (?:mình|tôi|em) hỏi,?\s+/i, '')
   if (boGoi !== s) s = boGoi.replace(/^\p{Ll}/u, (c) => c.toUpperCase())
+  // Hỏi xác nhận (chủ 21/12): "Rắn là bò sát, đúng chứ?", "Lớn trái với bé phải không?", "Cá voi là thú à?",
+  // "Có phải rắn là bò sát không?" = hỏi câu khẳng định đó đúng hay sai.
+  let xn = false, mx
+  if (hoi) {
+    if ((mx = s.match(/^(?:có )?(?:đúng|phải) là (.+?) (?:không|hông|ko|chứ|chưa)$/i)) || (mx = s.match(/^có phải (?!là )(.+?) (?:không|hông|ko)$/i))) { s = mx[1].replace(/^\p{Ll}/u, (c) => c.toUpperCase()); xn = true }
+    else if ((mx = s.match(/^(.+?)[,\s]+(?:(?:có |thì )?(?:đúng|phải)(?: không| hông| ko| chứ| chưa| hả| hở| ha| hen| nhỉ| nhể| không nhỉ| ạ)|(?:có )?đúng|à|ạ à|hả|hở|chứ|ha|hen|nhỉ|nhể)$/i)) &&
+      !/(?:^|\s)(?:gì|mấy|bao nhiêu|đâu|sao|ai|nào|không|hông|ko|chưa)$/i.test(mx[1]) && !/(?:^|\s)(?:gì|mấy|bao nhiêu|ở đâu|tại sao|vì sao|thế nào|như nào|ai|nào)(?:\s|$)/i.test(mx[1])) { s = mx[1].trim(); xn = true }
+  }
   s = s.replace(/\s+(?:ạ|nhé|nha|nhỉ)(?=[.!]?$)/i, '').trim()
   if (hoi) s = s.replace(/\s+(?:vậy|thế|hả|hở)$/i, '').trim()
   let m
@@ -114,6 +124,10 @@ export function phanTich(cau, biet) {
   if ((m = s.match(/^(?:hãy\s+)?(?:(?:kể tên|kể|liệt kê|nêu)(?:\s+(?:các|những|một số|vài|mấy))?(?:\s+(?:con vật|loài vật|động vật|con|loài|vật|hình))?(?:\s+nào)?|(?:những|các)?\s*(?:con vật|loài vật|động vật|con|loài|vật|hình)\s+(?:gì|nào))\s+(không\s+)?có\s+(.+?)(?:\s+(?:vậy|thế|nhỉ))?$/i))) {
     const d = docDem(m[2])
     if (d && (m[1] ? d.n == null : d.n != null)) return { kieu: 'tim_dem', n: m[1] ? 0 : d.n, dv: d.dv, cau: goc }
+  }
+  if (hoi && xn) {
+    const v = ve(s, biet)
+    if (v) return { kieu: 'co_khong', ve: v, xac_nhan: true, cau: goc }
   }
   if (hoi) {
     if ((m = s.match(/^vì sao (.+)$/i))) { const v = ve(m[1], biet); return v ? { kieu: 'vi_sao', ve: v, cau: goc } : { kieu: 'chua_hieu', cau: goc } }
@@ -180,6 +194,7 @@ export const tenFn = (D) => Object.assign((k) => D.ten(k), { viNgu: (k) => (D.la
 export function cauCua(t, T = (x) => x) {
   const X = T(t.ct), Y = T(t.dt), q = t.qh, kh = t.phu ? 'không ' : ''
   if (q === 'có') return T.viNgu && T.viNgu(t.dt) ? `${X} ${kh}${Y}` : `${X} ${kh}có ${Y}`
+  if ((q === 'là' || q === 'là một') && kh) return `${X} không phải là ${Y}`
   if (QH_CHUAN.has(q)) return `${X} ${kh}${q} ${Y}`
   if (q.startsWith('cách ')) return `${hoa(q)} ${X}${kh ? ' không phải là' : ':'} ${Y}`
   return `${hoa(q)} của ${X} ${kh}là ${Y}`
