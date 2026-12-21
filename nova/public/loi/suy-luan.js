@@ -653,3 +653,13 @@ export function hoiKhung(D, cau, nsTuy) {
   }
   return { chu: tim.slice(0, 5).map((o) => hoa(o.c) + (o.p.tt === 'da_xac_minh' ? '' : ` (${TEN_TT[o.p.tt]})`)).join('. ') + '.', tt: 'tra_cuu', ly_do: ly, khung: true }
 }
+
+// "Bạn có biết X không?" với X là một vật: những điều NOVA biết về X (điều của X, rồi các loại con của X).
+export function bietVe(D, ten) {
+  const K = (x) => (D.khoaCua ? D.khoaCua(x) : khoa(x)), x = K(ten), T = tenOf(D)
+  const rank = (p) => (dung(p) ? 0 : 3) + (p.tt === 'da_xac_minh' ? 0 : p.tt === 'chua_chac' ? 1 : 2)
+  const cua = D.cua(x).filter((p) => !p.dk?.length).sort((a, b) => rank(a) - rank(b))
+  const con = D.toi ? D.toi(x).filter((p) => LA.has(p.qh) && dung(p) && !p.dk?.length) : []
+  const cau = [...cua.map((p) => cauCua({ ...p, phu: !dung(p) }, T)), ...con.map((p) => cauCua({ ...p, phu: false }, T))]
+  return { x, ten: T(x), n: cau.length, cau: [...new Set(cau)], nguon: [...cua, ...con].map((p) => `• ${cauCua({ ...p, phu: !dung(p) }, T)}: ${nguonChu(p)}`) }
+}

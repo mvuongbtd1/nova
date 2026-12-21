@@ -2,7 +2,7 @@
 // Bài nào cần máy thật (tắt tab giữa lúc ghi, đo trên điện thoại, chủ chấm) thì ghi "cần máy thật".
 import { Kho, tv } from './kho.js'
 import { phanTich, chuVoNghia } from './ngon-ngu.js'
-import { hoi, hoiKhung } from './suy-luan.js'
+import { hoi, hoiKhung, bietVe } from './suy-luan.js'
 import { traLoiGiaoTiep, doanGiaoTiep, coXungHo } from './giao-tiep.js'
 import { hocBai, baoCaoHoc, cauHoiChoThay, cauChuaHieuChoThay, daGuiChuaHieu, chamThi } from './thay-ai.js'
 import { ghiCauChuaBiet } from './to-mo.js'
@@ -716,7 +716,16 @@ export const BAI = [
     ok(!chamThi('Cá heo không có mang.', { chu: 'Có. Cá heo có mang.', tt: 'chua_chac' }).dung, 'chấm: ngược nghĩa mà chấm đúng')
     const c1 = chamThi('Mèo ăn chuột.', { chu: 'Mình chưa hiểu câu này.' }), c2 = chamThi('Mèo ăn chuột.', { chu: 'Mình chưa biết mèo ăn gì.', tt: 'chua_biet' })
     ok(!c1.hieu && !c1.dung && c2.hieu && !c2.dung, 'chấm: chưa hiểu / chưa biết')
-    return 'đúng / không đúng theo điều đã biết; gì / con gì / ai trả lời từ mọi quan hệ, mượn của loài; chấm bài kiểm tra'
+    // "Bạn có biết X không?"
+    const pb = (c) => phanTich(c, (t) => k.biet(t))
+    ok(pb('Bạn có biết cá voi không?').kieu === 'co_biet' && pb('Bạn có biết cá voi không?').x === 'cá voi', 'có biết: vật')
+    ok(pb('Bạn có biết mèo ăn gì không?').x === 'mèo ăn gì' && pb('Bạn biết gì về Huế?').x === 'Huế' && pb('Mèo, bạn biết không?').x === 'Mèo', 'có biết: các kiểu nói')
+    ok(pb('Chim có biết bay không?').kieu === 'co_khong', '“Chim có biết bay không” vẫn là hỏi có / không về chim')
+    const bv = bietVe(k, 'cá voi')
+    ok(bv.n >= 2 && bv.cau[0] === 'cá voi là thú' && bv.cau.includes('cá voi không phải là cá'), 'điều biết về cá voi: ' + JSON.stringify(bv.cau))
+    ok(bietVe(k, 'thú').cau.some((c) => /mèo là thú/.test(c)), 'biết về thú: kể cả loại con')
+    ok(!bietVe(k, 'khủng long').n, 'không biết thì không bịa')
+    return 'đúng / không đúng theo điều đã biết; gì / con gì / ai trả lời từ mọi quan hệ, mượn của loài; chấm bài kiểm tra; có biết … không'
   } },
 ]
 

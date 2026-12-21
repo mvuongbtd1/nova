@@ -95,7 +95,7 @@ export const MAU_HOI = [
   ['X có Y không?', 'Chim cánh cụt có bay không?'], ['Q của X là gì?', 'Thủ đô của Pháp là gì?'],
   ['X ở đâu?', 'Huế ở đâu?'], ['Vì sao …?', 'Vì sao sẻ có cánh?'], ['Nếu A thì sao?', 'Nếu cá không có vây thì sao?'],
   ['Cách [việc] X là gì?', 'Cách chăm sóc cây xoài là gì?'], ['X có mấy Y?', 'Gà có mấy chân?'], ['Con gì có N Y?', 'Con gì có 6 chân?'],
-  ['X là Y, đúng không?', 'Rắn là bò sát, đúng chứ?'], ['X [làm gì] gì? / Con gì [làm gì]?', 'Cây trắc dùng để làm gì? / Con gì ăn chuột?'],
+  ['X là Y, đúng không?', 'Rắn là bò sát, đúng chứ?'], ['Bạn có biết X không?', 'Bạn có biết cá voi không? / Bạn có biết mèo ăn gì không?'], ['X [làm gì] gì? / Con gì [làm gì]?', 'Cây trắc dùng để làm gì? / Con gì ăn chuột?'],
   ['Chào hỏi, trò chuyện', 'Xin chào! / Bạn khỏe không? / Bạn là ai? / Mấy giờ rồi?'],
 ]
 
@@ -124,6 +124,16 @@ export function phanTich(cau, biet) {
   if ((m = s.match(/^(?:hãy\s+)?(?:(?:kể tên|kể|liệt kê|nêu)(?:\s+(?:các|những|một số|vài|mấy))?(?:\s+(?:con vật|loài vật|động vật|con|loài|vật|hình))?(?:\s+nào)?|(?:những|các)?\s*(?:con vật|loài vật|động vật|con|loài|vật|hình)\s+(?:gì|nào))\s+(không\s+)?có\s+(.+?)(?:\s+(?:vậy|thế|nhỉ))?$/i))) {
     const d = docDem(m[2])
     if (d && (m[1] ? d.n == null : d.n != null)) return { kieu: 'tim_dem', n: m[1] ? 0 : d.n, dv: d.dv, cau: goc }
+  }
+  // Hỏi "có biết không" (chủ 21/12): "Bạn có biết cá voi không?", "Biết mèo ăn gì không?", "Bạn biết gì về Huế?",
+  // "Cá voi, bạn biết không?" → co_biet { x }: NOVA tìm trong kiến thức, có thì nói "Mình biết" kèm đáp án.
+  if (hoi) {
+    const B = '(?:(?:bạn|nova|cậu|em|mày) )?(?:có )?(?:biết|rành|hiểu)'
+    let mb
+    if ((mb = s.match(new RegExp(`^(?:(?:bạn|nova|cậu|em|mày) )?(?:có )?(?:biết|rành|hiểu) (?:gì|những gì|chút gì|được gì) về (.+)$`, 'i'))) ||
+        (mb = s.match(new RegExp(`^${B} (?:về |chuyện |là )?(.+?) (?:không|hông|ko|chưa|chứ)$`, 'i'))) ||
+        (mb = s.match(/^(.+?),? (?:bạn|nova|cậu|em|mày) (?:có )?(?:biết|rành|hiểu)(?: không| hông| ko| chưa| chứ)?$/i)))
+      if (!/^(?:bạn|nova|cậu|em|mày)$/i.test(mb[1].trim())) return { kieu: 'co_biet', x: mb[1].trim(), cau: goc }
   }
   if (hoi && xn) {
     const v = ve(s, biet)

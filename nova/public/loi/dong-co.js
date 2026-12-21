@@ -4,7 +4,7 @@ import { moKho, saoLuuNgay, daBenVung, docTai, luuTai } from './luu.js'
 import { TaiNoRon } from './tai-no-ron.js'
 import { Kho, tv } from './kho.js'
 import { phanTich, goiY, cauCua, hoa, tenFn, chuVoNghia } from './ngon-ngu.js'
-import { hoi, hoiKhung, nguonChu, LopTam } from './suy-luan.js'
+import { hoi, hoiKhung, bietVe, tachKhung, nguonChu, LopTam } from './suy-luan.js'
 import { TEN_TT } from './chan-tri.js'
 import { GOI_GOC } from './goi-goc.js'
 import { thacMacDangHien, traLoiThacMac, ghiCauChuaBiet, nhip, TEN_PHEP } from './to-mo.js'
@@ -265,6 +265,7 @@ async function hieuCau(cau, choDoan = true) {
     return chuaHieu(cau, pt)
   }
   if (pt.kieu === 'day' || pt.kieu === 'ten_khac') return dayChu(pt)
+  if (pt.kieu === 'co_biet') return (await traLoiBiet(pt, cau, choDoan)) || chuaHieu(cau, { kieu: 'chua_hieu' })
   const r = hoi(kho, pt)
   // Hỏi về chính NOVA ("bạn có biết hát không?") mà kho không có: đó là câu trò chuyện, không phải kiến thức thiếu
   // (không gửi thầy AI). Đoán ý trò chuyện; không được thì nói thật mình hiểu được gì.
@@ -287,6 +288,55 @@ async function hieuCau(cau, choDoan = true) {
     return { chu: r.chu, tt: r.tt, ly_do: [...(r.ly_do || []), 'Mình đã gửi câu hỏi này cho thầy AI, thầy sẽ dạy mình câu trả lời.'], chon: goiChon(r.chon) }
   }
   return { chu: r.chu, tt: r.tt, ly_do: r.ly_do, chon: goiChon(r.chon) }
+}
+
+// "Bạn có biết X không?" (chủ 21/12): X là câu hỏi ("mèo ăn gì") thì NOVA thử trả lời; X là một vật thì kể điều biết về X.
+// Có thì "Mình biết: …" kèm đáp án; chỉ đoán được thì "Mình không chắc, …"; không có thì "Mình chưa biết" (gửi thầy).
+const SAI_KIEU = ['chua_hieu', 'thieu_dau', 'rong', 'day', 'ten_khac', 'co_biet']
+// Viết thường chữ đầu (đứng sau "Mình biết:"), trừ khi đó là tên riêng ("Huế", "Hà Nội").
+function thuong1(s) {
+  s = String(s); const w = s.split(' ')
+  for (let n = Math.min(3, w.length); n >= 1; n--) { const t = w.slice(0, n).join(' ').replace(/[.,:;]+$/, ''); if (kho.biet(t) && /^\p{Lu}/u.test(kho.ten(kho.khoaCua(t)))) return s }
+  return s.replace(/^\p{Lu}/u, (c) => c.toLowerCase())
+}
+const CHUA_CHAC = /\s*\((?:chưa chắc|giả thuyết|mâu thuẫn)\)/g
+async function traLoiBiet(pt, cau, choDoan) {
+  const x = pt.x.replace(/[.?!]+$/, '').trim()
+  const q = x.replace(/^\p{Ll}/u, (c) => c.toUpperCase()) + '?'
+  const ptq = phanTich(q, (t) => kho.biet(t))
+  if (!SAI_KIEU.includes(ptq.kieu) || tachKhung(q)) {
+    const r = await hieuCau(q, choDoan)
+    const chu = String(r.chu || '').split('\n').filter((l) => !/^\((?:Hiểu là|Tai)/.test(l)).join(' ').trim()
+    if (r.doan || /chưa hiểu|Ý bạn là/i.test(chu)) return null
+    if (r.tt === 'chua_biet' || /^Mình chưa biết/i.test(chu)) return { ...r, chu: `Mình chưa biết ${thuong1(x)}.`, tt: 'chua_biet' }
+    const chac = (r.tt === 'da_xac_minh' || r.tt === 'tra_cuu' || r.tt === 'tinh') && chu.search(CHUA_CHAC) < 0
+    const sach = chu.replace(CHUA_CHAC, '')
+    return { ...r, chu: chac ? 'Mình biết: ' + thuong1(sach) : 'Mình không chắc, ' + (/^(?:Có lẽ|Mình đoán)/i.test(sach) ? thuong1(sach) : 'có lẽ ' + thuong1(sach)) }
+  }
+  const b = bietVe(kho, x)
+  if (!b.n || !kho.biet(x)) {
+    // X là một câu khẳng định ("chim có cánh"): hỏi xác nhận, nói điều đúng.
+    const ptd = phanTich(x, (t) => kho.biet(t))
+    const coKhung = /(?:^|\s)(?:là|có|ở|không|của|trái với|giống|dùng để|gây ra|lớn hơn|nhỏ hơn|bằng)(?:\s|$)/i.test(x) || (ptd.ve && kho.biet(ptd.ve.ct))
+    if (ptd.kieu === 'day' && !ptd.dk?.length && coKhung) {
+      const r = await hieuCau(q.replace(/\?$/, ', đúng không?'), choDoan)
+      if (r.tt === 'chua_biet' || /^Mình chưa biết/i.test(r.chu)) return { ...r, chu: `Mình chưa biết ${thuong1(x)} hay không.`, tt: 'chua_biet' }
+      if (!/chưa hiểu|Ý bạn là/i.test(r.chu) && !r.doan) {
+        const chac = (r.tt === 'da_xac_minh' || r.tt === 'tra_cuu') && String(r.chu).search(CHUA_CHAC) < 0
+        const su = String(r.chu).replace(CHUA_CHAC, '').replace(/^(?:có lẽ |mình đoán là )?(?:không đúng|đúng|có|không)[.:,]\s*/i, '')
+        return { ...r, chu: (chac ? 'Mình biết: ' : 'Mình không chắc, có lẽ ') + thuong1(su) }
+      }
+    }
+  }
+  if (b.n) {
+    const vd = b.cau.slice(0, 3).map(thuong1)
+    return { chu: b.n <= 3 ? `Mình biết: ${vd.join('; ')}.` : `Mình biết ${b.n} điều về ${b.ten}, ví dụ: ${vd.join('; ')}.`, tt: 'tra_cuu', ly_do: b.nguon.slice(0, 20) }
+  }
+  // Không phải vật đã biết: có thể là câu trò chuyện ("Bạn có biết hát không?").
+  const g = doanGiaoTiep(kho, cau, giongChu)
+  if (g) return g
+  if (!dangThi && ghiCauChuaBiet(kho, cau.trim())) guiThaySau()
+  return { chu: `Mình chưa biết về ${thuong1(x)}.`, tt: 'chua_biet', ly_do: ['Mình đã gửi câu hỏi này cho thầy AI, thầy sẽ dạy mình.'] }
 }
 
 // Bài toán có đề: "Con bò có 4 chân. 10 con bò có mấy chân?" (hoặc viết liền không dấu chấm).

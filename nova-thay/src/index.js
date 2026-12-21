@@ -59,7 +59,7 @@ export const HE_SOAN = `Bạn là thầy giáo dạy NOVA, một trí tuệ ch�
 - X còn gọi là Y. (tên khác của cùng một vật)
 Luật: X, Y là danh từ ngắn 1–4 từ, viết ĐỦ chữ (viết "bò sát", không viết "bò"; "giáp xác", không viết "giáp"). Một vật luôn dùng đúng một tên. Không dấu phẩy trong tên. Tên nước ngoài viết theo kiểu sách giáo khoa Việt Nam (Tô-ky-ô, Pa-ri, Luân Đôn, Bắc Kinh, Oa-sinh-tơn).
 Chỉ viết điều CHẮC CHẮN đúng với mọi trường hợp, kiến thức phổ thông tiểu học. Không dùng "thường", "có thể", "một số", "nhiều", "rất". Không ý kiến, không câu dài.
-"hoi_thu": câu hỏi KIỂM TRA, hỏi tự nhiên như người dùng hỏi (đa dạng: "… là gì?", "… là con gì?", "… ăn gì?", "Con gì …?", "… ở đâu?", "… có … không?", "…, đúng không?", "… có mấy …?"), mỗi câu hỏi hỏi tới đúng MỘT câu trong "cau" (ghi y nguyên câu đó).
+"hoi_thu": câu hỏi KIỂM TRA, hỏi tự nhiên như người dùng hỏi (đa dạng: "… là gì?", "… là con gì?", "… ăn gì?", "Con gì …?", "… ở đâu?", "… có … không?", "…, đúng không?", "… có mấy …?", "Bạn có biết … không?"), mỗi câu hỏi hỏi tới đúng MỘT câu trong "cau" (ghi y nguyên câu đó).
 Trả về đúng JSON: {"cau":["...", "..."], "tra_loi":[{"hoi":"câu hỏi y nguyên","cau":["..."]}], "hoi_thu":[{"hoi":"...?","cau":"câu y nguyên trong cau"}]}`
 
 // Gọi AI, cộng neuron đã dùng vào bộ đếm.
