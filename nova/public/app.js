@@ -4,6 +4,7 @@ import { MAU_DAY, MAU_HOI } from './loi/ngon-ngu.js'
 import { TEN_TT } from './loi/chan-tri.js'
 import { THAY_URL } from './loi/thay-ai.js'
 import { yeuCauSoan, GOI_MOI_LAN } from './loi/huan-luyen.js'
+import { CHU_DE } from './loi/chu-de.js'
 
 const $ = (id) => document.getElementById(id)
 const thoat = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c])
@@ -440,6 +441,21 @@ $('nutHuan').addEventListener('click', () => {
   document.querySelectorAll('.trang').forEach((t) => t.classList.toggle('hien', t.id === 't-huan'))
   ve()
 })
+// Chủ đề: nút ▾ xổ danh sách nhỏ gọn; gõ chữ thì lọc. Chọn xong / chạm ra ngoài thì thu lại.
+function veChuDe(loc = '') {
+  const q = boDauUI(loc.trim())
+  const html = CHU_DE.map(([nhom, ds]) => {
+    const co = ds.filter((c) => !q || boDauUI(c).includes(q) || boDauUI(nhom).includes(q))
+    return co.length ? `<b>${thoat(nhom)}</b>` + co.map((c) => `<button type="button" data-c="${thoat(c)}"${c === $('hlChuDe').value ? ' class="chon"' : ''}>${thoat(c)}</button>`).join('') : ''
+  }).join('')
+  $('hlDs').innerHTML = html || '<b>Không có chủ đề khớp, cứ gõ chủ đề của bạn</b>'
+}
+const boDauUI = (s) => String(s).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/đ/g, 'd')
+const dongChuDe = () => { $('hlDs').hidden = true }
+$('hlXo').addEventListener('click', (e) => { e.stopPropagation(); const d = $('hlDs'); if (d.hidden) { veChuDe(); d.hidden = false; d.scrollTop = 0 } else dongChuDe() })
+$('hlChuDe').addEventListener('input', () => { if ($('hlChuDe').value.trim()) { veChuDe($('hlChuDe').value); $('hlDs').hidden = false } else dongChuDe() })
+$('hlDs').addEventListener('click', (e) => { e.stopPropagation(); const b = e.target.closest('button[data-c]'); if (!b) return; $('hlChuDe').value = b.dataset.c; dongChuDe() })
+document.addEventListener('click', (e) => { if (!e.target.closest('.xo-vung')) dongChuDe() })
 $('hlChep').addEventListener('click', async () => {
   const ok = await chep(yeuCauSoan($('hlChuDe').value, $('hlSo').value))
   const b = $('hlChep'); b.textContent = ok ? '✓ Đã chép, dán sang AI kia nhé' : 'Không chép được'

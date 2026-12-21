@@ -51,6 +51,16 @@
   .nut.phu { background: var(--nhat); color: var(--chinh); }
   .nut.nho { padding: 5px 10px; font-size: 13px; }
   .hang-nut { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+  /* Nút xổ xuống nhỏ gọn (chủ 18/11): khung hẹp vừa chữ, sát ô, chọn xong / chạm ra ngoài thì thu lại. */
+  .xo-vung { flex: 1; position: relative; min-width: 0; }
+  .xo-vung input { width: 100%; padding-right: 30px; }
+  .xo-nut { position: absolute; right: 2px; top: 50%; transform: translateY(-50%); border: 0; background: none; color: var(--mo); font-size: 14px; padding: 4px 8px; }
+  .xo-ds { position: absolute; left: 0; top: calc(100% + 2px); z-index: 30; background: var(--the); border: 1px solid var(--vien); border-radius: 8px;
+    box-shadow: 0 4px 14px rgba(0,0,0,.15); max-height: 45vh; overflow: auto; width: max-content; min-width: 160px; max-width: min(260px, 88vw); padding: 2px 0; }
+  .xo-ds[hidden] { display: none; }
+  .xo-ds b { display: block; padding: 5px 10px 1px; font-size: 10.5px; color: var(--mo); font-weight: 600; }
+  .xo-ds button { display: block; width: 100%; text-align: left; border: 0; background: none; padding: 3px 10px 3px 14px; font-size: 12px; line-height: 1.3; color: var(--chu); }
+  .xo-ds button:active, .xo-ds button.chon { background: var(--nhat); }
   .hang-nut.tn { align-items: center; font-size: 12px; gap: 4px 6px; }
   .hang-nut.tn .nut { padding: 2px 10px; font-size: 12px; }
   .the { background: var(--the); border: 1px solid var(--vien); border-radius: 12px; padding: 11px 12px; margin-bottom: 10px; }
@@ -194,7 +204,7 @@
     <div class="the">
       <h3>🎓 Huấn luyện bằng giáo án</h3>
       <div class="mo">1. Gõ chủ đề, bấm “Chép yêu cầu”, dán sang ChatGPT / Gemini / Claude. 2. Chép các câu AI đó soạn, dán vào ô dưới. 3. Bấm “Nạp dữ liệu”. Dán bao nhiêu cũng được: NOVA xếp hàng, mỗi 15 phút thầy AI chấm khoảng 200 câu, câu đạt vào não chung.</div>
-      <div style="display:flex;gap:6px;margin-top:8px"><input id="hlChuDe" placeholder="Chủ đề" style="flex:1"><input id="hlSo" type="number" value="300" min="10" max="5000" style="width:76px" aria-label="Số câu"></div>
+      <div style="display:flex;gap:6px;margin-top:8px"><div class="xo-vung"><input id="hlChuDe" placeholder="Chủ đề (gõ hoặc bấm ▾ để chọn)" autocomplete="off"><button id="hlXo" class="xo-nut" type="button" aria-label="Chọn chủ đề">▾</button><div id="hlDs" class="xo-ds" hidden></div></div><input id="hlSo" type="number" value="300" min="10" max="5000" style="width:76px" aria-label="Số câu"></div>
       <button class="nut nho" id="hlChep" style="margin-top:6px">📋 Chép yêu cầu</button>
       <textarea id="hlDuLieu" rows="9" style="width:100%;box-sizing:border-box;margin-top:8px" aria-label="Dữ liệu"></textarea>
       <div style="display:flex;gap:6px;align-items:center"><button class="nut" id="hlNap">📥 Nạp dữ liệu</button><span class="mo" id="hlDem"></span></div>
