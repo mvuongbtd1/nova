@@ -21,7 +21,7 @@ import { THAY_URL, cauHoiChoThay, cauChuaHieuChoThay, daGuiChuaHieu, hocBai, bao
 import { doanYA, chonTheoNghia, boDau, giongChu } from './doan-y.js'
 import { rutGon } from './rut-gon.js'
 import { traTu, noiTuDien, taiTuDien } from './tu-dien.js'
-import { khongDau, themDauVoi, themDauTen, soKho } from './them-dau.js'
+import { khongDau, themDauVoi, soKho, chuanKho } from './them-dau.js'
 export { hocCau }
 
 // ---------- dùng chung (cả bài thử) ----------
@@ -327,9 +327,10 @@ export function gomCau(ten, ds) {
     const c = String(c0).replace(/[.!]+$/, '').trim()
     if (!c.toLowerCase().startsWith(dau)) { rieng.push(c); continue }
     const r = c.slice(dau.length)
-    if (/^là\s/i.test(r)) la.push(r.replace(/^là\s+(?:một\s+)?/i, ''))
-    else if (/^ở\s/i.test(r)) o.push(r.replace(/^ở\s+/i, ''))
-    else khac.push(r)
+    const them = (ds2, v) => { if (!ds2.some((y) => y.toLowerCase() === v.toLowerCase())) ds2.push(v) } // "là thành phố" = "là một thành phố"
+    if (/^là\s/i.test(r)) them(la, r.replace(/^là\s+(?:một\s+)?/i, ''))
+    else if (/^ở\s/i.test(r)) them(o, r.replace(/^ở\s+/i, ''))
+    else them(khac, r)
   }
   const ten1 = T.replace(/^\p{Ll}/u, (ch) => ch.toUpperCase())
   const laV = la.slice(0, 2), oV = o.filter((x) => !laV.some((l) => l.includes(x))).slice(0, 2)
@@ -546,7 +547,11 @@ const SAI_HIEU = ['chua_hieu', 'thieu_dau', 'rong']
 async function themDau(cau) {
   const nho = kho.lay('dy:' + boDau(cau))
   if (nho) { const sau = await API.gui0(nho.cau); return { ...sau, chu: `(Hiểu là: “${nho.cau}”)\n` + sau.chu } }
-  const r = themDauVoi(await taiTuDien(), kho, cau)
+  const td = await taiTuDien()
+  let r = themDauVoi(td, kho, cau)
+  // Kho là nguồn chính xác: tra kho ra trọn câu (mọi chữ có trong nguồn, không chữ nào mập mờ) thì lấy cách đó trước.
+  const ck = chuanKho(kho, cau, td)
+  if (ck && ck.doi && !ck.mo && !ck.la) r = { cau: ck.cau, ds: [ck.cau, ...(r ? r.ds.filter((x) => x.toLowerCase() !== ck.cau.toLowerCase()) : [])].slice(0, 3), cach_biet: 99 }
   if (!r || khongDau(r.cau)) return null
   // Xếp các cách thêm dấu: hiểu được trước, nói về vật đã biết trước, rồi theo điểm.
   const xep = r.ds.map((c, i) => {
@@ -612,6 +617,15 @@ export const API = {
   async gui(cau) {
     const nho = !khongDau(cau) && kho.lay('dy:' + boDau(cau))
     if (nho && SO_CHO.has(cau)) return API.gui0(nho.cau)
+    // Gõ trơn một cái tên, không dấu "?" ("cần tho", "soc trang"): bỏ dấu so với tên trong kho TRƯỚC khi hiểu thành câu dạy
+    // ("cần tho" từng bị hiểu là "cần có tho"). Giống từ 80% và chỉ một tên → trả lời như "X?".
+    let tron = String(cau).replace(/[.!]+\s*$/, '').trim()
+    { const ck = /\?/.test(tron) ? null : chuanKho(kho, tron, await taiTuDien()); if (ck && ck.doi && kho.biet(ck.cau)) { const t = await hoiTen(ck.cau + '?'); if (t) return { ...t, chu: `(Hiểu là: “${ck.cau}”)\n` + t.chu } } }
+    if (tron && !/\?/.test(tron) && tron.split(/\s+/).length <= 4 && !TU_HOI_TEN.test(tron) && !/[\d=+*/<>:;,]/.test(tron)) {
+      if (kho.biet(tron) && tron.split(/\s+/).length >= 2) { const t = await hoiTen(tron + '?'); if (t) return t }
+      const sk = !kho.biet(tron) && soKho(kho, tron)
+      if (sk && sk.chac && kho.biet(sk.cau)) { const t = await hoiTen(sk.cau + '?'); if (t) return { ...t, chu: `(Hiểu là: “${sk.cau}”)\n` + t.chu } }
+    }
     imLang = true
     let ra
     try { ra = await API.gui0(cau) } finally { imLang = false }
@@ -636,8 +650,9 @@ export const API = {
     // Câu gõ không dấu (chủ 22/12): thêm dấu lại. Câu hỏi chắc chắn thì hiểu luôn; câu dạy hay chưa chắc thì hỏi lại.
     if (khongDau(cau) && !tinhToan(cau)) { const r = await themDau(cau); if (r) return r }
     else if (/\p{L}/u.test(cau)) {
-      const moi = themDauTen(null, kho, cau)
-      if (moi && moi !== cau) { const sau = await API.gui0(moi); return { ...sau, chu: (/^\(Hiểu là/.test(sau.chu) ? '' : `(Hiểu là: “${moi}”)\n`) + sau.chu } }
+      // Câu có dấu (đủ, nửa, hay sai dấu): bỏ dấu tra kho, kho có một cách viết thì theo kho ("sóc trang" → Sóc Trăng).
+      const ck = chuanKho(kho, cau, await taiTuDien())
+      if (ck && ck.doi && ck.cau !== cau) { const sau = await API.gui0(ck.cau); return { ...sau, chu: (/^\(Hiểu là/.test(sau.chu) ? '' : `(Hiểu là: “${ck.cau}”)\n`) + sau.chu } }
     }
     // Chào hỏi, trò chuyện trước; không phải câu giao tiếp thì mới hiểu như tri thức.
     if (laKhach(kho) && /^khi (?:tôi|mình|em|ai đó|người ta|có người) (?:nói|chào|hỏi|bảo)\s/i.test(String(cau).trim())) { return { chu: KHACH_CHU } }

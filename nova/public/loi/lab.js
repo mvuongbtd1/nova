@@ -15,7 +15,7 @@ import { locGiaoAn, tachDong, yeuCauSoan } from './huan-luyen.js'
 import { TaiNoRon } from './tai-no-ron.js'
 import { giaiDeBai, docDongNghia, apDongNghia, hocCau, gomCau } from './dong-co.js'
 import { traTuTrong, noiTuDien } from './tu-dien.js'
-import { khongDau, themDauVoi, themDauTen, soKho } from './them-dau.js'
+import { khongDau, themDauVoi, themDauTen, soKho, chuanKho } from './them-dau.js'
 import { giaiLoiVan } from './toan-loi-van.js'
 import { timKhoangTrong, capNhatThacMac, thacMacDangHien, traLoiThacMac, ketHop, thuNghiem, loaiSuy, loaiSuyQuanHe, chuyenPhuongPhap, GIOI_HAN, donKhoYTuong } from './to-mo.js'
 
@@ -770,9 +770,12 @@ export const BAI = [
     hocCau(kd, phanTich('Rạch Giá ở Kiên Giang.', (t) => kd.biet(t)), { k: 'chu', cau: 'Rạch Giá ở Kiên Giang.' })
     const s1 = soKho(kd, 'rạch gía ở đâu'), s2 = soKho(kd, 'Rạc Gi ở đâu'), s3 = soKho(kd, 'con mèo ăn gì')
     ok(s1?.chac && s1.cau === 'Rạch Giá ở đâu' && s2 && !s2.chac && s2.diem >= 0.5 && s2.diem < 0.8 && s2.cau === 'Rạch Giá ở đâu' && !s3, 'so chữ với kho (80% khớp, 50–79% hỏi lại): ' + JSON.stringify([s1, s2, s3]))
+    hocCau(kd, phanTich('Cần Thơ ở Việt Nam.', (t) => kd.biet(t)), { k: 'chu', cau: 'Cần Thơ ở Việt Nam.' })
+    const ck1 = chuanKho(kd, 'cần tho ở đâu'), ck2 = chuanKho(kd, 'can tho'), ck3 = chuanKho(kd, 'cái bàn có 4 chân', { 'bàn': [] }), ck4 = chuanKho(kd, 'Tây Nguyên là cao nguyên.')
+    ok(ck1.cau === 'Cần Thơ ở đâu' && ck2.cau === 'Cần Thơ' && !ck3.doi && !ck4.doi, 'kho là nguồn chính xác (bỏ dấu tra kho): ' + JSON.stringify([ck1, ck2, ck3, ck4]))
     const gc = gomCau('Rạch Giá', ['Rạch Giá là thành phố', 'Rạch Giá ở Kiên Giang', 'Rạch Giá ở Việt Nam'])
     const gc2 = gomCau('Hà Nội', ['Hà Nội ở Việt Nam', 'Hà Nội là một thành phố', 'Hà Nội là thủ đô của Việt Nam'])
-    ok(gc === 'Rạch Giá là thành phố ở Kiên Giang, Việt Nam.' && gc2 === 'Hà Nội là thành phố và thủ đô của Việt Nam.' && gomCau('chó', ['chó là thú', 'chó có 4 chân']) === 'Chó là thú, có 4 chân.', 'gộp câu: ' + gc + ' | ' + gc2)
+    ok(gc === 'Rạch Giá là thành phố ở Kiên Giang, Việt Nam.' && gc2 === 'Hà Nội là thành phố và thủ đô của Việt Nam.' && gomCau('chó', ['chó là thú', 'chó có 4 chân']) === 'Chó là thú, có 4 chân.' && gomCau('Cần Thơ', ['Cần Thơ là thành phố', 'Cần Thơ là một thành phố', 'Cần Thơ ở Việt Nam']) === 'Cần Thơ là thành phố ở Việt Nam.', 'gộp câu: ' + gc + ' | ' + gc2)
     return 'đúng / không đúng theo điều đã biết; gì / con gì / ai trả lời từ mọi quan hệ, mượn của loài; chấm bài kiểm tra; có biết … không; rút gọn câu hỏi; câu hỏi thiếu dấu ? không bị ghi nhớ; từ đồng nghĩa; tra từ điển; câu không dấu; hỏi một cái tên'
   } },
 ]

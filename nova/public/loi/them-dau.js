@@ -213,3 +213,60 @@ export function soKho(kho, cau) {
   thay.forEach((x, i) => { for (const u of x.ung.slice(1)) { const c = [...best]; c[i] = u.ten; const v = viet(c); if (!ds.includes(v)) ds.push(v) } })
   return { cau: ds[0], ds: ds.slice(0, 3), chac, diem }
 }
+
+// KHO LÀ NGUỒN CHÍNH XÁC (chủ 22/12: "so với nguồn chính xác rồi; trong nguồn có nhiều cái như vậy mới cần dấu").
+// Bỏ hết dấu cả câu gõ lẫn nguồn (tên trong kho + chữ của các mẫu câu), tìm cụm dài nhất (1–4 chữ) khớp:
+// nguồn chỉ có MỘT cách viết → dùng cách viết của nguồn (bỏ qua dấu người gõ); nhiều cách viết → giữ cách người gõ
+// nếu trùng một cách, còn gõ không dấu thì để mập mờ (mo). Chữ gõ CÓ dấu mà chính nó là chữ có nghĩa (từ điển) thì giữ.
+// Trả về { cau, doi, mo, la } — doi: số cụm đã đổi; mo: cụm không dấu còn nhiều cách; la: chữ không dấu không có trong nguồn.
+function bangNguon(kho) {
+  const ds = kho.khaiNiem()
+  if (bangNguon.b && bangNguon.n === ds.length) return bangNguon.b
+  const m = new Map()
+  const them = (t) => { const k = bd(t); if (!k) return; if (!m.has(k)) m.set(k, new Set()); m.get(k).add(t) }
+  for (const w of tach(CUM)) them(w)
+  for (const w of TU_HOI) them(w)
+  for (const c of ds) { const t = kho.ten(c.k); if (t && t.split(/\s+/).length <= 4) them(t) }
+  bangNguon.b = m; bangNguon.n = ds.length
+  return m
+}
+export function chuanKho(kho, cau, td) {
+  const s = String(cau || '')
+  if (!kho || !/\p{L}/u.test(s)) return null
+  const m = bangNguon(kho)
+  const tk = s.split(/(\s+)/)
+  const chu = []
+  for (let i = 0; i < tk.length; i++) if (tk[i] && !/^\s+$/.test(tk[i])) chu.push(i)
+  const tron = (t) => t.replace(/[?.!,;:]+$/, '')
+  let doi = 0, mo = 0, la = 0
+  for (let a = 0; a < chu.length; a++) {
+    let xong = false
+    for (let n = Math.min(4, chu.length - a); n >= 1 && !xong; n--) {
+      const vt = chu.slice(a, a + n), ws = vt.map((i) => tron(tk[i]))
+      if (ws.some((w) => !/^\p{L}+$/u.test(w))) continue
+      const goc = ws.join(' '), set = m.get(bd(goc))
+      if (!set) continue
+      const ds = [...set], thuong = [...new Set(ds.map((x) => x.toLowerCase()))]
+      let chon = null
+      if (ds.some((x) => x === goc)) chon = goc
+      else if (thuong.length === 1) {
+        // Chữ gõ có dấu, là chữ có nghĩa khác nguồn ("bàn" khi kho chỉ có "bạn"): giữ cách người gõ.
+        if (CO_DAU.test(goc) && thuong[0] !== goc.toLowerCase() && td && td[goc.toLowerCase()]) chon = goc
+        else chon = ds.find((x) => /^\p{Lu}/u.test(x)) || ds[0]
+      } else {
+        const trung = ds.find((x) => x.toLowerCase() === goc.toLowerCase())
+        if (trung) chon = goc
+        else { if (!CO_DAU.test(goc)) mo++; chon = goc }
+      }
+      if (chon !== goc) {
+        // Giữ chữ hoa đầu câu như người gõ không quan trọng: dùng cách viết của nguồn.
+        const tt = chon.split(' ')
+        vt.forEach((v, j) => { tk[v] = tt[j] + tk[v].slice(ws[j].length) })
+        if (chon.toLowerCase() !== goc.toLowerCase()) doi++ // chỉ khác chữ hoa thì không tính là sửa
+      }
+      a += n - 1; xong = true
+    }
+    if (!xong) { const w = tron(tk[chu[a]]); if (/^\p{L}+$/u.test(w) && !CO_DAU.test(w)) la++ }
+  }
+  return { cau: tk.join(''), doi, mo, la }
+}
