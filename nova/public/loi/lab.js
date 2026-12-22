@@ -743,11 +743,16 @@ export const BAI = [
     const bk = (t) => ['ô tô', 'lợn', 'biết', 'tàu hỏa', 'xe lửa'].includes(t)
     const dn = docDongNghia('Đây là danh sách:\n1. **Rành** = biết\n- xe hơi = ô tô, xe con\nlợn = heo , xe lửa = tàu hỏa\nba = bố\nthạo => biết (kỹ năng)', bk, bk)
     const dnS = dn.cap.map((c) => c.tu + '=' + c.chuan).join(',')
-    ok(dnS === 'rành=biết,xe hơi=ô tô,xe con=ô tô,heo=lợn,tàu hỏa=xe lửa,thạo=biết', 'đọc từ đồng nghĩa: ' + dnS)
+    ok(dnS === 'rành=biết,thạo=biết,xe hơi=ô tô,xe con=ô tô,heo=lợn,tàu hỏa=xe lửa', 'đọc từ đồng nghĩa: ' + dnS)
     ok(dn.ten.length === 1 && dn.ten[0] === 'Xe lửa còn gọi là tàu hỏa.', 'hai tên đã biết → câu gộp tên')
     ok(dn.bo.length === 2, 'bỏ tiêu đề và từ nhiều nghĩa')
     const kdn = { tatCa: () => [{ tu: 'rành', chuan: 'biết' }, { tu: 'biết', chuan: 'hiểu' }, { tu: 'xe hơi', chuan: 'ô tô' }] }
     ok(apDongNghia(kdn, 'Bạn rành xe hơi không?') === 'Bạn hiểu ô tô không?' && apDongNghia(kdn, 'Xe hơi chạy.') === 'Ô tô chạy.', 'đổi từ theo chuỗi, giữ hoa đầu câu')
+    const dn2 = docDongNghia('Đẹp là tính từ.\nĐẹp có nét chung.\nĐẹp giống xinh.\nVui đồng nghĩa với mừng\nđẹp, xinh, tươi')
+    ok(dn2.cap.map((c) => c.tu + '=' + c.chuan).join(',') === 'đẹp=xinh,tươi=xinh,vui=mừng' && dn2.bo.length === 2, 'từ đồng nghĩa viết kiểu câu: ' + JSON.stringify(dn2.cap))
+    ok(/X giống Y\./.test(yeuCauSoan('từ gần nghĩa')) && /X trái với Y\./.test(yeuCauSoan('từ trái nghĩa')), 'chủ đề từ ngữ: yêu cầu đúng một mẫu câu')
+    const kl = new Kho(); const lg = locGiaoAn(kl, 'Đẹp có nét chung.\nĐẹp giống xinh.')
+    ok(lg.sai.includes('Đẹp có nét chung.') && lg.moi.includes('Đẹp giống xinh.'), 'giáo án: bỏ câu mơ hồ "có nét chung"')
     return 'đúng / không đúng theo điều đã biết; gì / con gì / ai trả lời từ mọi quan hệ, mượn của loài; chấm bài kiểm tra; có biết … không; rút gọn câu hỏi; câu hỏi thiếu dấu ? không bị ghi nhớ; từ đồng nghĩa'
   } },
 ]

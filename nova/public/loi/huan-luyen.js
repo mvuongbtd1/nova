@@ -7,9 +7,26 @@ import { tv } from './kho.js'
 export const GOI_MOI_LAN = 2000 // câu mỗi lần gửi lên hàng chờ (gửi nhiều lần nếu dài hơn)
 
 // Đoạn yêu cầu chép sang ChatGPT / Gemini / Claude…
+// Chủ đề từ ngữ (chủ 22/12: chọn "từ gần nghĩa" thì AI ngoài viết "Đẹp là tính từ.", "Đẹp có nét chung."):
+// mỗi chủ đề từ ngữ chỉ dùng ĐÚNG một mẫu câu NOVA hiểu.
+const MAU_TU_NGU = [
+  [/gần nghĩa|đồng nghĩa|cùng nghĩa/i, 'X giống Y.', 'hai từ gần nghĩa, cùng loại từ', ['Đẹp giống xinh.', 'Vui giống mừng.', 'To giống lớn.', 'Nhanh giống mau.']],
+  [/trái nghĩa/i, 'X trái với Y.', 'hai từ nghĩa trái ngược nhau', ['Nóng trái với lạnh.', 'Cao trái với thấp.', 'Ngày trái với đêm.']],
+  [/tên gọi khác|còn gọi là/i, 'X còn gọi là Y.', 'hai tên của cùng một vật, một nơi', ['Lợn còn gọi là heo.', 'Thành phố Hồ Chí Minh còn gọi là Sài Gòn.']],
+]
 export function yeuCauSoan(chuDe = '', so = 200) {
   chuDe = String(chuDe || '').trim() || 'kiến thức phổ thông tiểu học (con vật, cây cối, đồ vật, địa lý Việt Nam, cơ thể người, thời tiết)'
   so = Math.max(10, Math.min(5000, Number(so) || 200))
+  const tn = MAU_TU_NGU.find(([re]) => re.test(chuDe))
+  if (tn) return `Hãy soạn giáo án cho NOVA, một trí tuệ nhân tạo chỉ hiểu tiếng Việt viết theo mẫu câu cố định.
+Chủ đề: ${chuDe}.
+Viết ${so} câu, MỌI câu theo ĐÚNG một mẫu: ${tn[1]} (${tn[2]}), có dấu đầy đủ, kết thúc bằng dấu chấm. Ví dụ:
+${tn[3].join('\n')}
+Luật:
+- X, Y là từ ngắn 1–3 chữ, viết đủ chữ, không dấu phẩy.
+- KHÔNG viết câu nói về loại từ hay giải thích ("Đẹp là tính từ.", "Đẹp có nét chung.", "Hai từ này giống nhau.").
+- Chỉ viết cặp CHẮC CHẮN đúng, không lặp cặp.
+Chỉ trả về các câu, MỖI DÒNG MỘT CÂU, không đánh số, không tiêu đề, không giải thích.`
   return `Hãy soạn giáo án cho NOVA, một trí tuệ nhân tạo chỉ hiểu tiếng Việt viết theo mẫu câu cố định.
 Chủ đề: ${chuDe}.
 Viết ${so} câu, mỗi câu theo ĐÚNG một trong các mẫu sau, có dấu đầy đủ, kết thúc bằng dấu chấm:
@@ -54,6 +71,8 @@ export function locGiaoAn(kho, chu) {
     thay.add(k)
     const pt = phanTich(c, biet)
     if ((pt.kieu !== 'day' && pt.kieu !== 'ten_khac') || /\?/.test(c) || chuVoNghia(pt, biet)) { sai.push(c); continue }
+    // Câu mơ hồ, không nói được điều gì ("Đẹp có nét chung.", "Hai từ có điểm giống nhau.").
+    if (/(?:^|\s)(?:nét chung|điểm chung|đặc điểm chung|điểm giống|nét giống|giống nhau|nghĩa giống|ý nghĩa|nhiều nghĩa)\s*[.!]?$/i.test(c)) { sai.push(c); continue }
     if (pt.kieu === 'day' && !(pt.dk || []).length && biet(pt.ve.ct) && biet(pt.ve.dt)) {
       const ct = kho.khoaCua(pt.ve.ct), dt = kho.khoaCua(pt.ve.dt)
       if (kho.cua(ct).some((p) => p.qh === pt.ve.qh && p.dt === dt && !p.dk.length && (tv(p).f <= 0.5) === !!pt.ve.phu)) { daBiet++; continue }

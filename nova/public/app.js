@@ -522,7 +522,24 @@ async function themDN(chu, nut) {
 $('dnThem').addEventListener('click', async () => { if (await themDN(`${$('dnTu').value} = ${$('dnChuan').value}`, $('dnThem'))) { $('dnTu').value = ''; $('dnChuan').value = '' } })
 $('dnChuan').addEventListener('keydown', (e) => { if (e.key === 'Enter') $('dnThem').click() })
 $('dnNap').addEventListener('click', async () => { if ($('dnDan').value.trim() && await themDN($('dnDan').value, $('dnNap'))) $('dnDan').value = '' })
-const YEU_CAU_DN = 'Liệt kê 100 cặp từ đồng nghĩa tiếng Việt hay dùng khi nói chuyện và hỏi đáp (cách nói khác, từ địa phương, tên gọi khác của đồ vật, con vật, nơi chốn). Viết theo mẫu, mỗi dòng nhiều cặp cách nhau dấu phẩy:\nxe hơi = ô tô, xe lửa = tàu hỏa, heo = lợn, rành = biết\nQuy tắc: chỉ viết các cặp, không đánh số, không tiêu đề, không giải thích, không in đậm. Không dùng từ một chữ cái, không dùng số, không dùng từ nhiều nghĩa (ba, trái, bông). Mỗi từ chỉ xuất hiện một lần.'
+const YEU_CAU_DN = `Bạn soạn danh sách TỪ ĐỒNG NGHĨA tiếng Việt để nạp vào phần mềm NOVA. Phần mềm chỉ đọc được đúng một kiểu viết, viết sai sẽ bị bỏ.
+
+KIỂU VIẾT BẮT BUỘC: từ = từ, các cặp cách nhau dấu phẩy, mỗi dòng 5 đến 10 cặp.
+Bên phải dấu = là từ phổ thông, hay dùng nhất. Bên trái là cách nói khác (từ địa phương, từ cũ, từ nói tắt, tên gọi khác).
+
+MẪU KẾT QUẢ (viết y như vầy):
+xe hơi = ô tô, xe lửa = tàu hỏa, heo = lợn, bắp = ngô, trái thơm = quả dứa
+rành = biết, thạo = biết, tại sao = vì sao, chỗ nào = ở đâu, bao nhiu = bao nhiêu
+xinh = đẹp, mau = nhanh, bự = to, mắc = đắt, hổng = không
+
+LUẬT:
+1. Mỗi từ 1 đến 3 chữ, viết đủ dấu, không có số.
+2. Không viết câu, không giải thích, không ghi loại từ (không viết "Đẹp là tính từ", "hai từ có nét chung").
+3. Không đánh số, không gạch đầu dòng, không tiêu đề, không in đậm, không lời chào.
+4. Không dùng từ một chữ cái, không dùng từ nhiều nghĩa (ba, trái, bông, má).
+5. Mỗi từ bên trái chỉ xuất hiện một lần. Không viết cặp ngược lại (đã có "heo = lợn" thì không viết "lợn = heo").
+
+Hãy viết 100 cặp. Chủ đề: cách nói hằng ngày, con vật, đồ vật, đồ ăn, cách hỏi. Bắt đầu viết ngay dòng đầu tiên, không nói gì thêm.`
 $('dnChep').addEventListener('click', async () => { const ok = await chep(YEU_CAU_DN); const b = $('dnChep'); b.textContent = ok ? '✓ Đã chép, dán sang AI kia nhé' : 'Không chép được'; setTimeout(() => { b.textContent = '📋 Chép yêu cầu cho AI khác' }, 2500) })
 $('dnDs').addEventListener('click', async (e) => {
   const b = e.target.closest('button[data-xoa]'); if (!b) return

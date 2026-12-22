@@ -416,9 +416,11 @@ export function apDongNghia(k, cau) {
 // "ô tô = xe hơi = xe con" là một nhóm; đoạn không có "=" ghép vào nhóm trước ("xe hơi = ô tô, xe con").
 // Bỏ số thứ tự, gạch đầu dòng, in đậm, ngoặc giải thích, tiêu đề. Từ chuẩn của nhóm = từ NOVA đã biết, không có thì vế phải của "=".
 // Nhóm có từ hai tên NOVA đều biết (tên sự vật) → thêm câu "X còn gọi là Y." để thầy gộp hai tên trong não chung.
-const DN_CAM = new Set(['ba', 'má', 'trái', 'bông', 'chi', 'ai', 'đâu', 'nào', 'gì', 'có', 'là', 'không', 'và', 'thì', 'mà', 'của', 'cho', 'được'])
+// DN_NHIEU: từ nhiều nghĩa, bỏ cả cặp. DN_CAM: từ chức năng, chỉ được làm từ chuẩn ("hổng = không").
+const DN_NHIEU = new Set(['ba', 'má', 'trái', 'bông', 'chi', 'mắt', 'đường', 'bàn'])
+const DN_CAM = new Set(['ai', 'đâu', 'nào', 'gì', 'có', 'là', 'không', 'và', 'thì', 'mà', 'của', 'cho', 'được', 'chưa'])
 const gonTu = (x) => { let t = x.replace(/\([^)]*\)/g, ' ').replace(/[“”"'`*_#]/g, ' ').replace(/[.!?…]+$/, '').replace(/\s+/g, ' ').trim(); if (/^\p{Lu}[^\p{Lu}]*$/u.test(t)) t = t.toLowerCase(); return t }
-const tuHopLe = (x) => x.length >= 2 && x.length <= 40 && /\p{L}/u.test(x) && !/\d/.test(x) && x.split(' ').length <= 4 && !DN_CAM.has(x.toLowerCase())
+const tuHopLe = (x) => x.length >= 2 && x.length <= 40 && /\p{L}/u.test(x) && !/\d/.test(x) && x.split(' ').length <= 4
 export function docDongNghia(chu, biet = () => false, laTen = () => false) {
   const nhom = [], bo = []
   for (const dong0 of String(chu || '').split(/\n/)) {
@@ -426,6 +428,10 @@ export function docDongNghia(chu, biet = () => false, laTen = () => false) {
     if (!dong) continue
     dong = dong.replace(/\s*(?:=>|->|→|⇒|≈|<=>|↔)\s*/g, ' = ').replace(/\s+[-–—]\s+/g, ' = ')
     if (!/=/.test(dong) && /^[^:]{2,40}:\s*\S/.test(dong)) dong = dong.replace(':', ' = ')
+    // Câu kiểu giáo án: "Đẹp giống xinh.", "Vui đồng nghĩa với mừng", "Lợn còn gọi là heo."
+    if (!/=/.test(dong)) dong = dong.replace(/^([^,.;]{1,40}?)\s+(?:giống|đồng nghĩa với|gần nghĩa với|cùng nghĩa với|nghĩa là|còn gọi là|cũng là|tức là)\s+([^,;]{1,40}?)[.!]?$/i, '$1 = $2')
+    // Dòng chỉ gồm các từ ngắn cách nhau dấu phẩy ("đẹp, xinh, tươi"): một nhóm.
+    if (!/=/.test(dong) && /^[\p{L} ]{2,30}(?:,\s*[\p{L} ]{2,30})+\.?$/u.test(dong) && dong.split(',').every((x) => x.trim().split(' ').length <= 3)) dong = dong.replace(/\.$/, '').split(',').join(' = ')
     if (!/=/.test(dong)) { bo.push(dong0.trim()); continue }
     let cur = null
     for (const doan of dong.split(/[,;]| hoặc /)) {
@@ -433,15 +439,28 @@ export function docDongNghia(chu, biet = () => false, laTen = () => false) {
       if (/=/.test(doan)) { const ps = doan.split('=').map(gonTu); cur = [...ps]; cur.phai = ps[ps.length - 1]; nhom.push(cur) } else if (cur) cur.push(gonTu(doan))
     }
   }
+  // Gộp các nhóm có chung một từ ("đẹp = xinh" và "đẹp, xinh, tươi" → một nhóm, một từ chuẩn).
+  const gop = []
+  for (const g of nhom) {
+    const khoa = new Set(g.map((x) => boDau(x)))
+    const cung = gop.filter((h) => h.some((x) => khoa.has(boDau(x))))
+    const moi = Object.assign([...cung.flat(), ...g], { phai: cung[0]?.phai || g.phai })
+    if (!cung.length) { gop.push(moi); continue }
+    gop[gop.indexOf(cung[0])] = moi
+    for (const h of cung.slice(1)) gop.splice(gop.indexOf(h), 1)
+  }
   const cap = [], ten = [], da = new Set()
-  for (const g0 of nhom) {
+  for (const g0 of gop) {
     const sai = g0.filter((x) => x && !tuHopLe(x))
     const g = [...new Map(g0.filter(tuHopLe).map((x) => [boDau(x), x])).values()]
     if (sai.length) bo.push(sai.join(', ') + ' (từ quá ngắn, có số hoặc nhiều nghĩa)')
     if (g.length < 2) continue
     // Không từ nào đã biết: lấy vế phải của dấu "=" ("xe hơi = ô tô, xe con" → ô tô).
-    const chuan = g.find(biet) || g.find((x) => boDau(x) === boDau(g0.phai || '')) || g[g.length - 1]
-    for (const x of g) if (x !== chuan && !da.has(boDau(x))) { da.add(boDau(x)); cap.push({ tu: x, chuan }) }
+    // Từ nhiều nghĩa / từ chức năng (ba, trái, không…) chỉ được làm từ chuẩn, không bị đổi đi.
+    if (g.some((x) => DN_NHIEU.has(x.toLowerCase()))) { bo.push(g.join(' = ') + ' (có từ nhiều nghĩa)'); continue }
+    const cam = g.filter((x) => DN_CAM.has(x.toLowerCase()))
+    const chuan = (cam.length === 1 ? cam[0] : null) || g.find(biet) || g.find((x) => boDau(x) === boDau(g0.phai || '')) || g[g.length - 1]
+    for (const x of g) if (x !== chuan && !da.has(boDau(x))) { if (DN_CAM.has(x.toLowerCase())) { bo.push(x + ' (từ nhiều nghĩa, không đổi đi được)'); continue } da.add(boDau(x)); cap.push({ tu: x, chuan }) }
     const tenBiet = g.filter(laTen)
     for (const x of tenBiet) if (x !== chuan && laTen(chuan)) ten.push(`${chuan.replace(/^\p{Ll}/u, (c) => c.toUpperCase())} còn gọi là ${x}.`)
   }
