@@ -15,7 +15,7 @@ import { locGiaoAn, tachDong, yeuCauSoan } from './huan-luyen.js'
 import { TaiNoRon } from './tai-no-ron.js'
 import { giaiDeBai, docDongNghia, apDongNghia, hocCau, gomCau } from './dong-co.js'
 import { traTuTrong, noiTuDien } from './tu-dien.js'
-import { khongDau, themDauVoi, themDauTen } from './them-dau.js'
+import { khongDau, themDauVoi, themDauTen, soKho } from './them-dau.js'
 import { giaiLoiVan } from './toan-loi-van.js'
 import { timKhoangTrong, capNhatThacMac, thacMacDangHien, traLoiThacMac, ketHop, thuNghiem, loaiSuy, loaiSuyQuanHe, chuyenPhuongPhap, GIOI_HAN, donKhoYTuong } from './to-mo.js'
 
@@ -767,6 +767,9 @@ export const BAI = [
     const tdau = (c) => themDauVoi({ 'cá voi': [['N', 'Loài thú sống ở biển.']] }, kd, c)?.cau
     ok(tdau('con ga co may chan') === 'Con gà có mấy chân' && tdau('hue o dau') === 'Huế ở đâu' && tdau('ca voi la thu khong') === 'Cá voi là thú không', 'thêm dấu: ' + [tdau('con ga co may chan'), tdau('hue o dau'), tdau('ca voi la thu khong')].join(' | '))
     ok(themDauTen(null, kd, 'hue ở đâu') === 'Huế ở đâu' && themDauTen(null, kd, 'cá voi ở đâu') === null, 'câu nửa có dấu: ' + themDauTen(null, kd, 'hue ở đâu'))
+    hocCau(kd, phanTich('Rạch Giá ở Kiên Giang.', (t) => kd.biet(t)), { k: 'chu', cau: 'Rạch Giá ở Kiên Giang.' })
+    const s1 = soKho(kd, 'rạch gía ở đâu'), s2 = soKho(kd, 'Rạc Gi ở đâu'), s3 = soKho(kd, 'con mèo ăn gì')
+    ok(s1?.chac && s1.cau === 'Rạch Giá ở đâu' && s2 && !s2.chac && s2.diem >= 0.5 && s2.diem < 0.8 && s2.cau === 'Rạch Giá ở đâu' && !s3, 'so chữ với kho (80% khớp, 50–79% hỏi lại): ' + JSON.stringify([s1, s2, s3]))
     const gc = gomCau('Rạch Giá', ['Rạch Giá là thành phố', 'Rạch Giá ở Kiên Giang', 'Rạch Giá ở Việt Nam'])
     const gc2 = gomCau('Hà Nội', ['Hà Nội ở Việt Nam', 'Hà Nội là một thành phố', 'Hà Nội là thủ đô của Việt Nam'])
     ok(gc === 'Rạch Giá là thành phố ở Kiên Giang, Việt Nam.' && gc2 === 'Hà Nội là thành phố và thủ đô của Việt Nam.' && gomCau('chó', ['chó là thú', 'chó có 4 chân']) === 'Chó là thú, có 4 chân.', 'gộp câu: ' + gc + ' | ' + gc2)

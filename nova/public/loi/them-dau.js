@@ -140,3 +140,76 @@ export function themDauTen(td, kho, cau) {
   }
   return doi ? tk.join('') : null
 }
+
+// SO CHỮ VỚI KHO (chủ 22/12: "có dấu hay không thì phải so với kho"; "80 khớp, 50–79 hỏi lại").
+// Dùng khi câu gốc không hiểu / chưa biết. Bỏ dấu cả hai bên rồi so từng cụm 1–4 chữ với tên trong kho
+// (độ giống = 1 − khoảng cách sửa chữ / độ dài). ≥ 80%: thay luôn (chac); 50–79%: đưa 2–3 cách để hỏi lại.
+// Không so cụm toàn chữ thường dùng (là, có, ở, gì, con…), không so cụm đã là tên trong kho.
+function lev(a, b) {
+  if (a === b) return 0
+  let p = Array.from({ length: b.length + 1 }, (_, j) => j)
+  for (let i = 1; i <= a.length; i++) {
+    const q = [i]
+    for (let j = 1; j <= b.length; j++) q[j] = Math.min(p[j] + 1, q[j - 1] + 1, p[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1))
+    p = q
+  }
+  return p[b.length]
+}
+export const SO_KHOP = 0.8, SO_HOI = 0.5
+export function soKho(kho, cau) {
+  const s = String(cau || '')
+  if (!kho || !/\p{L}/u.test(s)) return null
+  const idx = bangTen(kho)
+  if (!idx.ham) idx.ham = new Set([...tach(CUM), ...TU_HOI, 'nova', 'thì', 'sao', 'vậy', 'nhỉ', 'hả', 'à', 'ạ', 'và', 'với', 'cho', 'được', 'nào'].map(bd))
+  if (!idx.ds) idx.ds = [...idx.ten.entries()]
+  const tk = s.split(/(\s+)/)
+  const chu = []
+  for (let i = 0; i < tk.length; i++) if (tk[i] && !/^\s+$/.test(tk[i])) chu.push(i)
+  const tron = (t) => t.replace(/[?.!,;:]+$/, '')
+  const thay = [] // { vt, ws, ung: [{ ten, d }] }
+  for (let a = 0; a < chu.length; a++) {
+    let tot = null
+    for (let n = Math.min(4, chu.length - a); n >= 1; n--) {
+      const vt = chu.slice(a, a + n), ws = vt.map((i) => tron(tk[i]))
+      if (ws.some((w) => !/^\p{L}+$/u.test(w))) continue
+      const goc = ws.join(' ')
+      if (kho.biet(goc)) { tot = { biet: true, n }; break }
+      // Cụm phải bắt đầu và kết thúc bằng chữ không phải chữ thường dùng.
+      // Chữ đầu cụm không phải chữ thường dùng; chữ cuối thường dùng được nhận khi cụm có từ 2 chữ (Rạc Gi -> Rạch Giá).
+      if (idx.ham.has(bd(ws[0]))) continue
+      const k = bd(goc)
+      if (k.length < 2) continue
+      const ung = []
+      for (const [kt, names] of idx.ds) {
+        if (Math.abs(kt.length - k.length) > Math.max(2, k.length * 0.4)) continue
+        const d = 1 - lev(k, kt) / Math.max(k.length, kt.length)
+        if (d < SO_HOI) continue
+        if (d < 1 && k.length < 4) continue // chữ quá ngắn chỉ nhận khi giống hẳn
+        for (const t of names) ung.push({ ten: t, d })
+      }
+      if (!ung.length) continue
+      ung.sort((x, y) => y.d - x.d)
+      const g = ung.filter((u) => u.d >= ung[0].d - 0.12) // chỉ hỏi các cách gần ngang nhau
+      if (!tot || ung[0].d > tot.ung[0].d) tot = { vt, ws, ung: g.slice(0, 3), n }
+    }
+    if (!tot) continue
+    if (!tot.biet) thay.push(tot)
+    a += tot.n - 1
+  }
+  if (!thay.length) return null
+  const viet = (chon) => {
+    const t2 = [...tk]
+    thay.forEach((x, i) => {
+      const tt = chon[i].split(' ')
+      x.vt.forEach((v, j) => { t2[v] = j < tt.length ? (j === x.vt.length - 1 ? tt.slice(j).join(' ') : tt[j]) + t2[v].slice(x.ws[j].length) : t2[v].slice(x.ws[j].length) })
+    })
+    return t2.join('').replace(/\s+/g, ' ').trim()
+  }
+  const best = thay.map((x) => x.ung[0].ten)
+  const diem = Math.min(...thay.map((x) => x.ung[0].d))
+  // Chắc: mọi cụm ≥ 80% và cụm nào cũng chỉ có một tên ≥ 80% (khác nhau ở cách viết thì không chắc: "ca" → cá / cà).
+  const chac = diem >= SO_KHOP && thay.every((x) => x.ung.filter((u) => u.d >= SO_KHOP).length === 1)
+  const ds = [viet(best)]
+  thay.forEach((x, i) => { for (const u of x.ung.slice(1)) { const c = [...best]; c[i] = u.ten; const v = viet(c); if (!ds.includes(v)) ds.push(v) } })
+  return { cau: ds[0], ds: ds.slice(0, 3), chac, diem }
+}

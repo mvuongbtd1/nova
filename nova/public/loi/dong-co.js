@@ -21,7 +21,7 @@ import { THAY_URL, cauHoiChoThay, cauChuaHieuChoThay, daGuiChuaHieu, hocBai, bao
 import { doanYA, chonTheoNghia, boDau, giongChu } from './doan-y.js'
 import { rutGon } from './rut-gon.js'
 import { traTu, noiTuDien, taiTuDien } from './tu-dien.js'
-import { khongDau, themDauVoi, themDauTen } from './them-dau.js'
+import { khongDau, themDauVoi, themDauTen, soKho } from './them-dau.js'
 export { hocCau }
 
 // ---------- dùng chung (cả bài thử) ----------
@@ -132,6 +132,9 @@ let henGui = null
 // Thầy kiểm tra (chủ 21/12): mỗi bài thầy gửi kèm câu hỏi tự nhiên về câu vừa dạy, đáp án là câu đó.
 // NOVA tự trả lời (không dùng mạng), chấm, ghi điểm theo ngày ở 'kt:<ngày>'. Câu không hiểu thì gửi thầy dạy khuôn.
 let dangThi = false
+// Đang thử câu gốc trước khi so chữ với kho: chưa gửi thầy (so chữ không ra mới gửi).
+let imLang = false
+const SO_CHO = new Set()
 async function thiThu(ds) {
   if (!ds.length) return null
   const d = ngayMay(Date.now())
@@ -162,7 +165,7 @@ function chuaHieu(cau, pt) {
   else { const m = goiY(cau, hoiCau); ly.push(`Mẫu gần nhất: “${m[0]}”, ví dụ: “${m[1]}”.`) }
   if (chu) ly.push(`Dạy mình cách đáp: Khi tôi nói “${cau.replace(/[.!?]+$/, '')}” thì trả lời “…”.`)
   // Gửi câu này cho thầy AI để thầy dạy mình cách hiểu (chủ 20/12).
-  if (/\p{L}+\s+\p{L}+/u.test(cau) && cau.length <= 150 && ghiCauChuaBiet(kho, cau.trim(), 'chua_hieu')) { guiThaySau(); ly.push('Mình đã gửi câu này cho thầy AI, thầy sẽ dạy mình cách hiểu.') }
+  if (!imLang && /\p{L}+\s+\p{L}+/u.test(cau) && cau.length <= 150 && ghiCauChuaBiet(kho, cau.trim(), 'chua_hieu')) { guiThaySau(); ly.push('Mình đã gửi câu này cho thầy AI, thầy sẽ dạy mình cách hiểu.') }
   return { chu: 'Mình chưa hiểu câu này.', ly_do: ly }
 }
 // Khuôn hỏi học từ thầy ("{X} {Y} được hông" = "{X} có {Y} không"): đổi câu về mẫu rồi hiểu.
@@ -272,7 +275,7 @@ async function hieuCau(cau, choDoan = true) {
     if (d) return { chu: d.doan.ds.length > 1 ? 'Ý bạn là câu nào?' : `Ý bạn là: “${d.doan.cau}”${/\?$/.test(d.doan.cau) ? '' : '?'}`, doan: d.doan }
     // Hiểu câu hỏi (khung chung) nhưng chưa biết đáp: gửi thầy như câu hỏi, không phải câu chưa hiểu.
     if (kh && kh.hieu) {
-      if (!dangThi && ghiCauChuaBiet(kho, cau.trim())) guiThaySau()
+      if (!dangThi && !imLang && ghiCauChuaBiet(kho, cau.trim())) guiThaySau()
       return { chu: kh.chu, tt: 'chua_biet', ly_do: ['Mình đã gửi câu hỏi này cho thầy AI, thầy sẽ dạy mình câu trả lời.'] }
     }
     return chuaHieu(cau, pt)
@@ -299,7 +302,7 @@ async function hieuCau(cau, choDoan = true) {
     const d = choDoan ? await thuDoan(cau, true) : null
     if (d && d.nho) { const sau = await hieuCau(d.nho, false); return { ...sau, chu: `(Hiểu là: “${d.nho}”)\n` + sau.chu } }
     if (d) return { chu: `Mình chưa biết điều này. Ý bạn là: “${d.doan.cau}”`, doan: d.doan }
-    if (!dangThi && ghiCauChuaBiet(kho, cau)) guiThaySau()
+    if (!dangThi && !imLang && ghiCauChuaBiet(kho, cau)) guiThaySau()
     return { chu: r.chu, tt: r.tt, ly_do: [...(r.ly_do || []), 'Mình đã gửi câu hỏi này cho thầy AI, thầy sẽ dạy mình câu trả lời.'], chon: goiChon(r.chon) }
   }
   return { chu: r.chu, tt: r.tt, ly_do: r.ly_do, chon: goiChon(r.chon) }
@@ -355,7 +358,7 @@ async function hoiTen(cau) {
   const td = await traTu(x)
   if (td) return noiTuDien(td)
   if (!hoiDau) return null
-  if (!dangThi && ghiCauChuaBiet(kho, `${x} là gì?`)) guiThaySau()
+  if (!dangThi && !imLang && ghiCauChuaBiet(kho, `${x} là gì?`)) guiThaySau()
   return { chu: `Mình chưa biết về ${thuong1(x)}.`, tt: 'chua_biet', ly_do: ['Mình đã gửi tên này cho thầy AI, thầy sẽ dạy mình.'] }
 }
 
@@ -398,7 +401,7 @@ async function traLoiBiet(pt, cau, choDoan) {
   // Không phải vật đã biết: có thể là câu trò chuyện ("Bạn có biết hát không?").
   const g = doanGiaoTiep(kho, cau, giongChu)
   if (g) return g
-  if (!dangThi && ghiCauChuaBiet(kho, cau.trim())) guiThaySau()
+  if (!dangThi && !imLang && ghiCauChuaBiet(kho, cau.trim())) guiThaySau()
   const td = await traTu(x)
   if (td) { const o = noiTuDien(td); return { ...o, chu: `Mình chưa học về ${thuong1(x)}, nhưng ${o.chu.replace(/^T/, 't')}` } }
   return { chu: `Mình chưa biết về ${thuong1(x)}.`, tt: 'chua_biet', ly_do: ['Mình đã gửi câu hỏi này cho thầy AI, thầy sẽ dạy mình.'] }
@@ -542,7 +545,7 @@ async function guiDongNghia(ma, du) {
 const SAI_HIEU = ['chua_hieu', 'thieu_dau', 'rong']
 async function themDau(cau) {
   const nho = kho.lay('dy:' + boDau(cau))
-  if (nho) { const sau = await API.gui(nho.cau); return { ...sau, chu: `(Hiểu là: “${nho.cau}”)\n` + sau.chu } }
+  if (nho) { const sau = await API.gui0(nho.cau); return { ...sau, chu: `(Hiểu là: “${nho.cau}”)\n` + sau.chu } }
   const r = themDauVoi(await taiTuDien(), kho, cau)
   if (!r || khongDau(r.cau)) return null
   // Xếp các cách thêm dấu: hiểu được trước, nói về vật đã biết trước, rồi theo điểm.
@@ -557,7 +560,7 @@ async function themDau(cau) {
   const chac = dau.hieu && (!ke || !ke.hieu || (dau.hoi && !ke.hoi) || (dau.biet && !ke.biet) || (dau.i === 0 && r.cach_biet >= 1))
   const day = ['day', 'ten_khac'].includes(dau.pt.kieu) && !rutGon(dau.c).hoi
   if (chac && !day) {
-    const sau = await API.gui(dau.c)
+    const sau = await API.gui0(dau.c)
     return { ...sau, chu: `(Hiểu là: “${dau.c}”)\n` + sau.chu }
   }
   // Câu dạy không dấu: hỏi lại, bấm Đúng mới ghi nhớ. Chưa chắc: đưa 2–3 cách để chọn.
@@ -604,13 +607,37 @@ export const API = {
   },
   async xoaDongNghia(tu, ma) { return guiDongNghia(ma, { xoa: [tu] }) },
   // Câu chủ gõ trong ô trò chuyện. Trả lời sau khi đã lưu bền ("đã nhớ" là đã nằm trên máy).
+  // So chữ với kho (chủ 22/12): câu gốc không hiểu / chưa biết thì bỏ dấu so với tên trong kho.
+  // ≥ 80% khớp: trả lời theo câu đã sửa; 50–79%: hỏi lại "Ý bạn là…". Không ra thì xử lý câu gốc như cũ (gửi thầy).
   async gui(cau) {
+    const nho = !khongDau(cau) && kho.lay('dy:' + boDau(cau))
+    if (nho && SO_CHO.has(cau)) return API.gui0(nho.cau)
+    imLang = true
+    let ra
+    try { ra = await API.gui0(cau) } finally { imLang = false }
+    const hong = !ra.doan && (ra.tt === 'chua_biet' || /^(?:\(Hiểu là[^\n]*\n)?(?:Mình chưa hiểu|Mình chưa biết|Bạn gõ có dấu)/.test(String(ra.chu || '')))
+    if (!hong) return ra
+    const sk = soKho(kho, cau)
+    if (sk && sk.cau !== cau) {
+      if (sk.chac) {
+        const sau = await API.gui0(sk.cau)
+        const hong2 = !sau.doan && (sau.tt === 'chua_biet' || /^(?:\(Hiểu là[^\n]*\n)?(?:Mình chưa hiểu|Bạn gõ có dấu)/.test(String(sau.chu || '')))
+        if (!hong2) return { ...sau, chu: (/^\(Hiểu là/.test(sau.chu) ? '' : `(Hiểu là: “${sk.cau}”)\n`) + sau.chu }
+      } else {
+        SO_CHO.add(cau)
+        return { chu: sk.ds.length > 1 ? 'Ý bạn là câu nào?' : `Ý bạn là: “${sk.ds[0]}”?`, doan: { goc: cau, cau: sk.ds[0], ds: sk.ds, cach: 'so' },
+          ly_do: [`Mình so chữ với kho: giống khoảng ${Math.round(sk.diem * 100)}% (dưới 80% nên hỏi lại). Bấm chọn thì lần sau gõ y vậy mình hiểu luôn.`] }
+      }
+    }
+    return API.gui0(cau)
+  },
+  async gui0(cau) {
     cau = apDongNghia(kho, cau)
     // Câu gõ không dấu (chủ 22/12): thêm dấu lại. Câu hỏi chắc chắn thì hiểu luôn; câu dạy hay chưa chắc thì hỏi lại.
     if (khongDau(cau) && !tinhToan(cau)) { const r = await themDau(cau); if (r) return r }
     else if (/\p{L}/u.test(cau)) {
       const moi = themDauTen(null, kho, cau)
-      if (moi && moi !== cau) { const sau = await API.gui(moi); return { ...sau, chu: (/^\(Hiểu là/.test(sau.chu) ? '' : `(Hiểu là: “${moi}”)\n`) + sau.chu } }
+      if (moi && moi !== cau) { const sau = await API.gui0(moi); return { ...sau, chu: (/^\(Hiểu là/.test(sau.chu) ? '' : `(Hiểu là: “${moi}”)\n`) + sau.chu } }
     }
     // Chào hỏi, trò chuyện trước; không phải câu giao tiếp thì mới hiểu như tri thức.
     if (laKhach(kho) && /^khi (?:tôi|mình|em|ai đó|người ta|có người) (?:nói|chào|hỏi|bảo)\s/i.test(String(cau).trim())) { return { chu: KHACH_CHU } }
@@ -634,7 +661,7 @@ export const API = {
   async xacNhanY(goc, cau) {
     kho.dat('dy:' + boDau(goc), { noi: goc, cau, luc: Date.now() }, 'đoán ý', `“${goc}” = “${cau}”`, 'chu')
     // Câu không dấu đã thêm dấu: đi đủ đường như câu gõ có dấu (phép tính, trò chuyện, dạy…).
-    const ra = khongDau(goc) ? await API.gui(cau) : await hieuCau(cau, false)
+    const ra = khongDau(goc) || SO_CHO.has(goc) ? await API.gui0(cau) : await hieuCau(cau, false)
     await kho.choLuu()
     return ra
   },
