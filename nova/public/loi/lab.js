@@ -4,6 +4,7 @@ import { Kho, tv } from './kho.js'
 import { phanTich, chuVoNghia } from './ngon-ngu.js'
 import { rutGon } from './rut-gon.js'
 import { hoi, hoiKhung, bietVe } from './suy-luan.js'
+import { chuanHoi, traLoiTuNhien } from './hoi-tu-nhien.js'
 import { traLoiGiaoTiep, doanGiaoTiep, coXungHo } from './giao-tiep.js'
 import { hocBai, baoCaoHoc, cauHoiChoThay, cauChuaHieuChoThay, daGuiChuaHieu, chamThi } from './thay-ai.js'
 import { ghiCauChuaBiet } from './to-mo.js'
@@ -776,6 +777,8 @@ export const BAI = [
     ok(ck1.cau === 'Cần Thơ ở đâu' && ck2.cau === 'Cần Thơ' && !ck3.doi && !ck4.doi, 'kho là nguồn chính xác (bỏ dấu tra kho): ' + JSON.stringify([ck1, ck2, ck3, ck4]))
     hocCau(kd, phanTich('Chì là kim loại.', (t) => kd.biet(t)), { k: 'chu', cau: 'Chì là kim loại.' })
     { const tdc = { chi: [['N', 'Chân hoặc tay.']], 'chì': [['N', 'Kim loại.']] }, a = chuanKho(kd, 'chi là gì?', tdc), b = chuanKho(kd, 'chi la gi', tdc); ok(a.cau === 'chi là gì?' && !a.doi && !a.mo && b.mo && b.moTu.includes('chi'), 'chi (tay chân) không bị đổi thành chì: ' + JSON.stringify([a, b])) }
+    { const c = (x) => chuanHoi(x); ok(c('Huế nằm chỗ nào?') === 'Huế ở đâu?' && c('chuồn chuồn bao nhiêu cái chân vậy?') === 'Chuồn chuồn có mấy chân?' && c('nhện thì có mấy chân hả?') === 'Nhện có mấy chân?' && c('kể tên vài loài chim') === 'Những gì là chim?' && c('gà nghĩa là gì?') === 'Gà là gì?' && c('Gà là chim.') === 'Gà là chim.', 'câu hỏi tự nhiên → khuôn chuẩn') }
+    { const k3 = moi(); daySo(k3, ['Gà là chim.', 'Vịt là chim.', 'Gà có mào.', 'Nhện có 8 chân.', 'Gà có 2 chân.']); const a = traLoiTuNhien(k3, 'gà với vịt khác nhau chỗ nào'), b = traLoiTuNhien(k3, 'con nào nhiều chân nhất'); ok(/cả hai đều là chim/.test(a?.chu) && /Gà có mào/.test(a?.chu) && /^Nhện/.test(b?.chu), 'so sánh, nhiều nhất: ' + a?.chu + ' | ' + b?.chu) }
     const gc = gomCau('Rạch Giá', ['Rạch Giá là thành phố', 'Rạch Giá ở Kiên Giang', 'Rạch Giá ở Việt Nam'])
     const gc2 = gomCau('Hà Nội', ['Hà Nội ở Việt Nam', 'Hà Nội là một thành phố', 'Hà Nội là thủ đô của Việt Nam'])
     ok(gc === 'Rạch Giá là thành phố ở Kiên Giang, Việt Nam.' && gc2 === 'Hà Nội là thành phố và thủ đô của Việt Nam.' && gomCau('chó', ['chó là thú', 'chó có 4 chân']) === 'Chó là thú, có 4 chân.' && gomCau('Cần Thơ', ['Cần Thơ là thành phố', 'Cần Thơ là một thành phố', 'Cần Thơ ở Việt Nam']) === 'Cần Thơ là thành phố ở Việt Nam.', 'gộp câu: ' + gc + ' | ' + gc2)

@@ -22,6 +22,7 @@ import { doanYA, chonTheoNghia, boDau, giongChu } from './doan-y.js'
 import { rutGon } from './rut-gon.js'
 import { traTu, noiTuDien, taiTuDien } from './tu-dien.js'
 import { khongDau, themDauVoi, soKho, chuanKho } from './them-dau.js'
+import { chuanHoi, traLoiTuNhien } from './hoi-tu-nhien.js'
 export { hocCau }
 
 // ---------- dùng chung (cả bài thử) ----------
@@ -650,7 +651,13 @@ export const API = {
     try { ra = await API.gui0(cau) } finally { imLang = false }
     const hong = !ra.doan && (ra.tt === 'chua_biet' || /^(?:\(Hiểu là[^\n]*\n)?(?:Mình chưa hiểu|Mình chưa biết|Bạn gõ có dấu)/.test(String(ra.chu || '')))
     if (!hong) return ra
-    const sk = soKho(kho, cau)
+    let sk = soKho(kho, cau)
+    // Chỉ sửa chữ gõ sai: mọi chữ bị đổi đều là chữ có nghĩa trong từ điển ("nơi" → "nồi", "ta" → "tạ") thì không phải gõ sai.
+    if (sk && sk.cau !== cau) {
+      const td = await taiTuDien(), a = String(cau).toLowerCase().split(/[\s?.!,]+/).filter(Boolean)
+      const bTu = new Set(sk.cau.toLowerCase().split(/[\s?.!,]+/).filter(Boolean)), doi = a.filter((w) => !bTu.has(w))
+      if (doi.length && doi.every((w) => td?.[w])) sk = null
+    }
     if (sk && sk.cau !== cau) {
       if (sk.chac) {
         const sau = await API.gui0(sk.cau)
@@ -666,6 +673,14 @@ export const API = {
   },
   async gui0(cau) {
     cau = apDongNghia(kho, cau)
+    // Câu hỏi nói tự nhiên (chủ 22/12): rút về khuôn chuẩn ("nằm chỗ nào" → "ở đâu", "kể tên vài loài chim" → "Những gì là chim?"),
+    // rồi các kiểu hỏi mới (so sánh hai vật, nhiều / ít … nhất).
+    if (!khongDau(cau)) {
+      const ch = chuanHoi(cau)
+      if (ch && ch !== String(cau).trim() && ch.replace(/[?.!]+$/, '').toLowerCase() !== String(cau).trim().replace(/[?.!]+$/, '').toLowerCase()) cau = ch
+      const tn = traLoiTuNhien(kho, cau)
+      if (tn) return tn
+    }
     // Câu gõ không dấu (chủ 22/12): thêm dấu lại. Câu hỏi chắc chắn thì hiểu luôn; câu dạy hay chưa chắc thì hỏi lại.
     if (khongDau(cau) && !tinhToan(cau)) { const r = await themDau(cau); if (r) return r }
     else if (/\p{L}/u.test(cau)) {
