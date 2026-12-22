@@ -20,7 +20,8 @@ import { hocCau } from './hoc.js'
 import { THAY_URL, cauHoiChoThay, cauChuaHieuChoThay, daGuiChuaHieu, hocBai, baoCaoHoc, chamThi, ngayMay } from './thay-ai.js'
 import { doanYA, chonTheoNghia, boDau, giongChu } from './doan-y.js'
 import { rutGon } from './rut-gon.js'
-import { traTu, noiTuDien } from './tu-dien.js'
+import { traTu, noiTuDien, taiTuDien } from './tu-dien.js'
+import { khongDau, themDauVoi } from './them-dau.js'
 export { hocCau }
 
 // ---------- dùng chung (cả bài thử) ----------
@@ -493,6 +494,34 @@ async function guiDongNghia(ma, du) {
   return o
 }
 
+const SAI_HIEU = ['chua_hieu', 'thieu_dau', 'rong']
+async function themDau(cau) {
+  const nho = kho.lay('dy:' + boDau(cau))
+  if (nho) { const sau = await API.gui(nho.cau); return { ...sau, chu: `(Hiểu là: “${nho.cau}”)\n` + sau.chu } }
+  const r = themDauVoi(await taiTuDien(), kho, cau)
+  if (!r || khongDau(r.cau)) return null
+  // Xếp các cách thêm dấu: hiểu được trước, nói về vật đã biết trước, rồi theo điểm.
+  const xep = r.ds.map((c, i) => {
+    const pt = phanTich(c, (t) => kho.biet(t)), ct = pt.ve?.ct || pt.ct || pt.x
+    const hieu = !SAI_HIEU.includes(pt.kieu) || !!tinhToan(c) || !!hoiKhung(kho, c)
+    const hoiC = hieu && (!['day', 'ten_khac'].includes(pt.kieu) || rutGon(c).hoi)
+    return { c, i, pt, hieu, hoi: hoiC, biet: ct ? kho.biet(String(ct)) : false }
+  }).sort((a, b) => (b.hieu - a.hieu) || (b.hoi - a.hoi) || (b.biet - a.biet) || (a.i - b.i))
+  const dau = xep[0], ke = xep[1]
+  // "Huế ở đâu" (câu hỏi) hơn "Huế ở đậu" (câu dạy lạ): một cách là câu hỏi, các cách khác không → chắc.
+  const chac = dau.hieu && (!ke || !ke.hieu || (dau.hoi && !ke.hoi) || (dau.biet && !ke.biet) || (dau.i === 0 && r.cach_biet >= 1))
+  const day = ['day', 'ten_khac'].includes(dau.pt.kieu) && !rutGon(dau.c).hoi
+  if (chac && !day) {
+    const sau = await API.gui(dau.c)
+    return { ...sau, chu: `(Hiểu là: “${dau.c}”)\n` + sau.chu }
+  }
+  // Câu dạy không dấu: hỏi lại, bấm Đúng mới ghi nhớ. Chưa chắc: đưa 2–3 cách để chọn.
+  const ds = (chac ? [dau] : xep.filter((x) => x.hieu).slice(0, 3)).map((x) => x.c)
+  if (!ds.length) return null
+  return { chu: ds.length > 1 ? 'Bạn gõ không dấu, ý bạn là câu nào?' : `Ý bạn là: “${ds[0]}”?`, doan: { goc: cau, cau: ds[0], ds, cach: 'dau' },
+    ly_do: ['Mình tự thêm dấu cho câu không dấu. Bấm Đúng thì mình nhớ, lần sau gõ y vậy là hiểu luôn.'] }
+}
+
 export const API = {
   ping() { return 'pong' },
   // opts.chu: mở bằng link có ?vai=chu (máy của chủ) → máy này được dạy.
@@ -532,6 +561,8 @@ export const API = {
   // Câu chủ gõ trong ô trò chuyện. Trả lời sau khi đã lưu bền ("đã nhớ" là đã nằm trên máy).
   async gui(cau) {
     cau = apDongNghia(kho, cau)
+    // Câu gõ không dấu (chủ 22/12): thêm dấu lại. Câu hỏi chắc chắn thì hiểu luôn; câu dạy hay chưa chắc thì hỏi lại.
+    if (khongDau(cau) && !tinhToan(cau)) { const r = await themDau(cau); if (r) return r }
     // Chào hỏi, trò chuyện trước; không phải câu giao tiếp thì mới hiểu như tri thức.
     if (laKhach(kho) && /^khi (?:tôi|mình|em|ai đó|người ta|có người) (?:nói|chào|hỏi|bảo)\s/i.test(String(cau).trim())) { return { chu: KHACH_CHU } }
     // Phép tính, đổi đơn vị, chẵn lẻ: bộ tính toán trả lời luôn (chính xác, không cần học, khách cũng dùng được).
@@ -553,7 +584,8 @@ export const API = {
   // Chủ bấm "Đúng" khi NOVA đoán ý: nhớ cách nói này (lần sau hiểu luôn, hoàn tác được) rồi làm theo câu đã đoán.
   async xacNhanY(goc, cau) {
     kho.dat('dy:' + boDau(goc), { noi: goc, cau, luc: Date.now() }, 'đoán ý', `“${goc}” = “${cau}”`, 'chu')
-    const ra = await hieuCau(cau, false)
+    // Câu không dấu đã thêm dấu: đi đủ đường như câu gõ có dấu (phép tính, trò chuyện, dạy…).
+    const ra = khongDau(goc) ? await API.gui(cau) : await hieuCau(cau, false)
     await kho.choLuu()
     return ra
   },

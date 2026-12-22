@@ -13,8 +13,9 @@ import { apKhuon, noiDap, dungMach, LOAI_DAP } from './cach-noi.js'
 import { taiHopLe, miengHopLe } from './tai-mieng.js'
 import { locGiaoAn, tachDong, yeuCauSoan } from './huan-luyen.js'
 import { TaiNoRon } from './tai-no-ron.js'
-import { giaiDeBai, docDongNghia, apDongNghia } from './dong-co.js'
+import { giaiDeBai, docDongNghia, apDongNghia, hocCau } from './dong-co.js'
 import { traTuTrong, noiTuDien } from './tu-dien.js'
+import { khongDau, themDauVoi } from './them-dau.js'
 import { giaiLoiVan } from './toan-loi-van.js'
 import { timKhoangTrong, capNhatThacMac, thacMacDangHien, traLoiThacMac, ketHop, thuNghiem, loaiSuy, loaiSuyQuanHe, chuyenPhuongPhap, GIOI_HAN, donKhoYTuong } from './to-mo.js'
 
@@ -760,7 +761,12 @@ export const BAI = [
     ok(tdg && tdg.tu === 'gà' && tdo && tdo.tu === 'ô tô' && !traTuTrong(TDT, 'khủng long bay'), 'tra từ điển: bỏ "con", bỏ hoa / dấu hỏi')
     const nd = noiTuDien(tdg)
     ok(nd.chu === 'Theo từ điển, “gà” (danh từ): loài chim nuôi để lấy thịt và trứng.' && nd.ly_do.some((l) => /CC BY-SA/.test(l)) && nd.ly_do.some((l) => /động từ/.test(l)), 'câu trả lời từ điển ghi loại từ, nghĩa khác, nguồn: ' + nd.chu)
-    return 'đúng / không đúng theo điều đã biết; gì / con gì / ai trả lời từ mọi quan hệ, mượn của loài; chấm bài kiểm tra; có biết … không; rút gọn câu hỏi; câu hỏi thiếu dấu ? không bị ghi nhớ; từ đồng nghĩa; tra từ điển'
+    // Câu không dấu (chủ 22/12): thêm dấu bằng tên trong kho + cụm hỏi thường gặp (không cần từ điển)
+    ok(khongDau('con ga co may chan') && !khongDau('con gà có mấy chân') && !khongDau('15 + 7'), 'nhận ra câu không dấu')
+    const kd = new Kho(); for (const c of ['Gà có 2 chân.', 'Huế ở Việt Nam.', 'Mèo bắt chuột.', 'Cá voi là thú.']) hocCau(kd, phanTich(c, (t) => kd.biet(t)), { k: 'chu', cau: c })
+    const tdau = (c) => themDauVoi({ 'cá voi': [['N', 'Loài thú sống ở biển.']] }, kd, c)?.cau
+    ok(tdau('con ga co may chan') === 'Con gà có mấy chân' && tdau('hue o dau') === 'Huế ở đâu' && tdau('ca voi la thu khong') === 'Cá voi là thú không', 'thêm dấu: ' + [tdau('con ga co may chan'), tdau('hue o dau'), tdau('ca voi la thu khong')].join(' | '))
+    return 'đúng / không đúng theo điều đã biết; gì / con gì / ai trả lời từ mọi quan hệ, mượn của loài; chấm bài kiểm tra; có biết … không; rút gọn câu hỏi; câu hỏi thiếu dấu ? không bị ghi nhớ; từ đồng nghĩa; tra từ điển; câu không dấu'
   } },
 ]
 
