@@ -23,6 +23,7 @@ import { rutGon } from './rut-gon.js'
 import { traTu, noiTuDien, taiTuDien } from './tu-dien.js'
 import { khongDau, themDauVoi, soKho, chuanKho } from './them-dau.js'
 import { chuanHoi, traLoiTuNhien } from './hoi-tu-nhien.js'
+import { suyDem } from './suy-dem.js'
 export { hocCau }
 
 // ---------- dùng chung (cả bài thử) ----------
@@ -680,6 +681,9 @@ export const API = {
       if (ch && ch !== String(cau).trim() && ch.replace(/[?.!]+$/, '').toLowerCase() !== String(cau).trim().replace(/[?.!]+$/, '').toLowerCase()) cau = ch
       const tn = traLoiTuNhien(kho, cau)
       if (tn) return tn
+      // Suy luận đếm: "4 con bò 2 con vịt có mấy chân", kiểm tra "3 mèo 2 gà có 10 chân", bài toán gà – chó.
+      const sd = suyDem(kho, cau)
+      if (sd) return sd
     }
     // Câu gõ không dấu (chủ 22/12): thêm dấu lại. Câu hỏi chắc chắn thì hiểu luôn; câu dạy hay chưa chắc thì hỏi lại.
     if (khongDau(cau) && !tinhToan(cau)) { const r = await themDau(cau); if (r) return r }
