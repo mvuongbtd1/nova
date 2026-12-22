@@ -2,6 +2,7 @@
 // Bài nào cần máy thật (tắt tab giữa lúc ghi, đo trên điện thoại, chủ chấm) thì ghi "cần máy thật".
 import { Kho, tv } from './kho.js'
 import { phanTich, chuVoNghia } from './ngon-ngu.js'
+import { rutGon } from './rut-gon.js'
 import { hoi, hoiKhung, bietVe } from './suy-luan.js'
 import { traLoiGiaoTiep, doanGiaoTiep, coXungHo } from './giao-tiep.js'
 import { hocBai, baoCaoHoc, cauHoiChoThay, cauChuaHieuChoThay, daGuiChuaHieu, chamThi } from './thay-ai.js'
@@ -725,7 +726,15 @@ export const BAI = [
     ok(bv.n >= 2 && bv.cau[0] === 'cá voi là thú' && bv.cau.includes('cá voi không phải là cá'), 'điều biết về cá voi: ' + JSON.stringify(bv.cau))
     ok(bietVe(k, 'thú').cau.some((c) => /mèo là thú/.test(c)), 'biết về thú: kể cả loại con')
     ok(!bietVe(k, 'khủng long').n, 'không biết thì không bịa')
-    return 'đúng / không đúng theo điều đã biết; gì / con gì / ai trả lời từ mọi quan hệ, mượn của loài; chấm bài kiểm tra; có biết … không'
+    // Rút gọn câu hỏi: cùng nghĩa thì cùng câu gọn
+    const gon = (c) => rutGon(c).gon
+    for (const c of ['bạn biết xe ô tô chứ ?', 'bạn có biết xe ô tô ?', 'bạn biết xe ô tô không ?', 'xe ô tô bạn biết hông', 'bạn có rành về xe ô tô ko', 'bạn từng nghe về xe ô tô chưa', 'Bạn ơi, bạn có biết xe ô tô không vậy?'])
+      ok(gon(c) === 'Bạn có biết xe ô tô không?', `rút gọn “${c}” → “${gon(c)}”`)
+    ok(gon('cho mình hỏi huế nằm ở đâu thế') === 'Huế ở đâu?' && gon('mèo ăn j') === 'Mèo ăn gì?' && gon('gà mấy chân z') === 'Gà có mấy chân?', 'rút gọn: lời mở đầu, viết tắt, chữ đệm')
+    ok(gon('Sẻ có bay không hả?') === 'Sẻ có bay không?' && gon('Rắn là bò sát, đúng chứ?') === 'Rắn là bò sát, đúng không?', 'rút gọn: giữ ý có / không, xác nhận')
+    ok(!rutGon('Chim có cánh.').hoi && !rutGon('Sao Hỏa là hành tinh.').hoi, 'câu dạy không bị tưởng là câu hỏi')
+    ok(rutGon('bạn biết xe ô tô chứ').loi === rutGon('bạn có biết xe ô tô ko').loi, 'cùng lõi để so với kho')
+    return 'đúng / không đúng theo điều đã biết; gì / con gì / ai trả lời từ mọi quan hệ, mượn của loài; chấm bài kiểm tra; có biết … không; rút gọn câu hỏi'
   } },
 ]
 

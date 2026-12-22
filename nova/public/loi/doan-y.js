@@ -3,6 +3,7 @@
 // Cách B (có mạng): nhờ AI tạo vector trên Cloudflare (Worker nova-thay, /vec) so NGHĨA cả câu với các câu NOVA hỏi được.
 // Đoán ra câu nào cũng chỉ là "Ý bạn là: …?" — chủ bấm Đúng mới tính. Vector KHÔNG tạo ra điều NOVA biết.
 import { phanTich, chuan, cauHoi, hoa, tenFn, QH_CHUAN } from './ngon-ngu.js'
+import { rutGon } from './rut-gon.js'
 
 // Bỏ dấu, bỏ gạch nối / khoảng trắng thừa: "Tô-ky-ô" → "tokyo".
 export const boDau = (s) => chuan(s).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/đ/g, 'd').replace(/[-‐]/g, '').replace(/[^\p{L}\p{N} ]/gu, ' ').replace(/\s+/g, ' ').trim()
@@ -102,8 +103,12 @@ export function cauUngVien(kho, cau, toiDa = 300) {
 // chiTen: câu đã đúng mẫu, chỉ thử đổi tên lạ về tên đã biết (không đoán câu khác).
 export function doanYA(kho, cau, chiTen = false) {
   const daNho = kho.lay('dy:' + boDau(cau)); if (daNho) return { cau: daNho.cau, cach: 'nho' }
+  // Câu đã nhớ có cùng lõi khi rút gọn ("gà mấy chân z" = "gà mấy chân hả bạn").
+  const loi = rutGon(cau).loi
+  if (loi) for (const d of kho.tatCa('dy:')) if (d && d.noi && d.cau && rutGon(d.noi).loi === loi) return { cau: d.cau, cach: 'nho' }
   if (chiTen) { const s = sangTenBiet(kho, cau); return s ? { cau: s, cach: 'A' } : {} }
-  const sua = apLuat(cau)
+  const rg = rutGon(cau)
+  const sua = apLuat(rg.hoi ? rg.gon : cau)
   const ok = (s) => { const p = phanTich(s, (t) => kho.biet(t)); return p.kieu !== 'chua_hieu' && p.kieu !== 'thieu_dau' && p.kieu !== 'rong' }
   // A1: sửa cách nói (và tên lạ → tên đã biết)
   for (const s of [sua, sangTenBiet(kho, sua)].filter(Boolean).reverse())
@@ -111,7 +116,9 @@ export function doanYA(kho, cau, chiTen = false) {
   if (ok(cau)) { const s = sangTenBiet(kho, cau); if (s) return { cau: s, cach: 'A' } }
   // A3: câu NOVA hỏi được, giống mặt chữ nhất
   const uv = /\?\s*$/.test(sua) ? cauUngVien(kho, sua) : []
-  const xep = uv.map((u) => [u, giongChu(sua, u)]).sort((a, b) => b[1] - a[1])
+  // So chữ với các câu NOVA hỏi được, cả hai bên đã rút gọn (bỏ chữ không đổi nghĩa).
+  const lSua = rutGon(sua).loi || sua
+  const xep = uv.map((u) => [u, Math.max(giongChu(sua, u), giongChu(lSua, rutGon(u).loi || u))]).sort((a, b) => b[1] - a[1])
   if (xep.length && xep[0][1] >= 0.8 && (xep.length < 2 || xep[0][1] - xep[1][1] >= 0.08)) return { cau: xep[0][0], cach: 'A' }
   return { ung_vien: uv, sua }
 }

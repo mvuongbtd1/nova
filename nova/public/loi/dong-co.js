@@ -19,6 +19,7 @@ import { locGiaoAn } from './huan-luyen.js'
 import { hocCau } from './hoc.js'
 import { THAY_URL, cauHoiChoThay, cauChuaHieuChoThay, daGuiChuaHieu, hocBai, baoCaoHoc, chamThi, ngayMay } from './thay-ai.js'
 import { doanYA, chonTheoNghia, boDau, giongChu } from './doan-y.js'
+import { rutGon } from './rut-gon.js'
 export { hocCau }
 
 // ---------- dùng chung (cả bài thử) ----------
@@ -242,13 +243,21 @@ const HOI_TU = /(?:^|\s)(?:mấy|bao nhiêu|bao nhiu)\s|(?:^|\s)(?:gì|đâu|nà
 const HOI_CUOI = /(?:^|\s)(?:hông|hôn|hem|ko|kg|không|chưa|hả|hở|chăng)(?:\s+(?:dạ|vậy|ạ|nhỉ|ta|thế|nhở))?\s*[.!]*\s*$/i
 async function hieuCau(cau, choDoan = true) {
   let pt = phanTich(cau, (t) => kho.biet(t))
-  if ((pt.kieu === 'day' || pt.kieu === 'ten_khac') && (HOI_CUOI.test(cau) || HOI_TU.test(cau))) pt = { kieu: 'chua_hieu', cau }
+  // Rút gọn câu hỏi (chủ 22/12): bỏ chữ thừa, gom chữ cùng nghĩa ("có biết" = "biết", bỏ "không / chứ" cuối câu…).
+  // Câu gốc không hiểu, bị hiểu lầm thành câu dạy, hay là "có biết" mà bị bắt nhầm thì dùng câu rút gọn.
+  const rg = rutGon(cau)
+  if (rg.hoi && boDau(rg.gon) !== boDau(cau)) {
+    const p2 = phanTich(rg.gon, (t) => kho.biet(t))
+    const xau = ['chua_hieu', 'day', 'ten_khac', 'thieu_dau'].includes(pt.kieu) || (pt.kieu === 'co_khong' && /^(?:bạn|nova|cậu|em|mày)$/i.test(String(pt.ve?.ct || '')))
+    if (p2.kieu === 'co_biet' && pt.kieu !== 'co_biet' || (xau && !['chua_hieu', 'thieu_dau', 'rong', 'day', 'ten_khac'].includes(p2.kieu))) pt = { ...p2, cau }
+  }
+  if ((pt.kieu === 'day' || pt.kieu === 'ten_khac') && (rg.hoi || HOI_CUOI.test(cau) || HOI_TU.test(cau))) pt = { kieu: 'chua_hieu', cau }
   if (pt.kieu === 'thieu_dau' || pt.kieu === 'chua_hieu' || pt.kieu === 'rong') {
     // Câu trò chuyện nói khác mẫu ("bạn rành tiếng Việt hông"): so chữ với câu ví dụ, trả lời luôn.
     const g = pt.kieu === 'chua_hieu' ? doanGiaoTiep(kho, cau, giongChu) : null
     if (g) return g
     // Khung hỏi chung: "Cây trắc dùng để làm gì?", "Con gì ăn chuột?" (chủ 21/12).
-    const kh = pt.kieu === 'chua_hieu' ? hoiKhung(kho, cau) : null
+    const kh = pt.kieu === 'chua_hieu' ? (hoiKhung(kho, rg.hoi ? rg.gon : cau) || hoiKhung(kho, cau)) : null
     if (kh && !kh.chua_biet) return { chu: kh.chu, tt: kh.tt, ly_do: kh.ly_do }
     if (choDoan && pt.kieu === 'chua_hieu') { const k = await thuKhuon(cau); if (k) return k }
     if (choDoan && pt.kieu === 'chua_hieu') { const k = await thuTaiNR(cau); if (k) return k }
@@ -301,7 +310,9 @@ function thuong1(s) {
 }
 const CHUA_CHAC = /\s*\((?:chưa chắc|giả thuyết|mâu thuẫn)\)/g
 async function traLoiBiet(pt, cau, choDoan) {
-  const x = pt.x.replace(/[.?!]+$/, '').trim()
+  let x = pt.x.replace(/[.?!]+$/, '').trim()
+  // "xe ô tô" = "ô tô", "con mèo" = "mèo", "cây xoài" = "xoài" khi kho chỉ biết tên ngắn (hoặc ngược lại).
+  if (!kho.biet(x)) { const ngan = x.replace(/^(?:con|cây|quả|trái|xe|cái|chiếc|hoa|loài)\s+/i, ''); if (ngan !== x && kho.biet(ngan)) x = ngan }
   const q = x.replace(/^\p{Ll}/u, (c) => c.toUpperCase()) + '?'
   const ptq = phanTich(q, (t) => kho.biet(t))
   if (!SAI_KIEU.includes(ptq.kieu) || tachKhung(q)) {
