@@ -1,3 +1,4 @@
+import { rutGon } from './rut-gon.js'
 // NOVA – tiếng Việt có kiểm soát. Chỉ nhận các mẫu câu đã định; ngoài mẫu thì báo chưa hiểu, không đoán.
 // Mẫu câu là dữ liệu (MAU_DAY, MAU_HOI) để giai đoạn 5 sửa được.
 
@@ -100,7 +101,27 @@ export const MAU_HOI = [
 ]
 
 // Phân tích một câu. Trả về { kieu, ... } hoặc { kieu: 'chua_hieu' } / { kieu: 'thieu_dau' }.
+// Câu có từ hỏi / chữ hỏi cuối câu mà thiếu "?" (chủ 22/12: "gà là gì" từng bị ghi nhớ thành “gà là Gì”):
+// không bao giờ là câu dạy. Viết lại bằng rutGon rồi hiểu lại; vẫn không hiểu thì là câu hỏi chưa hiểu.
+const TU_HOI_RE = /(?:^|\s)(?:gì|j|chi|ai|đâu|nào|mấy|bao nhiêu|bao nhiu)(?:\s|[.!…]|$)(?!\s*(?:cũng|hết))(?<!(?:^|\s)(?:Ai|Chi|Đâu|Nào)\s(?=\p{Lu}))/iu
+const DUOI_HOI_RE = /(?:^|\s)(?:không|hông|hôn|hem|khum|ko|k|hok|chưa|chứ|hả|hở|à|nhỉ|nhể|chăng|ư)(?:\s+(?:vậy|thế|ạ|ta|bạn|nha|nhé))?\s*[.!…]*\s*$/i
+export function laCauHoi(cau, ve) {
+  const s = chuan(cau)
+  if (/\?\s*$/.test(s) || DUOI_HOI_RE.test(s)) return true
+  if (!ve) return TU_HOI_RE.test(s)
+  return [ve.ct, ve.dt].some((x) => x && TU_HOI_RE.test(String(x)))
+}
 export function phanTich(cau, biet) {
+  const p = phanTich0(cau, biet)
+  if ((p.kieu === 'day' || p.kieu === 'ten_khac') && laCauHoi(cau, p.ve || { ct: p.ct, dt: p.phu })) {
+    const g = rutGon(cau).gon
+    const p2 = g && !/\?$/.test(chuan(cau)) || g !== chuan(cau) ? phanTich0(g, biet) : null
+    if (p2 && !['day', 'ten_khac', 'rong', 'thieu_dau'].includes(p2.kieu)) return { ...p2, cau: chuan(cau) }
+    return { kieu: 'chua_hieu', cau: chuan(cau), hoi: true }
+  }
+  return p
+}
+function phanTich0(cau, biet) {
   const goc = chuan(cau)
   if (!goc) return { kieu: 'rong' }
   if (thieuDau(goc)) return { kieu: 'thieu_dau' }

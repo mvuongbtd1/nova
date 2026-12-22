@@ -6,13 +6,13 @@ import { chuan } from './ngon-ngu.js'
 // Chữ viết tắt / nói tắt khi gõ điện thoại → chữ đầy đủ.
 export const VIET_TAT = [
   ['không', ['ko', 'k', 'kg', 'kh', 'khg', 'hông', 'hong', 'hôn', 'hem', 'khum', 'hok', 'hk', 'hăm']],
-  ['gì', ['j', 'ji', 'zì', 'dì']], ['được', ['dc', 'đc', 'dk', 'đk']], ['như thế nào', ['ntn']],
+  ['gì', ['j', 'ji', 'zì', 'dì', 'chi']], ['được', ['dc', 'đc', 'dk', 'đk']], ['như thế nào', ['ntn']],
   ['vậy', ['z', 'dị', 'zậy', 'dậy', 'vại']], ['biết', ['bít', 'bik', 'bjk']], ['mình', ['mk', 'mik']], ['bạn', ['bn', 'b']],
 ]
 // Lời gọi, lời mở đầu: bỏ đi không đổi nghĩa.
 const DAU = /^(?:(?:bạn|nova|cậu|em|anh|chị|bé) ơi|ê|này|nè|cho (?:mình|tôi|em|tớ|tui) hỏi(?: (?:chút|tí|xíu|nhé|nha))?(?: là)?|(?:mình|tôi|em|tớ|tui) (?:muốn|hỏi) (?:hỏi|bạn|chút|tí)?(?: là)?|hỏi (?:chút|tí|xíu)(?: là)?)[,\s]+/i
 // Chữ đệm cuối câu (và lời gọi cuối câu): bỏ đi không đổi nghĩa.
-const CUOI = /[,\s]+(?:vậy|thế|nhé|nha|nhá|ạ|ta|trời|đó|đấy|nè|hen|ha|hở|vậy ta|thế nhỉ|bạn|nova|cậu|em|bạn ơi|nova ơi)$/i
+const CUOI = /[,\s]+(?:vậy|thế|nhé|nha|nhá|ạ|á|ấy|ta|trời|đó|đấy|nè|hen|ha|hở|vậy ta|thế nhỉ|bạn|nova|cậu|em|bạn ơi|nova ơi)$/i
 // Chữ hỏi cuối câu: bỏ đi, nhớ là câu hỏi có / không.
 export const DUOI_HOI = ['không', 'chưa', 'chứ', 'hả', 'à', 'nhỉ', 'nhể', 'chăng', 'sao', 'ư']
 // "biết" và các chữ cùng nghĩa khi hỏi NOVA: "có biết", "rành", "hiểu", "từng nghe về", "biết gì về" … = "biết".
@@ -34,6 +34,7 @@ export function rutGon(cau) {
   let duoi = ''
   for (let i = 0; i < 2; i++) { const m = s.match(RE_DUOI); if (!m) break; duoi ||= m[1].toLowerCase(); s = s.slice(0, m.index).trim(); for (let j = 0; j < 3; j++) { const t = s.replace(CUOI, ''); if (t === s) break; s = t } }
   s = s.replace(/(^|\s)(?:sống|nằm) ở(?=\s)/gi, '$1ở').replace(/\s+/g, ' ').trim()
+  s = s.replace(/\slà (?:cái|con|thứ|loài|loại|cái thứ) gì$/i, ' là gì')
   // "gà mấy chân" = "gà có mấy chân" (nói tắt bỏ "có").
   s = s.replace(/^(?!.*\scó\s)(.+?)\s+(mấy|bao nhiêu|bao nhiu)\s+(\S+(?:\s\S+){0,2})$/i, '$1 có $2 $3')
   // "…, đúng / phải" còn lại sau khi bỏ "không / chứ": hỏi xác nhận.
@@ -47,7 +48,7 @@ export function rutGon(cau) {
   let gon
   if (biet && hoi) gon = `Bạn có biết ${biet} không?`
   else if (xn) gon = `${Hoa(s)}, đúng không?`
-  else if (duoi && duoi !== 'sao') gon = `${Hoa(s)} không?`
+  else if (duoi && duoi !== 'sao' && !TU_HOI.test(s)) gon = `${Hoa(s)} không?`
   else if (hoi) gon = `${Hoa(s)}${duoi === 'sao' ? (/\sthì$/i.test(s) ? ' sao' : ' thì sao') : ''}?`
   else gon = `${Hoa(s)}.`
   const loi = (biet ? 'biết ' + biet : s).toLowerCase().replace(/[,;:]/g, ' ').replace(/(^|\s)(?:có|cái|chiếc|con|những|các|một)(?=\s)/g, '$1').replace(/\s+/g, ' ').trim()

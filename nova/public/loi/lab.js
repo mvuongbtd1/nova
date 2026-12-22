@@ -734,7 +734,12 @@ export const BAI = [
     ok(gon('Sẻ có bay không hả?') === 'Sẻ có bay không?' && gon('Rắn là bò sát, đúng chứ?') === 'Rắn là bò sát, đúng không?', 'rút gọn: giữ ý có / không, xác nhận')
     ok(!rutGon('Chim có cánh.').hoi && !rutGon('Sao Hỏa là hành tinh.').hoi, 'câu dạy không bị tưởng là câu hỏi')
     ok(rutGon('bạn biết xe ô tô chứ').loi === rutGon('bạn có biết xe ô tô ko').loi, 'cùng lõi để so với kho')
-    return 'đúng / không đúng theo điều đã biết; gì / con gì / ai trả lời từ mọi quan hệ, mượn của loài; chấm bài kiểm tra; có biết … không; rút gọn câu hỏi'
+    // Câu hỏi thiếu "?" không bao giờ là câu dạy (chủ 22/12: "gà là gì" từng thành “gà là Gì”)
+    for (const c of ['gà là gì', 'Gà là Gì', 'gà là j', 'gà là con gì', 'gà là gì vậy bạn', 'gà là gì hả', 'mèo ăn gì nhỉ', 'gà là ai'])
+      ok(!['day', 'ten_khac'].includes(phanTich(c, () => false).kieu), `“${c}” không phải câu dạy`)
+    for (const c of ['Ai Cập ở châu Phi.', 'Sao Hỏa là hành tinh.', 'Gà là gia cầm.'])
+      ok(phanTich(c, () => false).kieu === 'day', `“${c}” vẫn là câu dạy`)
+    return 'đúng / không đúng theo điều đã biết; gì / con gì / ai trả lời từ mọi quan hệ, mượn của loài; chấm bài kiểm tra; có biết … không; rút gọn câu hỏi; câu hỏi thiếu dấu ? không bị ghi nhớ'
   } },
 ]
 

@@ -7,7 +7,7 @@ import { phanTich, goiY, cauCua, hoa, tenFn, chuVoNghia } from './ngon-ngu.js'
 import { hoi, hoiKhung, bietVe, tachKhung, nguonChu, LopTam } from './suy-luan.js'
 import { TEN_TT } from './chan-tri.js'
 import { GOI_GOC } from './goi-goc.js'
-import { thacMacDangHien, traLoiThacMac, ghiCauChuaBiet, nhip, TEN_PHEP } from './to-mo.js'
+import { thacMacDangHien, traLoiThacMac, ghiCauChuaBiet, guiLaiThay, nhip, TEN_PHEP } from './to-mo.js'
 import { chayLab } from './lab.js'
 import { traLoiGiaoTiep, coXungHo, viDuGT, dapTheoY, doanGiaoTiep } from './giao-tiep.js'
 import { apKhuon, dungMach } from './cach-noi.js'
@@ -114,6 +114,7 @@ async function thuDoan(cau, chiTen = false) {
   let d = a.cau ? a : chiTen ? null : await doanYB(a.sua || cau, a.ung_vien || [], coXungHo(cau) ? viDuGT(kho) : [])
   if (d && d.gt) return { gt: d.gt }
   if (!d || boDau(d.cau) === boDau(cau)) return null
+  const dk = kho.lay('dk:' + boDau(cau)); if (dk && boDau(dk.cau) === boDau(d.cau)) return null
   if (d.cach === 'nho') return { nho: d.cau }
   return { doan: { goc: cau, cau: d.cau, ds: d.ds && d.ds.length > 1 ? d.ds : [d.cau], cach: d.cach } }
 }
@@ -384,6 +385,27 @@ export function giaiDeBai(kho, cau) {
   return { chu: `(Theo đề bài: ${d.chu.map((c) => c.replace(/^\p{Lu}(?=\p{Ll})/u, (x) => x.toLowerCase())).join('; ')})\n` + r.chu, tt: r.tt, ly_do: r.ly_do }
 }
 
+// Dọn điều ghi nhớ nhầm từ câu hỏi (chủ 22/12: "gà là gì" thành “gà là Gì”): chỗ của tên là từ hỏi → bác bỏ.
+const TEN_HOI = /^(?:(?:cái|con|thứ|loài|loại) )?(?:gì|j|chi|ai|đâu|nào|mấy|bao nhiêu)(?: (?:vậy|thế|nhỉ|ta|hả|ạ|á|ấy|đó|đấy|z|bạn|nha|nhé|không|ko))*$/i
+export function donHoiNham(k) {
+  const rac = k.menhDe().filter((p) => p && p.tt !== 'bi_bac_bo' && [p.ct, p.dt].some((x) => x && TEN_HOI.test(k.ten(x))))
+  if (!rac.length) return 0
+  k.giaoDich('dọn câu hỏi bị nhớ nhầm', () => { for (const p of rac) k.dat('md:' + p.id, { ...p, tt: 'bi_bac_bo' }, 'bác bỏ', 'câu hỏi bị nhớ nhầm thành câu dạy', 'nova') })
+  return rac.length
+}
+
+// Từ đồng nghĩa chủ dạy ở trang Huấn luyện (chủ 22/12): dn:<từ bỏ dấu> = { tu, chuan }.
+// Câu gõ vào được đổi từ → từ chuẩn trước khi hiểu ("xe hơi" → "ô tô", "rành" → "biết"). Từ dài đổi trước.
+const ESC_RE = (x) => x.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+export function dsDongNghia(k) { return k.tatCa('dn:').filter((d) => d && !d.xoa).sort((a, b) => a.tu.localeCompare(b.tu, 'vi')) }
+export function apDongNghia(k, cau) {
+  const ds = dsDongNghia(k); if (!ds.length) return cau
+  let s = String(cau)
+  for (const d of ds.sort((a, b) => b.tu.length - a.tu.length))
+    s = s.replace(new RegExp(`(^|[\\s,.?!;:“”"'(])${ESC_RE(d.tu)}(?=$|[\\s,.?!;:“”"')])`, 'giu'), (m, a) => a + (/^\p{Lu}/u.test(m.slice(a.length)) ? d.chuan.replace(/^\p{Ll}/u, (c) => c.toUpperCase()) : d.chuan))
+  return s
+}
+
 export const API = {
   ping() { return 'pong' },
   // opts.chu: mở bằng link có ?vai=chu (máy của chủ) → máy này được dạy.
@@ -398,6 +420,7 @@ export const API = {
       kho.datCauHinh('vai', opts.chu ? 'chu' : 'khach')
     } else if (opts.chu && laKhach(kho)) kho.datCauHinh('vai', 'chu')
     napGoi(kho)
+    donHoiNham(kho)
     await kho.choLuu()
     saoLuuNgay(kho)
     const o = await docTai(); if (o) { try { tai = TaiNoRon.nap(o) } catch (e) { tai = null } }
@@ -405,8 +428,22 @@ export const API = {
     return tomTat()
   },
   tomTat,
+  dsDongNghia() { return dsDongNghia(kho).map(({ tu, chuan }) => ({ tu, chuan })) },
+  async themDongNghia(tu, chuan) {
+    tu = String(tu || '').trim().replace(/\s+/g, ' '); chuan = String(chuan || '').trim().replace(/\s+/g, ' ')
+    if (!tu || !chuan || boDau(tu) === boDau(chuan)) return { loi: 'Gõ hai từ khác nhau nhé.' }
+    if (tu.length > 40 || chuan.length > 40) return { loi: 'Từ dài quá (tối đa 40 chữ cái).' }
+    if (dsDongNghia(kho).some((d) => boDau(d.tu) === boDau(chuan))) return { loi: `“${chuan}” đang được đổi sang từ khác, chọn từ chuẩn khác nhé.` }
+    kho.dat('dn:' + boDau(tu), { tu, chuan, luc: Date.now() }, 'từ đồng nghĩa', `“${tu}” = “${chuan}”`, 'chu')
+    await kho.choLuu(); return { ok: true }
+  },
+  async xoaDongNghia(tu) {
+    const d = kho.lay('dn:' + boDau(tu)); if (!d) return { ok: false }
+    kho.dat('dn:' + boDau(tu), { ...d, xoa: true }, 'bỏ từ đồng nghĩa', d.tu, 'chu'); await kho.choLuu(); return { ok: true }
+  },
   // Câu chủ gõ trong ô trò chuyện. Trả lời sau khi đã lưu bền ("đã nhớ" là đã nằm trên máy).
   async gui(cau) {
+    cau = apDongNghia(kho, cau)
     // Chào hỏi, trò chuyện trước; không phải câu giao tiếp thì mới hiểu như tri thức.
     if (laKhach(kho) && /^khi (?:tôi|mình|em|ai đó|người ta|có người) (?:nói|chào|hỏi|bảo)\s/i.test(String(cau).trim())) { return { chu: KHACH_CHU } }
     // Phép tính, đổi đơn vị, chẵn lẻ: bộ tính toán trả lời luôn (chính xác, không cần học, khách cũng dùng được).
@@ -441,12 +478,20 @@ export const API = {
   },
   async tnSai(goc, cau) {
     kho.dat('ts:' + boDau(goc), { noi: goc, cau, luc: Date.now() }, 'tai nơ-ron nghe sai', `“${goc}” không phải “${cau}”`, 'chu')
-    const ra = await hieuCau(goc)
+    const ra = await hieuCau(goc, false)
+    // Bấm Sai = về hỏi thầy (chủ 22/12): thầy dạy cách hiểu câu này.
+    if (!laKhach(kho) && !/gửi câu này cho thầy/.test((ra.ly_do || []).join(' '))) { guiLaiThay(kho, goc.trim()); guiThaySau(); ra.ly_do = [...(ra.ly_do || []), 'Mình đã gửi câu này cho thầy AI, thầy sẽ dạy mình cách hiểu.'] }
     await kho.choLuu(); setTimeout(hocTai, 500)
     return ra
   },
-  // Chủ bấm "Không phải": trả lời như câu chưa hiểu (kèm mẫu gợi ý).
-  khongPhaiY(goc) { return chuaHieu(goc, phanTich(goc, (t) => kho.biet(t))) },
+  // Chủ bấm "Không phải" (chủ 22/12): nhớ để không đoán câu đó nữa, gửi thầy dạy cách hiểu.
+  async khongPhaiY(goc, cau) {
+    if (cau) kho.dat('dk:' + boDau(goc), { noi: goc, cau, luc: Date.now() }, 'đoán sai', `“${goc}” không phải “${cau}”`, 'chu')
+    if (laKhach(kho)) return chuaHieu(goc, { kieu: 'chua_hieu' })
+    guiLaiThay(kho, goc.trim()); guiThaySau()
+    await kho.choLuu()
+    return { chu: 'Mình đã gửi câu này cho thầy AI, thầy sẽ dạy mình cách hiểu.' }
+  },
   // Thay não trên máy này bằng não mới nhất trên mây (mất phần chủ tự dạy). Giữ vai (chủ / khách).
   async taiNaoMay() {
     const o = await taiAnhMay(); if (!o) return { ok: false, loi: 'Không tải được não trên mây (mất mạng?)' }

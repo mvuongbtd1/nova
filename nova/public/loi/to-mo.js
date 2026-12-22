@@ -214,6 +214,11 @@ export function ghiCauChuaBiet(kho, cau, kieu) {
   kho.dat('ch:' + id, { id, cau, xong: false, tao: kho.gio(), ...(kieu ? { kieu } : {}) }, 'câu chưa trả lời', cau)
   return true
 }
+// Chủ bấm Sai / Không phải (chủ 22/12): gửi lại câu cho thầy dạy cách hiểu, kể cả câu đã gửi hay đã học trước đó.
+export function guiLaiThay(kho, cau) {
+  const id = 'c' + bamNgan(cau), cu = kho.lay('ch:' + id)
+  kho.dat('ch:' + id, { ...(cu || { id, cau, tao: kho.gio() }), xong: false, gui: false, kieu: 'chua_hieu', sai: (cu?.sai || 0) + 1 }, 'chủ bấm sai', cau, 'chu')
+}
 
 // ---------- 4. Bộ máy kết hợp: tạo ý tưởng ----------
 // Loại suy cấu trúc (theo đặc điểm và theo quan hệ), chuyển phương pháp (thử được), pha trộn, tách rồi ghép, đảo ngược.

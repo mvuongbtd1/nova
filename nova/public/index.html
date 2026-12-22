@@ -15,7 +15,7 @@
   html, body { margin: 0; height: 100%; overflow: hidden; }
   @supports (height: 100dvh) { html, body { height: 100dvh; } }
   body { font: 15px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; background: var(--nen); color: var(--chu);
-    display: flex; flex-direction: column; }
+    display: flex; flex-direction: column; position: fixed; left: 0; right: 0; top: 0; width: 100%; }
   header { background: var(--chinh); color: #fff; padding: 8px 12px; display: flex; align-items: center; gap: 8px; flex-wrap: nowrap; flex: none; position: sticky; top: 0; z-index: 5; }
   header b { font-size: 18px; letter-spacing: .5px; }
   header small { opacity: .8; font-size: 11px; flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -96,6 +96,9 @@
     color: var(--chinh); border-radius: 99px; padding: 5px 14px; font-size: 13px; font-weight: 700; box-shadow: 0 3px 12px rgba(0,0,0,.18); display: none; pointer-events: none; }
   .keoMoi.hien { display: block; }
   .hang-cd { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-top: 8px; font-size: 14px; }
+  .dn-dong { display: flex; align-items: center; gap: 6px; padding: 3px 0; border-bottom: 1px solid #8882; font-size: 14px }
+  .dn-dong span { flex: 1 }
+  .dn-dong button { border: 0; background: none; color: inherit; opacity: .6; font-size: 15px; padding: 2px 6px }
 </style>
 </head>
 <body>
@@ -209,6 +212,13 @@
       <textarea id="hlDuLieu" rows="9" style="width:100%;box-sizing:border-box;margin-top:8px" aria-label="Dữ liệu"></textarea>
       <div style="display:flex;gap:6px;align-items:center"><button class="nut" id="hlNap">📥 Nạp dữ liệu</button><span class="mo" id="hlDem"></span></div>
       <div id="hlKetQua" style="margin-top:8px;white-space:pre-wrap"></div>
+    </div>
+    <div class="the">
+      <h3>🔁 Từ đồng nghĩa</h3>
+      <div class="mo">Dạy NOVA hai từ cùng nghĩa. Câu có từ bên trái sẽ được hiểu như từ bên phải. Ví dụ: rành = biết, xe hơi = ô tô.</div>
+      <div style="display:flex;gap:6px;align-items:center;margin-top:8px"><input id="dnTu" placeholder="Từ (rành)" autocomplete="off" style="flex:1;min-width:0"><span>=</span><input id="dnChuan" placeholder="Từ chuẩn (biết)" autocomplete="off" style="flex:1;min-width:0"><button class="nut nho" id="dnThem">Thêm</button></div>
+      <div class="mo" id="dnBao"></div>
+      <div id="dnDs" style="margin-top:6px"></div>
     </div>
     <div class="the">
       <h3>Hàng chờ của thầy AI</h3>

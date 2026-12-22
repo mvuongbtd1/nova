@@ -173,7 +173,7 @@ function traLoi(r) {
     const nut = (chu, phu, lam) => { const b = document.createElement('button'); b.className = 'nut nho' + (phu ? ' phu' : ''); b.textContent = chu; b.onclick = async () => { c.remove(); try { traLoi(await lam()) } catch (e) { traLoi({ chu: 'Lỗi: ' + e.message }) } ve() }; c.appendChild(b) }
     if (r.doan.ds.length > 1) for (const c2 of r.doan.ds) nut(c2, false, () => goi('xacNhanY', r.doan.goc, c2))
     else nut('Đúng', false, () => goi('xacNhanY', r.doan.goc, r.doan.cau))
-    nut('Không phải', true, () => goi('khongPhaiY', r.doan.goc))
+    nut('Không phải', true, () => goi('khongPhaiY', r.doan.goc, r.doan.cau))
     d.appendChild(c)
   }
   // Tai nơ-ron nghe câu nói tự nhiên: chủ chấm ✓ / ✗ để nó học (chủ 20/12).
@@ -394,7 +394,7 @@ for (const [id, ten] of [['cdThay', 'thay_bat'], ['cdHuan', 'huan_luyen'], ['cdD
   $(id).addEventListener('click', async (e) => { const v = e.target.dataset.v; if (v == null) return; await goi('caiDatThay', ten, v === '1'); if (ten === 'thay_bat' && v === '1') hocThay(true); ve() })
 
 // Kéo xuống ở đầu trang Học quá ~80px rồi thả thì học ngay (không có nút làm mới).
-function keoLamMoi(vung, lam) {
+function keoLamMoi(vung, lam, chuLam = '↻ Đang làm mới…') {
   const bao = document.createElement('div'); bao.className = 'keoMoi'; document.body.appendChild(bao)
   let y0 = -1, x0 = 0, dy = 0, xong = false
   const oDau = (t) => { for (let e = t; e && e !== document.documentElement; e = e.parentElement) if (e.scrollTop > 0) return false; return true }
@@ -412,14 +412,16 @@ function keoLamMoi(vung, lam) {
     bao.style.transform = 'translate(-50%,' + Math.min(dy, 120) * 0.5 + 'px)'
   }, { capture: true, passive: true })
   const tha = () => {
-    if (y0 >= 0 && dy > 80 && !xong) { xong = true; bao.textContent = '↻ Đang học…'; setTimeout(() => bao.classList.remove('hien'), 900); lam() }
+    if (y0 >= 0 && dy > 80 && !xong) { xong = true; bao.textContent = chuLam; setTimeout(() => bao.classList.remove('hien'), 900); lam() }
     else bao.classList.remove('hien')
     y0 = -1; dy = 0
   }
   addEventListener('touchend', tha, true); addEventListener('touchcancel', tha, true)
 }
-keoLamMoi($('t-hoc'), () => { ketQuaHoc = 'Đang học…'; ve(); hocThay(true) })
+// Mọi trang đều kéo xuống để làm mới (chủ 22/12).
+keoLamMoi($('t-hoc'), () => { ketQuaHoc = 'Đang học…'; ve(); hocThay(true) }, '↻ Đang học…')
 keoLamMoi($('t-huan'), () => veHuan())
+for (const id of ['t-chat', 't-thac', 't-kho', 't-lab']) if ($(id)) keoLamMoi($(id), () => ve())
 
 // ---------- chép chữ (link NOVA, yêu cầu soạn giáo án) ----------
 async function chep(chu) {
@@ -488,7 +490,26 @@ $('hlNap').addEventListener('click', async () => {
     veHuan()
   } catch (e) { kq.textContent = 'Lỗi: ' + (e.message || e) + '. Kiểm tra mạng rồi thử lại.' } finally { nut.disabled = false }
 })
+// Từ đồng nghĩa (chủ 22/12): lưu trong bộ não máy này, câu gõ vào đổi từ → từ chuẩn trước khi hiểu.
+async function veDN() {
+  const ds = await goi('dsDongNghia')
+  $('dnDs').innerHTML = ds.length ? ds.map((d) => `<div class="dn-dong"><span><b>${thoat(d.tu)}</b> = ${thoat(d.chuan)}</span><button type="button" data-xoa="${thoat(d.tu)}" aria-label="Bỏ">✕</button></div>`).join('') : '<div class="mo">Chưa có từ nào.</div>'
+}
+$('dnThem').addEventListener('click', async () => {
+  const r = await goi('themDongNghia', $('dnTu').value, $('dnChuan').value)
+  $('dnBao').textContent = r.loi || `✓ Đã nhớ: “${$('dnTu').value.trim()}” = “${$('dnChuan').value.trim()}”`
+  if (!r.loi) { $('dnTu').value = ''; $('dnChuan').value = ''; veDN() }
+})
+$('dnChuan').addEventListener('keydown', (e) => { if (e.key === 'Enter') $('dnThem').click() })
+$('dnDs').addEventListener('click', async (e) => { const b = e.target.closest('button[data-xoa]'); if (!b) return; await goi('xoaDongNghia', b.dataset.xoa); $('dnBao').textContent = 'Đã bỏ “' + b.dataset.xoa + '”.'; veDN() })
+// Nhớ chủ đề và số câu đã chọn (lần sau mở lại vẫn còn).
+$('hlChuDe').value = localStorage.getItem('nova-hl-chu-de') || ''
+$('hlSo').value = localStorage.getItem('nova-hl-so') || $('hlSo').value
+const luuChon = () => { localStorage.setItem('nova-hl-chu-de', $('hlChuDe').value.trim()); localStorage.setItem('nova-hl-so', $('hlSo').value) }
+$('hlChuDe').addEventListener('change', luuChon); $('hlSo').addEventListener('change', luuChon)
+$('hlDs').addEventListener('click', luuChon)
 async function veHuan() {
+  veDN().catch(() => null)
   const o = $('hlHang')
   try {
     const bc = await (await fetch(THAY_URL + '/bao-cao?hang=1')).json()
@@ -510,3 +531,19 @@ $('chayLab').addEventListener('click', async () => {
 })
 
 batDau().catch((e) => { $('trangThai').textContent = 'Lỗi mở bộ não: ' + e.message })
+
+// Ghim tiêu đề ở mọi trang (chủ 22/12): bàn phím bật lên trình duyệt có thể đẩy cả trang lên.
+// Thân trang luôn khớp đúng phần màn hình đang thấy (visualViewport) và không bao giờ cuộn cả trang.
+;(() => {
+  const vv = window.visualViewport
+  const khop = () => {
+    if (document.scrollingElement && document.scrollingElement.scrollTop) document.scrollingElement.scrollTop = 0
+    if (document.body.scrollTop) document.body.scrollTop = 0
+    if (!vv) return
+    document.body.style.height = Math.round(vv.height) + 'px'
+    document.body.style.transform = vv.offsetTop ? `translateY(${Math.round(vv.offsetTop)}px)` : ''
+  }
+  if (vv) { vv.addEventListener('resize', khop); vv.addEventListener('scroll', khop) }
+  addEventListener('scroll', khop, { passive: true }); document.body.addEventListener('scroll', khop, { passive: true })
+  addEventListener('focusin', () => setTimeout(khop, 50)); khop()
+})()
