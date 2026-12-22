@@ -603,6 +603,7 @@ export function tachKhung(cau) {
   const s = chuan(cau).replace(/[?!.]+$/, '').replace(/^(?:nova|bạn|em|cậu) ơi,?\s+/i, '').replace(/^cho (?:mình|tôi|em) hỏi,?\s+/i, '')
     .replace(/\s+(?:vậy|thế|hả|hở|ạ|nhỉ|nha|nhé|vậy ta|thế nhỉ)$/i, '').toLowerCase()
     .replace(/(^|\s)(?:sống|nằm|mọc|có mặt) ở(?=\s)/g, '$1ở').replace(/(^|\s)một (?=\S)/g, '$1')
+    .replace(/(^|\s)(?:dùng|được dùng|sử dụng)(?: để)?(?: làm)? (gì|việc gì)$/, '$1dùng để $2') // "ấm dùng để làm gì" = "ấm dùng để gì" (chủ 22/12)
   const w = s.split(' ')
   for (let i = 0; i < w.length; i++) for (const t of TU_HOI) {
     if (w.slice(i, i + t.length).join(' ') !== t.join(' ')) continue

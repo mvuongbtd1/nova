@@ -704,6 +704,7 @@ export const BAI = [
     ok(phanTich('Sẻ có bay không hả?', () => true).xac_nhan !== true, '“không hả” là câu hỏi có/không thường')
     const kh = (c) => hoiKhung(k, c)?.chu || ''
     ok(/đồ nội thất/.test(kh('Cây trắc dùng để làm gì?')), kh('Cây trắc dùng để làm gì?'))
+    { const k2 = moi(); daySo(k2, ['Ấm dùng để đun nước.']); ok(/đun nước/.test(hoiKhung(k2, 'Ấm dùng làm gì?')?.chu || ''), 'dùng làm gì') }
     ok(kh('Con gì ăn chuột?') === 'Mèo ăn chuột.', kh('Con gì ăn chuột?'))
     ok(/cá voi là thú/i.test(kh('Cá voi là con gì?')), kh('Cá voi là con gì?'))
     ok(/^Có lẽ sẻ ăn sâu/.test(kh('Sẻ ăn gì?')), 'mượn của loài: ' + kh('Sẻ ăn gì?'))
