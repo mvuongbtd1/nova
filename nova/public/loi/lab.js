@@ -14,6 +14,7 @@ import { taiHopLe, miengHopLe } from './tai-mieng.js'
 import { locGiaoAn, tachDong, yeuCauSoan } from './huan-luyen.js'
 import { TaiNoRon } from './tai-no-ron.js'
 import { giaiDeBai, docDongNghia, apDongNghia } from './dong-co.js'
+import { traTuTrong, noiTuDien } from './tu-dien.js'
 import { giaiLoiVan } from './toan-loi-van.js'
 import { timKhoangTrong, capNhatThacMac, thacMacDangHien, traLoiThacMac, ketHop, thuNghiem, loaiSuy, loaiSuyQuanHe, chuyenPhuongPhap, GIOI_HAN, donKhoYTuong } from './to-mo.js'
 
@@ -753,7 +754,13 @@ export const BAI = [
     ok(/X giống Y\./.test(yeuCauSoan('từ gần nghĩa')) && /X trái với Y\./.test(yeuCauSoan('từ trái nghĩa')), 'chủ đề từ ngữ: yêu cầu đúng một mẫu câu')
     const kl = new Kho(); const lg = locGiaoAn(kl, 'Đẹp có nét chung.\nĐẹp giống xinh.')
     ok(lg.sai.includes('Đẹp có nét chung.') && lg.moi.includes('Đẹp giống xinh.'), 'giáo án: bỏ câu mơ hồ "có nét chung"')
-    return 'đúng / không đúng theo điều đã biết; gì / con gì / ai trả lời từ mọi quan hệ, mượn của loài; chấm bài kiểm tra; có biết … không; rút gọn câu hỏi; câu hỏi thiếu dấu ? không bị ghi nhớ; từ đồng nghĩa'
+    // Tra từ điển mở (chủ 22/12)
+    const TDT = { 'gà': [['N', 'Loài chim nuôi để lấy thịt và trứng.'], ['V', 'Mách nước.']], 'ô tô': [['N', 'Xe bốn bánh chạy bằng động cơ.']] }
+    const tdg = traTuTrong(TDT, 'con gà'), tdo = traTuTrong(TDT, 'Ô tô?')
+    ok(tdg && tdg.tu === 'gà' && tdo && tdo.tu === 'ô tô' && !traTuTrong(TDT, 'khủng long bay'), 'tra từ điển: bỏ "con", bỏ hoa / dấu hỏi')
+    const nd = noiTuDien(tdg)
+    ok(nd.chu === 'Theo từ điển, “gà” (danh từ): loài chim nuôi để lấy thịt và trứng.' && nd.ly_do.some((l) => /CC BY-SA/.test(l)) && nd.ly_do.some((l) => /động từ/.test(l)), 'câu trả lời từ điển ghi loại từ, nghĩa khác, nguồn: ' + nd.chu)
+    return 'đúng / không đúng theo điều đã biết; gì / con gì / ai trả lời từ mọi quan hệ, mượn của loài; chấm bài kiểm tra; có biết … không; rút gọn câu hỏi; câu hỏi thiếu dấu ? không bị ghi nhớ; từ đồng nghĩa; tra từ điển'
   } },
 ]
 

@@ -12,6 +12,8 @@ export const THAY_URL = 'https://nova-thay.nguyenkhoibtd.workers.dev'
 export const NGUON_THAY = [{ k: 'thay', ten: 'gpt' }, { k: 'thay', ten: 'gemma' }]
 // Giáo án chủ nạp (AI bên ngoài soạn, gemma chấm): vẫn là hai nguồn thầy, "đã xác minh".
 export const NGUON_NGOAI = [{ k: 'thay', ten: 'AI ngoài' }, { k: 'thay', ten: 'gemma' }]
+// Từ điển mở (Wiktionary tiếng Việt): một nguồn, nạp thẳng không qua chấm (chủ 22/12) → "chưa chắc" tới khi có nguồn thứ hai.
+export const NGUON_TU_DIEN = [{ k: 'thay', ten: 'từ điển' }]
 
 // Câu hỏi gửi thầy: câu chủ hỏi mà NOVA chưa trả lời được + câu NOVA đang thắc mắc (dạng có/không hoặc cần gõ).
 // Mọi câu hỏi NOVA chưa trả lời được (gõ thiếu "?" cũng gửi, tự thêm "?").
@@ -36,8 +38,8 @@ const NGUON_CHU = new Set(['chu', 'chu_xn'])
 // Học một bài thầy gửi. Trả về số liệu { moi, them, da_biet, mau_thuan, theo_thay, theo_chu, tra_loi, khong_hieu }.
 export function hocBai(kho, bai, huanLuyen = kho.cauHinh('huan_luyen', true)) {
   const kq = { moi: 0, them: 0, da_biet: 0, mau_thuan: 0, theo_thay: 0, theo_chu: 0, tra_loi: 0, khong_hieu: 0, cach_noi: 0 }
-  const NG = bai.nguon === 'ngoai' ? NGUON_NGOAI : NGUON_THAY
-  kho.giaoDich(bai.nguon === 'ngoai' ? `Giáo án: ${bai.chu_de || ''}` : `Thầy AI dạy: ${bai.chu_de || ''} (bài ${bai.seq})`, () => {
+  const NG = bai.nguon === 'ngoai' ? NGUON_NGOAI : bai.nguon === 'tu_dien' ? NGUON_TU_DIEN : NGUON_THAY
+  kho.giaoDich(bai.nguon === 'tu_dien' ? `Từ điển: ${bai.chu_de || ''}` : bai.nguon === 'ngoai' ? `Giáo án: ${bai.chu_de || ''}` : `Thầy AI dạy: ${bai.chu_de || ''} (bài ${bai.seq})`, () => {
     const ds = [...(bai.cau || []).map((c) => [c, null]), ...(bai.tra_loi || []).flatMap((t) => (t.cau || []).map((c) => [c, t.hoi]))]
     const moiP = []
     for (const [cau] of ds) {

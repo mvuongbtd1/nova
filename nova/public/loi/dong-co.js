@@ -20,6 +20,7 @@ import { hocCau } from './hoc.js'
 import { THAY_URL, cauHoiChoThay, cauChuaHieuChoThay, daGuiChuaHieu, hocBai, baoCaoHoc, chamThi, ngayMay } from './thay-ai.js'
 import { doanYA, chonTheoNghia, boDau, giongChu } from './doan-y.js'
 import { rutGon } from './rut-gon.js'
+import { traTu, noiTuDien } from './tu-dien.js'
 export { hocCau }
 
 // ---------- dùng chung (cả bài thử) ----------
@@ -289,6 +290,8 @@ async function hieuCau(cau, choDoan = true) {
   if (r.chua_biet && choDoan) { const k = await thuKhuon(cau); if (k && k.tt !== 'chua_biet') return k }
   const ctMach = pt.ve?.ct || pt.ct
   if (ctMach && pt.kieu !== 'phan_thuc') mach = { ct: String(ctMach), cau: pt.cau }
+  // "X là gì?" mà NOVA chưa có điều nào về X: tra từ điển mở (chủ 22/12).
+  if (r.chua_biet && pt.kieu === 'la_gi') { const td = await traTu(pt.ct); if (td) return noiTuDien(td) }
   if (r.chua_biet) {
     // Hỏi về tên NOVA chưa biết mà gần giống tên đã biết ("Tokyo" – "Tô-ky-ô"): hỏi lại ý.
     const d = choDoan ? await thuDoan(cau, true) : null
@@ -350,6 +353,8 @@ async function traLoiBiet(pt, cau, choDoan) {
   const g = doanGiaoTiep(kho, cau, giongChu)
   if (g) return g
   if (!dangThi && ghiCauChuaBiet(kho, cau.trim())) guiThaySau()
+  const td = await traTu(x)
+  if (td) { const o = noiTuDien(td); return { ...o, chu: `Mình chưa học về ${thuong1(x)}, nhưng ${o.chu.replace(/^T/, 't')}` } }
   return { chu: `Mình chưa biết về ${thuong1(x)}.`, tt: 'chua_biet', ly_do: ['Mình đã gửi câu hỏi này cho thầy AI, thầy sẽ dạy mình.'] }
 }
 

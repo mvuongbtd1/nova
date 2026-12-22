@@ -1,0 +1,9 @@
+tu-dien.json — dữ liệu từ điển của NOVA
+
+Nguồn: các định nghĩa có nguồn Wiktionary tiếng Việt (https://vi.wiktionary.org), lấy qua cơ sở dữ liệu
+của dự án minhqnd/dictionary (https://github.com/minhqnd/dictionary). Rút gọn bằng nova/cong-cu/tu-dien.py
+(chỉ giữ từ tiếng Việt, tối đa 2 nghĩa mỗi từ).
+
+Giấy phép: Creative Commons Ghi công – Chia sẻ tương tự 4.0 (CC BY-SA 4.0),
+https://creativecommons.org/licenses/by-sa/4.0/deed.vi
+Tệp này KHÔNG theo giấy phép MIT của mã nguồn NOVA. Dùng lại thì giữ ghi công và giấy phép trên.

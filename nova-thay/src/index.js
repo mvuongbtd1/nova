@@ -222,9 +222,10 @@ export async function chayCron(env, gioiHanLo = LO_MOI_LAN, f = fetch) {
   if (tt.q_ngay !== hom) { tt.q_ngay = hom; tt.q_neuron = 0; tt.het = '' }
   const ds = await docGop(env)
   const chon = chonGop(ds, hom)
+  const thang = await xuLyThang(env, tt).catch((e) => { console.log('nạp thẳng lỗi', e); return 0 })
   const thayHet = hetNay(tt, hom) || tt.q_neuron >= DUNG_TOI
   const coNap = !hetNay(tt, hom) && tt.q_neuron < DUNG_TOI_NAP && !!env.KHO.list && (await env.KHO.list({ prefix: 'cho:', limit: 1 })).keys.length > 0
-  if (thayHet && !chon.length && !coNap) return { bo_qua: 'het_han_muc', neuron: tt.q_neuron }
+  if (thayHet && !chon.length && !coNap) { if (thang) { delete tt._biet; await env.KHO.put('tt', JSON.stringify(tt)) } return { bo_qua: 'het_han_muc', neuron: tt.q_neuron, thang } }
   const daHoi = new Set(tt.da_hoi)
   const hoiCho = ((await env.KHO.get('hoi', 'json')) || []).filter((h) => !daHoi.has(maCau(h.cau)))
   const dvn = ngayVN(), ng = await docNgay(env, dvn)
@@ -289,7 +290,7 @@ export async function chayCron(env, gioiHanLo = LO_MOI_LAN, f = fetch) {
   delete tt._biet
   await env.KHO.put('tt', JSON.stringify(tt))
   await env.KHO.put('ngay:' + dvn, JSON.stringify(ng), { expirationTtl: 60 * 86400 })
-  return { lo: kq.map(({ bai, ...x }) => x), neuron: Math.round(dem.neuron), hom_nay: Math.round(tt.q_neuron), gop: chon.length, giao_an: giaoAn }
+  return { lo: kq.map(({ bai, ...x }) => x), neuron: Math.round(dem.neuron), hom_nay: Math.round(tt.q_neuron), gop: chon.length, giao_an: giaoAn, thang }
 }
 
 const HOI_CUOI = /(?:^|\s)(?:gì|mấy|bao nhiêu|bao nhiu|đâu|sao|ai|nào|chưa|không|hông|ko|hả|chứ|nhỉ|nhể|vậy|thế)$/iu
@@ -394,6 +395,38 @@ async function dongNghia(req, env) {
   await env.KHO.put('dong_nghia', JSON.stringify(moi))
   return { ds: moi, them }
 }
+// Nạp thẳng (chủ 22/12: "không cần thầy chấm"): câu từ nguồn đáng tin (từ điển mở) vào não chung KHÔNG qua AI chấm,
+// không tốn hạn mức. /nap-thang chỉ cất vào KV 'thang:<giờ>' (cần mã chủ); cron đầu mỗi lượt biến thành bài
+// (lọc hopLe, bỏ câu đã biết), kể cả khi hết hạn mức AI.
+async function napThang(req, env) {
+  if (!env.MA_CHU || req.headers.get('x-ma-chu') !== env.MA_CHU) return { loi: 'sai_ma' }
+  const b = await req.json().catch(() => ({}))
+  const nguon = ['tu_dien'].includes(b.nguon) ? b.nguon : 'tu_dien'
+  const chuDe = String(b.chu_de || '').replace(/\s+/g, ' ').trim().slice(0, 100) || 'từ điển'
+  const cau = [...new Set((Array.isArray(b.cau) ? b.cau : []).map((c) => String(c || '').replace(/\s+/g, ' ').trim().slice(0, 200)).filter((c) => c.length > 3))].slice(0, NAP_GOI_TOI_DA)
+  if (!cau.length) return { vao_hang: 0 }
+  await env.KHO.put('thang:' + String(Date.now()).padStart(15, '0') + ':' + String(napDem++ % 1e6).padStart(6, '0'), JSON.stringify({ chu_de: chuDe, nguon, cau }))
+  return { vao_hang: cau.length }
+}
+async function xuLyThang(env, tt) {
+  if (!env.KHO.list) return 0
+  const { keys } = await env.KHO.list({ prefix: 'thang:' })
+  const biet = tt._biet || (tt._biet = new Set(tt.biet))
+  let n = 0
+  for (const { name } of keys.slice(0, 20)) {
+    const g = await env.KHO.get(name, 'json')
+    const moi = [], thay = new Set()
+    for (const c of g?.cau || []) { const s = hopLe(c); if (!s) continue; const m = maCau(s); if (biet.has(m) || thay.has(m)) continue; thay.add(m); moi.push({ cau: s, m }) }
+    if (moi.length) {
+      tt.seq++
+      await env.KHO.put('bai:' + so(tt.seq), JSON.stringify({ seq: tt.seq, luc: Date.now(), mon: 'Từ điển', chu_de: g.chu_de, nguon: g.nguon || 'tu_dien', cau: moi.map((x) => x.cau) }))
+      for (const x of moi) { biet.add(x.m); tt.biet.push(x.m) }
+      n += moi.length
+    }
+    await env.KHO.delete(name)
+  }
+  return n
+}
 // Cron: chấm một phần hàng chờ. Trả về { nhan, loai, cho } và cộng số liệu vào ngày.
 async function xuLyHang(env, tt, ng, dem, coAI) {
   if (!env.KHO.list) return { nhan: 0, loai: 0, cho: 0 }
@@ -459,6 +492,7 @@ export default {
       if (url.pathname === '/hoi' && req.method === 'POST') return json(req, await nhanHoi(req, env))
       if (url.pathname === '/bai') return json(req, await layBai(url, env))
       if (url.pathname === '/vec' && req.method === 'POST') return json(req, await soNghia(req, env))
+      if (url.pathname === '/nap-thang' && req.method === 'POST') return json(req, await napThang(req, env))
       if (url.pathname === '/dong-nghia') return json(req, await dongNghia(req, env))
       if (url.pathname === '/nap' && req.method === 'POST') return json(req, await napGiaoAn(req, env))
       if ((url.pathname === '/tai' || url.pathname === '/mieng') && req.method === 'POST') return json(req, await taiMieng(req, env, url.pathname.slice(1)))

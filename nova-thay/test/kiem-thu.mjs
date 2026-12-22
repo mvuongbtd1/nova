@@ -247,4 +247,22 @@ await t('/dong-nghia: ai cũng đọc, chỉ chủ thêm / bỏ, không tạo v�
   r = await g({ xoa: ['Xe hơi'] }, 'mk')
   assert.deepEqual((await g()).ds, [{ tu: 'rành', chuan: 'biết' }])
 })
+
+await t('/nap-thang: cần mã chủ, cron biến thành bài không qua AI chấm (kể cả hết hạn mức)', async () => {
+  const kv6 = new Map(); let goiAI = 0
+  const env6 = { KHO: { get: async (k, ki) => { const v = kv6.get(k); return v == null ? null : ki === 'json' ? JSON.parse(v) : v }, put: async (k, v) => { kv6.set(k, v) }, delete: async (k) => { kv6.delete(k) },
+    list: async ({ prefix }) => ({ keys: [...kv6.keys()].filter((k) => k.startsWith(prefix)).sort().map((name) => ({ name, metadata: {} })) }) },
+    MA_CHU: 'mk', AI: { run: async () => { goiAI++; throw new Error('không được gọi AI') } } }
+  const g = (b, ma) => W.fetch(new Request('https://x/nap-thang', { method: 'POST', headers: { origin: 'https://nova.mvuongweb.online', 'content-type': 'application/json', ...(ma ? { 'x-ma-chu': ma } : {}) }, body: JSON.stringify(b) }), env6, {}).then((r) => r.json())
+  assert.equal((await g({ cau: ['Bàng là cây.'] }, 'sai')).loi, 'sai_ma')
+  assert.equal((await g({ chu_de: 'từ điển', nguon: 'tu_dien', cau: ['Bàng là cây.', 'Nhạn là chim.', 'Bàng là cây.'] }, 'mk')).vao_hang, 2)
+  kv6.set('tt', JSON.stringify({ seq: 0, biet: [], q_ngay: new Date().toISOString().slice(0, 10), q_neuron: 0, het: new Date().toISOString().slice(0, 10), het_luc: Date.now() }))
+  const r = await chayCron(env6)
+  assert.equal(r.thang, 2)
+  const bai = JSON.parse(kv6.get('bai:' + '1'.padStart(8, '0')) || kv6.get([...kv6.keys()].find((k) => k.startsWith('bai:'))))
+  assert.equal(bai.nguon, 'tu_dien'); assert.deepEqual(bai.cau, ['Bàng là cây.', 'Nhạn là chim.'])
+  assert.equal(goiAI, 0)
+  assert.ok(![...kv6.keys()].some((k) => k.startsWith('thang:')))
+  assert.ok(!('_biet' in JSON.parse(kv6.get('tt'))))
+})
 console.log(`Xong: ${ok} bài đạt`)
