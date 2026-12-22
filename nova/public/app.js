@@ -25,7 +25,7 @@ function capNhatTom(t) {
   $('trangThai').dataset.soMd = t.soMd // bộ não đã mở (bài thử tat-tab đợi dấu này)
   $('trangThai').textContent = [worker ? '' : 'không có Worker', t.loiLuu ? 'lỗi lưu!' : ''].filter(Boolean).join(' · ')
   $('chamThac').textContent = t.soThac; $('chamThac').style.display = t.soThac ? 'block' : 'none'
-  if (t.khach !== undefined) $('nutHuan').hidden = !!t.khach
+  // Trang Huấn luyện ẩn hẳn (chủ 22/12: "thầy vẫn nạp kiến thức, nhưng ẩn nguyên trang huấn luyện"): nút luôn ẩn.
   if (t.khach !== undefined && t.khach !== laKhach) {
     laKhach = t.khach
   }
