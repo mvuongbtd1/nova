@@ -31,6 +31,15 @@ export function chuanHoi(cau) {
   // Đếm: "bao nhiêu cái chân", "mấy cái chân", "mấy con mắt" → "mấy chân"; "X bao nhiêu chân" (thiếu "có") → "X có mấy chân".
   s = s.replace(/\b(?:bao\s+nhiêu|mấy)\s+(?:cái|con|chiếc|đôi\s+)?\s*(?=\p{L})/giu, 'mấy ').replace(/\s{2,}/g, ' ')
   s = s.replace(/^(.+?)\s+(?!có\s)(mấy\s+\p{L}+)$/iu, (m, a, b) => /\s(?:có|là|ở)$/i.test(a) ? m : `${a} có ${b}`)
+  // Cây và hoa (chủ 22/12): "hoa gì thơm" → "cây gì có hoa thơm", "hoa huệ màu gì" → "huệ có hoa màu gì", "lá thông hình gì" → "thông có lá hình gì".
+  s = s.replace(/^(?:hoa|bông)\s+(?:gì|nào)\s+(?:có\s+)?(?:mùi\s+|hương\s+)?thơm(?:\s+nhất)?$/i, 'cây gì có hoa thơm')
+    .replace(/^(?:hoa|bông)\s+(?:gì|nào)\s+(?:có\s+)?màu\s+(.+)$/i, 'cây gì có hoa màu $1')
+    .replace(/^(?:hoa|bông)\s+(?:gì|nào)\s+(?:có\s+)?mùi\s+(?:hôi|thối)$/i, 'cây gì có hoa mùi hôi')
+    .replace(/^(?:hoa|bông)\s+(.+?)\s+(?:có\s+)?màu\s+gì$/i, '$1 có hoa màu gì')
+    .replace(/^(?:hoa|bông)\s+(.+?)\s+(?:có\s+)?(?:mùi\s+|hương\s+)?thơm\s+không$/i, '$1 có hoa thơm không')
+    .replace(/^(?:hoa|bông)\s+(.+?)\s+(?:có\s+)?(?:hình|hình dạng|dáng)\s+(?:gì|thế nào|ra sao)$/i, '$1 có hoa hình gì')
+    .replace(/^lá\s+(?:cây\s+)?(.+?)\s+(?:có\s+)?hình\s+gì$/i, '$1 có lá hình gì')
+    .replace(/^cây\s+(?:gì|nào)\s+(?:có\s+)?lá\s+(?!hình)(.+)$/i, (m, a) => (/^(?:kim|tim|bầu dục|trái xoan|mũi mác|bàn tay)$/.test(a) ? `cây gì có lá hình ${a}` : `cây gì có lá ${a}`))
   // Kể tên: "kể tên vài loài chim", "liệt kê các con côn trùng", "những con nào là cá", "có những loài chim nào".
   let m = s.match(new RegExp(`^(?:hãy\\s+)?(?:kể\\s+tên|kể\\s+ra|kể|liệt\\s+kê|nêu\\s+tên|nêu|cho\\s+biết)\\s+(?:(?:vài|một\\s+vài|mấy|các|những|một\\s+số|\\d+)\\s+)?(?:${LOAI}\\s+)?(.+)$`, 'iu'))
   if (m && !/\s(?:là|có|ở)\s/.test(m[1])) return `Những gì là ${m[1].trim()}?`

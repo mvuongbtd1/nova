@@ -596,7 +596,7 @@ export function phanThuc(D, a, ns) {
 // Mọi điều NOVA biết dạng "X [quan hệ] Y" đều hỏi lại được bằng cách thay một chỗ bằng từ hỏi:
 // "Cây trắc dùng để làm gì?" (biết "Cây trắc dùng để làm đồ nội thất"), "Con gì ăn chuột?" (biết "Mèo ăn chuột"),
 // "Cá voi là con gì?". Câu hỏi thành khuôn so khớp với câu của từng điều biết; X chưa có thì mượn của loài (có lẽ).
-const TU_HOI = ['những con gì', 'những gì', 'những ai', 'cái gì', 'con gì', 'cây gì', 'điều gì', 'việc gì', 'món gì', 'loài gì', 'vật gì', 'chất gì', 'nước nào', 'chỗ nào', 'nơi nào', 'cái nào', 'con nào', 'loài nào', 'gì', 'ai', 'nào', 'đâu']
+const TU_HOI = ['những con gì', 'những gì', 'những ai', 'cái gì', 'con gì', 'cây gì', 'cây nào', 'hoa gì', 'hoa nào', 'quả gì', 'trái gì', 'rau gì', 'điều gì', 'việc gì', 'món gì', 'loài gì', 'vật gì', 'chất gì', 'nước nào', 'chỗ nào', 'nơi nào', 'cái nào', 'con nào', 'loài nào', 'gì', 'ai', 'nào', 'đâu']
   .map((t) => t.split(' '))
 const ESC = (x) => x.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
 export function tachKhung(cau) {
