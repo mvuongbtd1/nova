@@ -21,7 +21,7 @@ import { THAY_URL, cauHoiChoThay, cauChuaHieuChoThay, daGuiChuaHieu, hocBai, bao
 import { doanYA, chonTheoNghia, boDau, giongChu } from './doan-y.js'
 import { rutGon } from './rut-gon.js'
 import { traTu, noiTuDien, taiTuDien } from './tu-dien.js'
-import { khongDau, themDauVoi } from './them-dau.js'
+import { khongDau, themDauVoi, themDauTen } from './them-dau.js'
 export { hocCau }
 
 // ---------- dùng chung (cả bài thử) ----------
@@ -259,6 +259,7 @@ async function hieuCau(cau, choDoan = true) {
     // Câu trò chuyện nói khác mẫu ("bạn rành tiếng Việt hông"): so chữ với câu ví dụ, trả lời luôn.
     const g = pt.kieu === 'chua_hieu' ? doanGiaoTiep(kho, cau, giongChu) : null
     if (g) return g
+    if (pt.kieu === 'chua_hieu') { const t = await hoiTen(cau); if (t) return t }
     // Khung hỏi chung: "Cây trắc dùng để làm gì?", "Con gì ăn chuột?" (chủ 21/12).
     const kh = pt.kieu === 'chua_hieu' ? (hoiKhung(kho, rg.hoi ? rg.gon : cau) || hoiKhung(kho, cau)) : null
     if (kh && !kh.chua_biet) return { chu: kh.chu, tt: kh.tt, ly_do: kh.ly_do }
@@ -314,6 +315,50 @@ function thuong1(s) {
   return s.replace(/^\p{Lu}/u, (c) => c.toLowerCase())
 }
 const CHUA_CHAC = /\s*\((?:chưa chắc|giả thuyết|mâu thuẫn)\)/g
+// Gộp các điều đã biết về một vật thành một câu tự nhiên (chủ 22/12): "là gì → ở đâu → điều khác", tối đa ~4 ý.
+// ["Rạch Giá là thành phố", "Rạch Giá ở Kiên Giang", "Rạch Giá ở Việt Nam"] → "Rạch Giá là thành phố ở Kiên Giang, Việt Nam."
+export function gomCau(ten, ds) {
+  const T = String(ten), dau = T.toLowerCase() + ' '
+  const la = [], o = [], khac = [], rieng = []
+  for (const c0 of ds) {
+    const c = String(c0).replace(/[.!]+$/, '').trim()
+    if (!c.toLowerCase().startsWith(dau)) { rieng.push(c); continue }
+    const r = c.slice(dau.length)
+    if (/^là\s/i.test(r)) la.push(r.replace(/^là\s+(?:một\s+)?/i, ''))
+    else if (/^ở\s/i.test(r)) o.push(r.replace(/^ở\s+/i, ''))
+    else khac.push(r)
+  }
+  const ten1 = T.replace(/^\p{Ll}/u, (ch) => ch.toUpperCase())
+  const laV = la.slice(0, 2), oV = o.filter((x) => !laV.some((l) => l.includes(x))).slice(0, 2)
+  let s = ten1
+  if (laV.length) s += ' là ' + laV.join(' và ')
+  if (oV.length) s += ' ở ' + oV.join(', ')
+  const conCho = Math.max(1, 4 - laV.length - oV.length), kV = khac.slice(0, conCho)
+  if (kV.length) s += (laV.length || oV.length ? ', ' : ' ') + kV.join(', ')
+  if (s === ten1) return rieng.length ? rieng.slice(0, 2).map((x) => x.replace(/^\p{Ll}/u, (ch) => ch.toUpperCase())).join('. ') + '.' : ''
+  return s + '.' + (rieng.length && laV.length + oV.length + kV.length < 4 ? ' ' + rieng[0].replace(/^\p{Ll}/u, (ch) => ch.toUpperCase()) + '.' : '')
+}
+// Câu chỉ có một cái tên ("tây ninh?", "Bạc Liêu?", "gà?"): tìm trong điều đã biết → từ điển → trả lời luôn, không hỏi lại.
+const TU_HOI_TEN = /(?:^|\s)(?:gì|mấy|đâu|ai|nào|sao|bao nhiêu|là|có|ở|không|của|và|thì|với)(?:\s|$)/i
+async function hoiTen(cau) {
+  const hoiDau = /\?\s*$/.test(cau)
+  const x = String(cau).replace(/[?.!]+\s*$/, '').replace(/\s+(?:vậy|nhỉ|nhở|hả|à|ạ|thế|ta)\s*$/i, '').trim()
+  const w = x.split(/\s+/)
+  if (!x || w.length > 4 || TU_HOI_TEN.test(x) || /[\d=+*/<>:;,]/.test(x)) return null
+  let ten = x
+  if (!kho.biet(ten)) { const ngan = ten.replace(/^(?:con|cây|quả|trái|xe|cái|chiếc|hoa|loài|tỉnh|thành phố|sông|núi|nước)\s+/i, ''); if (ngan !== ten && kho.biet(ngan)) ten = ngan }
+  if (kho.biet(ten)) {
+    const b = bietVe(kho, ten)
+    const chu = b.n ? gomCau(b.ten, b.cau) : ''
+    if (chu) return { chu, tt: 'tra_cuu', ly_do: b.nguon.slice(0, 20) }
+  }
+  const td = await traTu(x)
+  if (td) return noiTuDien(td)
+  if (!hoiDau) return null
+  if (!dangThi && ghiCauChuaBiet(kho, `${x} là gì?`)) guiThaySau()
+  return { chu: `Mình chưa biết về ${thuong1(x)}.`, tt: 'chua_biet', ly_do: ['Mình đã gửi tên này cho thầy AI, thầy sẽ dạy mình.'] }
+}
+
 async function traLoiBiet(pt, cau, choDoan) {
   let x = pt.x.replace(/[.?!]+$/, '').trim()
   // "xe ô tô" = "ô tô", "con mèo" = "mèo", "cây xoài" = "xoài" khi kho chỉ biết tên ngắn (hoặc ngược lại).
@@ -347,8 +392,8 @@ async function traLoiBiet(pt, cau, choDoan) {
     }
   }
   if (b.n) {
-    const vd = b.cau.slice(0, 3).map(thuong1)
-    return { chu: b.n <= 3 ? `Mình biết: ${vd.join('; ')}.` : `Mình biết ${b.n} điều về ${b.ten}, ví dụ: ${vd.join('; ')}.`, tt: 'tra_cuu', ly_do: b.nguon.slice(0, 20) }
+    const gom = gomCau(b.ten, b.cau)
+    return { chu: 'Mình biết: ' + gom, tt: 'tra_cuu', ly_do: b.nguon.slice(0, 20) }
   }
   // Không phải vật đã biết: có thể là câu trò chuyện ("Bạn có biết hát không?").
   const g = doanGiaoTiep(kho, cau, giongChu)
@@ -503,8 +548,8 @@ async function themDau(cau) {
   // Xếp các cách thêm dấu: hiểu được trước, nói về vật đã biết trước, rồi theo điểm.
   const xep = r.ds.map((c, i) => {
     const pt = phanTich(c, (t) => kho.biet(t)), ct = pt.ve?.ct || pt.ct || pt.x
-    const hieu = !SAI_HIEU.includes(pt.kieu) || !!tinhToan(c) || !!hoiKhung(kho, c)
-    const hoiC = hieu && (!['day', 'ten_khac'].includes(pt.kieu) || rutGon(c).hoi)
+    const hieu = !SAI_HIEU.includes(pt.kieu) || !!tinhToan(c) || !!hoiKhung(kho, c) || kho.biet(c.replace(/[?.!]+\s*$/, '').trim())
+    const hoiC = hieu && (!['day', 'ten_khac'].includes(pt.kieu) || rutGon(c).hoi || /\?\s*$/.test(c))
     return { c, i, pt, hieu, hoi: hoiC, biet: ct ? kho.biet(String(ct)) : false }
   }).sort((a, b) => (b.hieu - a.hieu) || (b.hoi - a.hoi) || (b.biet - a.biet) || (a.i - b.i))
   const dau = xep[0], ke = xep[1]
@@ -563,6 +608,10 @@ export const API = {
     cau = apDongNghia(kho, cau)
     // Câu gõ không dấu (chủ 22/12): thêm dấu lại. Câu hỏi chắc chắn thì hiểu luôn; câu dạy hay chưa chắc thì hỏi lại.
     if (khongDau(cau) && !tinhToan(cau)) { const r = await themDau(cau); if (r) return r }
+    else if (/\p{L}/u.test(cau)) {
+      const moi = themDauTen(null, kho, cau)
+      if (moi && moi !== cau) { const sau = await API.gui(moi); return { ...sau, chu: (/^\(Hiểu là/.test(sau.chu) ? '' : `(Hiểu là: “${moi}”)\n`) + sau.chu } }
+    }
     // Chào hỏi, trò chuyện trước; không phải câu giao tiếp thì mới hiểu như tri thức.
     if (laKhach(kho) && /^khi (?:tôi|mình|em|ai đó|người ta|có người) (?:nói|chào|hỏi|bảo)\s/i.test(String(cau).trim())) { return { chu: KHACH_CHU } }
     // Phép tính, đổi đơn vị, chẵn lẻ: bộ tính toán trả lời luôn (chính xác, không cần học, khách cũng dùng được).

@@ -36,7 +36,7 @@ function demCau(idx, s, w) {
 export function lapBang(td, kho) {
   const nKho = kho ? kho.tatCa('md:').length : 0
   if (IDX && Math.abs(nKho - IDX_KHO) < 50 && Date.now() - IDX_LUC < 600000 && IDX.td === td) return IDX
-  const idx = { uni: new Map(), map: new Map(), bi: new Map(), cum: new Map(), cuoi: new Map(), dau: new Map(), hoa: new Map(), td }
+  const idx = { uni: new Map(), map: new Map(), bi: new Map(), cum: new Map(), cuoi: new Map(), dau: new Map(), hoa: new Map(), ten: new Map(), td }
   const themCum = (w, diem) => {
     const t = tach(w); if (t.length < 2 || t.length > 4) return
     const k = t.map(bd).join(' '), c = idx.cum.get(k)
@@ -47,7 +47,7 @@ export function lapBang(td, kho) {
   for (const dong of CUM.split(/[.\n]/)) demCau(idx, dong, 30)
   if (kho) {
     for (const p of kho.tatCa('md:')) if (p && p.cau) demCau(idx, p.cau, 5)
-    for (const c of kho.khaiNiem()) { const ten = kho.ten(c.k); if (!ten) continue; demCau(idx, ten, 8); themCum(ten, 4); for (const w of ten.split(/\s+/)) if (/^\p{Lu}/u.test(w)) idx.hoa.set(w.toLowerCase(), w) }
+    for (const c of kho.khaiNiem()) { const ten = kho.ten(c.k); if (!ten) continue; { const kt = bd(ten); if (!idx.ten.has(kt)) idx.ten.set(kt, new Set()); idx.ten.get(kt).add(ten) } demCau(idx, ten, 8); themCum(ten, 4); for (const w of ten.split(/\s+/)) if (/^\p{Lu}/u.test(w)) idx.hoa.set(w.toLowerCase(), w) }
   }
   IDX = idx; IDX_LUC = Date.now(); IDX_KHO = nKho
   return idx
@@ -99,4 +99,44 @@ export function themDauVoi(td, kho, cau, beam = 40) {
   for (const st of het) { const v = viet(st); if (!ds.some((x) => x.cau.toLowerCase() === v.toLowerCase())) ds.push({ cau: v, s: st.s }); if (ds.length >= 3) break }
   const cach = ds.length > 1 ? ds[0].s - ds[1].s : 99
   return { cau: ds[0].cau, ds: ds.map((x) => x.cau), cach_biet: cach }
+}
+
+// Bảng tên nhẹ (chỉ tên trong kho, không cần từ điển): lập lại khi số khái niệm đổi.
+let BT = null, BT_N = -1
+function bangTen(kho) {
+  const ds = kho.khaiNiem()
+  if (BT && BT_N === ds.length) return BT
+  const ten = new Map(), uni = new Map()
+  for (const c of ds) { const t = kho.ten(c.k); if (!t) continue; const k = bd(t); if (!ten.has(k)) ten.set(k, new Set()); ten.get(k).add(t); for (const w of tach(t)) uni.set(w, 1) }
+  for (const w of tach(CUM)) uni.set(w, 1)
+  BT = { ten, uni }; BT_N = ds.length
+  return BT
+}
+// Câu nửa có dấu ("soc trang ở đâu"): chỉ thêm dấu cho cụm chữ không dấu khớp ĐÚNG MỘT tên NOVA đã biết (chủ 22/12).
+// Giữ nguyên chữ đã có dấu. Chữ đơn chỉ đổi khi chính nó không phải chữ có nghĩa. Trả về câu mới hoặc null.
+export function themDauTen(td, kho, cau) {
+  const s = String(cau || '')
+  if (!CO_DAU.test(s) || !kho) return null
+  const idx = bangTen(kho)
+  const tk = s.split(/(\s+)/) // giữ khoảng trắng
+  const chu = [] // vị trí các chữ
+  for (let i = 0; i < tk.length; i++) if (!/^\s+$/.test(tk[i]) && tk[i]) chu.push(i)
+  const tron = (t) => t.replace(/[?.!,;:]+$/, '')
+  let doi = false
+  for (let a = 0; a < chu.length; a++) {
+    for (let n = Math.min(4, chu.length - a); n >= 1; n--) {
+      const vt = chu.slice(a, a + n), ws = vt.map((i) => tron(tk[i]))
+      if (ws.some((w) => !/^\p{L}+$/u.test(w) || CO_DAU.test(w))) continue
+      const goc = ws.join(' ')
+      if (kho.biet(goc)) break
+      const set = idx.ten.get(bd(goc)); if (!set || set.size !== 1) continue
+      const ten = [...set][0]
+      if (ten.toLowerCase() === goc.toLowerCase()) break
+      if (n === 1 && (idx.uni.get(goc.toLowerCase()) || 0) > 0) continue
+      const tt = ten.split(' ')
+      vt.forEach((i, j) => { tk[i] = tt[j] + tk[i].slice(ws[j].length) })
+      doi = true; a += n - 1; break
+    }
+  }
+  return doi ? tk.join('') : null
 }

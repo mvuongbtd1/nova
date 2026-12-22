@@ -13,9 +13,9 @@ import { apKhuon, noiDap, dungMach, LOAI_DAP } from './cach-noi.js'
 import { taiHopLe, miengHopLe } from './tai-mieng.js'
 import { locGiaoAn, tachDong, yeuCauSoan } from './huan-luyen.js'
 import { TaiNoRon } from './tai-no-ron.js'
-import { giaiDeBai, docDongNghia, apDongNghia, hocCau } from './dong-co.js'
+import { giaiDeBai, docDongNghia, apDongNghia, hocCau, gomCau } from './dong-co.js'
 import { traTuTrong, noiTuDien } from './tu-dien.js'
-import { khongDau, themDauVoi } from './them-dau.js'
+import { khongDau, themDauVoi, themDauTen } from './them-dau.js'
 import { giaiLoiVan } from './toan-loi-van.js'
 import { timKhoangTrong, capNhatThacMac, thacMacDangHien, traLoiThacMac, ketHop, thuNghiem, loaiSuy, loaiSuyQuanHe, chuyenPhuongPhap, GIOI_HAN, donKhoYTuong } from './to-mo.js'
 
@@ -766,7 +766,11 @@ export const BAI = [
     const kd = new Kho(); for (const c of ['Gà có 2 chân.', 'Huế ở Việt Nam.', 'Mèo bắt chuột.', 'Cá voi là thú.']) hocCau(kd, phanTich(c, (t) => kd.biet(t)), { k: 'chu', cau: c })
     const tdau = (c) => themDauVoi({ 'cá voi': [['N', 'Loài thú sống ở biển.']] }, kd, c)?.cau
     ok(tdau('con ga co may chan') === 'Con gà có mấy chân' && tdau('hue o dau') === 'Huế ở đâu' && tdau('ca voi la thu khong') === 'Cá voi là thú không', 'thêm dấu: ' + [tdau('con ga co may chan'), tdau('hue o dau'), tdau('ca voi la thu khong')].join(' | '))
-    return 'đúng / không đúng theo điều đã biết; gì / con gì / ai trả lời từ mọi quan hệ, mượn của loài; chấm bài kiểm tra; có biết … không; rút gọn câu hỏi; câu hỏi thiếu dấu ? không bị ghi nhớ; từ đồng nghĩa; tra từ điển; câu không dấu'
+    ok(themDauTen(null, kd, 'hue ở đâu') === 'Huế ở đâu' && themDauTen(null, kd, 'cá voi ở đâu') === null, 'câu nửa có dấu: ' + themDauTen(null, kd, 'hue ở đâu'))
+    const gc = gomCau('Rạch Giá', ['Rạch Giá là thành phố', 'Rạch Giá ở Kiên Giang', 'Rạch Giá ở Việt Nam'])
+    const gc2 = gomCau('Hà Nội', ['Hà Nội ở Việt Nam', 'Hà Nội là một thành phố', 'Hà Nội là thủ đô của Việt Nam'])
+    ok(gc === 'Rạch Giá là thành phố ở Kiên Giang, Việt Nam.' && gc2 === 'Hà Nội là thành phố và thủ đô của Việt Nam.' && gomCau('chó', ['chó là thú', 'chó có 4 chân']) === 'Chó là thú, có 4 chân.', 'gộp câu: ' + gc + ' | ' + gc2)
+    return 'đúng / không đúng theo điều đã biết; gì / con gì / ai trả lời từ mọi quan hệ, mượn của loài; chấm bài kiểm tra; có biết … không; rút gọn câu hỏi; câu hỏi thiếu dấu ? không bị ghi nhớ; từ đồng nghĩa; tra từ điển; câu không dấu; hỏi một cái tên'
   } },
 ]
 

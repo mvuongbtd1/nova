@@ -19,7 +19,7 @@ BO = re.compile(r'\bcũ\b|bãi bỏ|giải thể|\bxem\b|\btức\b|tương truy�
 TEN = r'((?:[A-ZĐÂĂÊÔƠƯÁÀẢÃẠ-Ỹ][\wÀ-ỹ\']*)(?:[ -](?:[A-ZĐÂĂÊÔƠƯÁÀẢÃẠ-Ỹ][\wÀ-ỹ\']*))*)'
 CHAU = r'(Đông Nam Á|Nam Á|Tây Á|Trung Á|Đông Á|Trung Đông|Bắc Phi|Nam Phi|Tây Phi|Đông Phi|Trung Phi|Nam Mỹ|Bắc Mỹ|Trung Mỹ|Caribe|Bắc Âu|Nam Âu|Đông Âu|Tây Âu|Trung Âu|châu Âu|châu Á|châu Phi|châu Mỹ|châu Úc|châu Đại Dương)'
 # Tên Trung Quốc đặt cho quần đảo của Việt Nam, và tên dễ hiểu lầm: không nạp.
-KHONG = {'Tam Sa', 'Tây Sa', 'Nam Sa', 'Trung Sa', 'Vạn Lí Trường Sa'}
+KHONG = {'Mường', 'Tam Sa', 'Tây Sa', 'Nam Sa', 'Trung Sa', 'Vạn Lí Trường Sa'}
 theoTu = collections.defaultdict(list)
 for w, d in rows: theoTu[w].append(d.strip())
 def hoa(w): return ' '.join(p[:1].upper() + p[1:] for p in w.split(' '))
@@ -27,7 +27,14 @@ cau, dem = [], collections.Counter()
 for w, ds in theoTu.items():
     if not re.fullmatch(r'[a-zà-ỹđ\' ]+', w) or len(w.split()) > 4: continue
     ms = [R.match(d) for d in ds]
-    if not all(ms): continue                      # còn nghĩa thường khác → bỏ cả từ
+    # Còn nghĩa thường khác (không nêu tên riêng, như "đảo lộn") → bỏ cả từ. Nghĩa riêng lạ ("Thủ phủ của tỉnh Thanh Hải")
+    # thì chỉ bỏ nghĩa đó, giữ các nghĩa địa lý (chủ 22/12: Tây Ninh bị sót).
+    if any(not m and not re.search(r'\s[A-ZĐÂĂÊÔƠƯÁÀẢÃẠ-Ỹ]', d) for m, d in zip(ms, ds)): continue
+    ms, ds = [m for m in ms if m], [d for m, d in zip(ms, ds) if m]
+    if not ms: continue
+    # Tên vừa là tỉnh / thành phố / nước vừa là sông, vịnh…: chỉ giữ nghĩa hành chính ("Đà Nẵng là vịnh" gây hiểu lầm).
+    lon = {LOAI.get(m.group(1).lower()) for m in ms} & {'tỉnh', 'thành phố', 'quốc gia', 'thủ đô'}
+    if lon: ms, ds = [m for m in ms if LOAI.get(m.group(1).lower()) in lon | {'huyện', 'quận', 'thị xã'} or re.fullmatch(NHO, m.group(1).lower())], [d for m, d in zip(ms, ds) if LOAI.get(m.group(1).lower()) in lon | {'huyện', 'quận', 'thị xã'} or re.fullmatch(NHO, m.group(1).lower())]
     ten = hoa(w)
     if ten in KHONG: continue
     for m, d in zip(ms, ds):
@@ -45,7 +52,7 @@ for w, ds in theoTu.items():
         noi = re.search(r'thuộc (?:huyện |quận |thị xã |thành phố |tp\. |tỉnh |T\. |h\. )?' + TEN, sau) if loai in ('huyện', 'quận', 'thị xã', 'thành phố', 'đảo', 'núi', 'sông') else None
         if not noi and loai in ('sông', 'núi', 'đảo', 'hồ', 'thành phố', 'huyện'):
             noi = re.search(r'(?:ở|tại) (?:phía \w+ )?(?:tỉnh |thành phố |huyện )?' + TEN, sau)
-        if noi and noi.group(1) not in (ten, 'Trường Sơn Nam') and len(noi.group(1)) > 2: ra_.append(f'{ten} ở {noi.group(1)}.')
+        if noi and noi.group(1) not in (ten, 'Trường Sơn Nam', 'Thành', 'Thành Phố', 'Tỉnh') and len(noi.group(1)) > 2: ra_.append(f'{ten} ở {noi.group(1)}.')
         if loai == 'quốc gia' and re.search(r'triều|nhà |thế kỷ|cổ đại|xưa|phong kiến', d): continue
         if loai == 'quốc gia' or ten == 'Việt Nam': pass
         elif re.search(r'\bViệt Nam\b', d) and loai not in ('bán đảo', 'biển', 'đại dương') and not re.search(r'Trung Quốc|Trung Hoa', d) and (not noi or noi.group(1) != 'Việt Nam'): ra_.append(f'{ten} ở Việt Nam.')
