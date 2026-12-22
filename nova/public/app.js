@@ -490,18 +490,47 @@ $('hlNap').addEventListener('click', async () => {
     veHuan()
   } catch (e) { kq.textContent = 'Lỗi: ' + (e.message || e) + '. Kiểm tra mạng rồi thử lại.' } finally { nut.disabled = false }
 })
-// Từ đồng nghĩa (chủ 22/12): lưu trong bộ não máy này, câu gõ vào đổi từ → từ chuẩn trước khi hiểu.
+// Từ đồng nghĩa (chủ 22/12): nằm trong não chung trên thầy AI, chủ (mã chủ) thêm / bỏ, máy nào cũng tải về.
+function layMaChu() {
+  let ma = localStorage.getItem('nova_ma_chu')
+  if (!ma) ma = (prompt('Nhập mã chủ (chỉ hỏi một lần):') || '').trim()
+  return ma || null
+}
+// Từ chủ dạy trên máy này trước khi có não chung: gửi lên một lần (khi đã có mã chủ).
+async function guiDNCu() {
+  const ma = localStorage.getItem('nova_ma_chu'); if (!ma) return
+  const cu = (await goi('dsDongNghia')).filter((d) => d.cu); if (!cu.length) return
+  await goi('themDongNghia', cu.map((d) => `${d.tu} = ${d.chuan}`).join('\n'), ma).catch(() => null)
+}
 async function veDN() {
   const ds = await goi('dsDongNghia')
+  $('dnTom').textContent = `Danh sách (${soVN(ds.length)} từ)`
   $('dnDs').innerHTML = ds.length ? ds.map((d) => `<div class="dn-dong"><span><b>${thoat(d.tu)}</b> = ${thoat(d.chuan)}</span><button type="button" data-xoa="${thoat(d.tu)}" aria-label="Bỏ">✕</button></div>`).join('') : '<div class="mo">Chưa có từ nào.</div>'
 }
-$('dnThem').addEventListener('click', async () => {
-  const r = await goi('themDongNghia', $('dnTu').value, $('dnChuan').value)
-  $('dnBao').textContent = r.loi || `✓ Đã nhớ: “${$('dnTu').value.trim()}” = “${$('dnChuan').value.trim()}”`
-  if (!r.loi) { $('dnTu').value = ''; $('dnChuan').value = ''; veDN() }
-})
+async function themDN(chu, nut) {
+  const ma = layMaChu(); if (!ma) { $('dnBao').textContent = 'Cần mã chủ để thêm vào não chung.'; return false }
+  nut.disabled = true; $('dnBao').textContent = 'Đang gửi lên não chung…'
+  try {
+    const r = await goi('themDongNghia', chu, ma)
+    if (r.loi === 'sai_ma') { localStorage.removeItem('nova_ma_chu'); $('dnBao').textContent = 'Mã chủ không đúng, bấm lại để nhập lại.'; return false }
+    if (r.loi) throw new Error(r.loi)
+    localStorage.setItem('nova_ma_chu', ma)
+    $('dnBao').textContent = (r.doc ? `✓ Đã thêm ${soVN(r.them)} / ${soVN(r.doc)} cặp vào não chung.` : 'Không đọc được cặp nào (mẫu: xe hơi = ô tô).') + (r.ten ? `\nGửi thầy ${r.ten} câu gộp tên (như “Xe lửa còn gọi là tàu hỏa.”).` : '') + (r.bo?.length ? `\nBỏ ${r.bo.length} dòng: ${r.bo.slice(0, 5).join(' · ')}${r.bo.length > 5 ? ' …' : ''}` : '')
+    veDN(); return !!r.doc
+  } catch (e) { $('dnBao').textContent = 'Lỗi: ' + (e.message || e) + '. Kiểm tra mạng rồi thử lại.'; return false } finally { nut.disabled = false }
+}
+$('dnThem').addEventListener('click', async () => { if (await themDN(`${$('dnTu').value} = ${$('dnChuan').value}`, $('dnThem'))) { $('dnTu').value = ''; $('dnChuan').value = '' } })
 $('dnChuan').addEventListener('keydown', (e) => { if (e.key === 'Enter') $('dnThem').click() })
-$('dnDs').addEventListener('click', async (e) => { const b = e.target.closest('button[data-xoa]'); if (!b) return; await goi('xoaDongNghia', b.dataset.xoa); $('dnBao').textContent = 'Đã bỏ “' + b.dataset.xoa + '”.'; veDN() })
+$('dnNap').addEventListener('click', async () => { if ($('dnDan').value.trim() && await themDN($('dnDan').value, $('dnNap'))) $('dnDan').value = '' })
+const YEU_CAU_DN = 'Liệt kê 100 cặp từ đồng nghĩa tiếng Việt hay dùng khi nói chuyện và hỏi đáp (cách nói khác, từ địa phương, tên gọi khác của đồ vật, con vật, nơi chốn). Viết theo mẫu, mỗi dòng nhiều cặp cách nhau dấu phẩy:\nxe hơi = ô tô, xe lửa = tàu hỏa, heo = lợn, rành = biết\nQuy tắc: chỉ viết các cặp, không đánh số, không tiêu đề, không giải thích, không in đậm. Không dùng từ một chữ cái, không dùng số, không dùng từ nhiều nghĩa (ba, trái, bông). Mỗi từ chỉ xuất hiện một lần.'
+$('dnChep').addEventListener('click', async () => { const ok = await chep(YEU_CAU_DN); const b = $('dnChep'); b.textContent = ok ? '✓ Đã chép, dán sang AI kia nhé' : 'Không chép được'; setTimeout(() => { b.textContent = '📋 Chép yêu cầu cho AI khác' }, 2500) })
+$('dnDs').addEventListener('click', async (e) => {
+  const b = e.target.closest('button[data-xoa]'); if (!b) return
+  const ma = layMaChu(); if (!ma) return
+  const r = await goi('xoaDongNghia', b.dataset.xoa, ma)
+  if (r.loi === 'sai_ma') { localStorage.removeItem('nova_ma_chu'); $('dnBao').textContent = 'Mã chủ không đúng.'; return }
+  $('dnBao').textContent = r.loi ? 'Lỗi: ' + r.loi : 'Đã bỏ “' + b.dataset.xoa + '” khỏi não chung.'; veDN()
+})
 // Nhớ chủ đề và số câu đã chọn (lần sau mở lại vẫn còn).
 $('hlChuDe').value = localStorage.getItem('nova-hl-chu-de') || ''
 $('hlSo').value = localStorage.getItem('nova-hl-so') || $('hlSo').value
@@ -509,7 +538,7 @@ const luuChon = () => { localStorage.setItem('nova-hl-chu-de', $('hlChuDe').valu
 $('hlChuDe').addEventListener('change', luuChon); $('hlSo').addEventListener('change', luuChon)
 $('hlDs').addEventListener('click', luuChon)
 async function veHuan() {
-  veDN().catch(() => null)
+  goi('taiDongNghia').then(guiDNCu).then(veDN, veDN).catch(() => null)
   const o = $('hlHang')
   try {
     const bc = await (await fetch(THAY_URL + '/bao-cao?hang=1')).json()

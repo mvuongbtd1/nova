@@ -13,7 +13,7 @@ import { apKhuon, noiDap, dungMach, LOAI_DAP } from './cach-noi.js'
 import { taiHopLe, miengHopLe } from './tai-mieng.js'
 import { locGiaoAn, tachDong, yeuCauSoan } from './huan-luyen.js'
 import { TaiNoRon } from './tai-no-ron.js'
-import { giaiDeBai } from './dong-co.js'
+import { giaiDeBai, docDongNghia, apDongNghia } from './dong-co.js'
 import { giaiLoiVan } from './toan-loi-van.js'
 import { timKhoangTrong, capNhatThacMac, thacMacDangHien, traLoiThacMac, ketHop, thuNghiem, loaiSuy, loaiSuyQuanHe, chuyenPhuongPhap, GIOI_HAN, donKhoYTuong } from './to-mo.js'
 
@@ -739,7 +739,16 @@ export const BAI = [
       ok(!['day', 'ten_khac'].includes(phanTich(c, () => false).kieu), `“${c}” không phải câu dạy`)
     for (const c of ['Ai Cập ở châu Phi.', 'Sao Hỏa là hành tinh.', 'Gà là gia cầm.'])
       ok(phanTich(c, () => false).kieu === 'day', `“${c}” vẫn là câu dạy`)
-    return 'đúng / không đúng theo điều đã biết; gì / con gì / ai trả lời từ mọi quan hệ, mượn của loài; chấm bài kiểm tra; có biết … không; rút gọn câu hỏi; câu hỏi thiếu dấu ? không bị ghi nhớ'
+    // Từ đồng nghĩa dán lộn xộn (chủ 22/12)
+    const bk = (t) => ['ô tô', 'lợn', 'biết', 'tàu hỏa', 'xe lửa'].includes(t)
+    const dn = docDongNghia('Đây là danh sách:\n1. **Rành** = biết\n- xe hơi = ô tô, xe con\nlợn = heo , xe lửa = tàu hỏa\nba = bố\nthạo => biết (kỹ năng)', bk, bk)
+    const dnS = dn.cap.map((c) => c.tu + '=' + c.chuan).join(',')
+    ok(dnS === 'rành=biết,xe hơi=ô tô,xe con=ô tô,heo=lợn,tàu hỏa=xe lửa,thạo=biết', 'đọc từ đồng nghĩa: ' + dnS)
+    ok(dn.ten.length === 1 && dn.ten[0] === 'Xe lửa còn gọi là tàu hỏa.', 'hai tên đã biết → câu gộp tên')
+    ok(dn.bo.length === 2, 'bỏ tiêu đề và từ nhiều nghĩa')
+    const kdn = { tatCa: () => [{ tu: 'rành', chuan: 'biết' }, { tu: 'biết', chuan: 'hiểu' }, { tu: 'xe hơi', chuan: 'ô tô' }] }
+    ok(apDongNghia(kdn, 'Bạn rành xe hơi không?') === 'Bạn hiểu ô tô không?' && apDongNghia(kdn, 'Xe hơi chạy.') === 'Ô tô chạy.', 'đổi từ theo chuỗi, giữ hoa đầu câu')
+    return 'đúng / không đúng theo điều đã biết; gì / con gì / ai trả lời từ mọi quan hệ, mượn của loài; chấm bài kiểm tra; có biết … không; rút gọn câu hỏi; câu hỏi thiếu dấu ? không bị ghi nhớ; từ đồng nghĩa'
   } },
 ]
 

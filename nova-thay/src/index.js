@@ -367,6 +367,33 @@ async function napGiaoAn(req, env) {
   await env.KHO.put('cho:' + String(Date.now()).padStart(15, '0') + ':' + String(napDem++ % 1e6).padStart(6, '0') + Math.random().toString(36).slice(2, 6), JSON.stringify({ chu_de: chuDe, cau }), { metadata: { n: cau.length } })
   return { vao_hang: cau.length }
 }
+// Từ đồng nghĩa chung (chủ 22/12): KV 'dong_nghia' = [{ tu, chuan }]. Ai cũng đọc được (GET /dong-nghia);
+// chỉ chủ (x-ma-chu) thêm / bỏ. Máy NOVA tải về khi mở và khi đồng bộ, đổi từ → từ chuẩn trước khi hiểu.
+const DN_TOI_DA = 5000
+const boDauDN = (x) => String(x).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/đ/g, 'd').replace(/\s+/g, ' ').trim()
+const tuDN = (x) => String(x || '').replace(/\s+/g, ' ').trim().slice(0, 40)
+async function dongNghia(req, env) {
+  const ds = (await env.KHO.get('dong_nghia', 'json')) || []
+  if (req.method !== 'POST') return { ds }
+  if (!env.MA_CHU || req.headers.get('x-ma-chu') !== env.MA_CHU) return { loi: 'sai_ma' }
+  const b = await req.json().catch(() => ({}))
+  const map = new Map(ds.map((d) => [boDauDN(d.tu), d]))
+  for (const t of (Array.isArray(b.xoa) ? b.xoa : []).slice(0, DN_TOI_DA)) map.delete(boDauDN(t))
+  let them = 0
+  for (const c of (Array.isArray(b.them) ? b.them : []).slice(0, DN_TOI_DA)) {
+    const tu = tuDN(c?.tu), chuan = tuDN(c?.chuan)
+    if (tu.length < 2 || chuan.length < 2 || boDauDN(tu) === boDauDN(chuan)) continue
+    // Không tạo vòng: chuỗi từ chuẩn của "chuan" không được quay về "tu".
+    let x = boDauDN(chuan), vong = false
+    for (let i = 0; i < 10 && map.has(x); i++) { x = boDauDN(map.get(x).chuan); if (x === boDauDN(tu)) { vong = true; break } }
+    if (vong) continue
+    if (!map.has(boDauDN(tu)) || map.get(boDauDN(tu)).chuan !== chuan) them++
+    map.set(boDauDN(tu), { tu, chuan })
+  }
+  const moi = [...map.values()].slice(-DN_TOI_DA)
+  await env.KHO.put('dong_nghia', JSON.stringify(moi))
+  return { ds: moi, them }
+}
 // Cron: chấm một phần hàng chờ. Trả về { nhan, loai, cho } và cộng số liệu vào ngày.
 async function xuLyHang(env, tt, ng, dem, coAI) {
   if (!env.KHO.list) return { nhan: 0, loai: 0, cho: 0 }
@@ -432,6 +459,7 @@ export default {
       if (url.pathname === '/hoi' && req.method === 'POST') return json(req, await nhanHoi(req, env))
       if (url.pathname === '/bai') return json(req, await layBai(url, env))
       if (url.pathname === '/vec' && req.method === 'POST') return json(req, await soNghia(req, env))
+      if (url.pathname === '/dong-nghia') return json(req, await dongNghia(req, env))
       if (url.pathname === '/nap' && req.method === 'POST') return json(req, await napGiaoAn(req, env))
       if ((url.pathname === '/tai' || url.pathname === '/mieng') && req.method === 'POST') return json(req, await taiMieng(req, env, url.pathname.slice(1)))
       if (url.pathname === '/bao-cao') return json(req, await baoCao(env, url.searchParams.get('hang') === '1'))

@@ -236,4 +236,15 @@ await t('/nap: cần mã chủ, vào hàng chờ; cron chấm từ từ (200 câ
   await g({ cau: ['Gà là gia cầm.'] }, 'ma-chu-thu'); const c3 = await chay()
   assert.equal(c3.giao_an.nhan, 0, 'câu đã biết lại được nhận')
 })
+
+await t('/dong-nghia: ai cũng đọc, chỉ chủ thêm / bỏ, không tạo vòng', async () => {
+  const kv5 = new Map(), env5 = { KHO: { get: async (k, ki) => { const v = kv5.get(k); return v == null ? null : ki === 'json' ? JSON.parse(v) : v }, put: async (k, v) => { kv5.set(k, v) }, delete: async (k) => { kv5.delete(k) } }, MA_CHU: 'mk' }
+  const g = (b, ma) => W.fetch(new Request('https://x/dong-nghia', { method: b ? 'POST' : 'GET', headers: { origin: 'https://nova.mvuongweb.online', 'content-type': 'application/json', ...(ma ? { 'x-ma-chu': ma } : {}) }, ...(b ? { body: JSON.stringify(b) } : {}) }), env5, {}).then((r) => r.json())
+  assert.deepEqual((await g()).ds, [])
+  assert.equal((await g({ them: [{ tu: 'xe hơi', chuan: 'ô tô' }] }, 'sai')).loi, 'sai_ma')
+  let r = await g({ them: [{ tu: 'xe hơi', chuan: 'ô tô' }, { tu: 'rành', chuan: 'biết' }, { tu: 'biết', chuan: 'rành' }, { tu: 'a', chuan: 'b' }] }, 'mk')
+  assert.equal(r.them, 2, 'vòng và từ quá ngắn bị bỏ')
+  r = await g({ xoa: ['Xe hơi'] }, 'mk')
+  assert.deepEqual((await g()).ds, [{ tu: 'rành', chuan: 'biết' }])
+})
 console.log(`Xong: ${ok} bài đạt`)

@@ -316,7 +316,9 @@ async function traLoiBiet(pt, cau, choDoan) {
   if (!kho.biet(x)) { const ngan = x.replace(/^(?:con|cây|quả|trái|xe|cái|chiếc|hoa|loài)\s+/i, ''); if (ngan !== x && kho.biet(ngan)) x = ngan }
   const q = x.replace(/^\p{Ll}/u, (c) => c.toUpperCase()) + '?'
   const ptq = phanTich(q, (t) => kho.biet(t))
-  if (!SAI_KIEU.includes(ptq.kieu) || tachKhung(q)) {
+  // Tên ngắn (≤ 2 từ, không từ hỏi) là một vật, không phải câu hỏi ("ô tô" không phải "ô có tô").
+  const tenNgan = x.split(/\s+/).length <= 2 && !/(?:^|\s)(?:gì|mấy|đâu|ai|nào|sao|bao nhiêu)(?:\s|$)/i.test(x)
+  if (!tenNgan && (!SAI_KIEU.includes(ptq.kieu) || tachKhung(q))) {
     const r = await hieuCau(q, choDoan)
     const chu = String(r.chu || '').split('\n').filter((l) => !/^\((?:Hiểu là|Tai)/.test(l)).join(' ').trim()
     if (r.doan || /chưa hiểu|Ý bạn là/i.test(chu)) return null
@@ -330,7 +332,7 @@ async function traLoiBiet(pt, cau, choDoan) {
     // X là một câu khẳng định ("chim có cánh"): hỏi xác nhận, nói điều đúng.
     const ptd = phanTich(x, (t) => kho.biet(t))
     const coKhung = /(?:^|\s)(?:là|có|ở|không|của|trái với|giống|dùng để|gây ra|lớn hơn|nhỏ hơn|bằng)(?:\s|$)/i.test(x) || (ptd.ve && kho.biet(ptd.ve.ct))
-    if (ptd.kieu === 'day' && !ptd.dk?.length && coKhung) {
+    if (!tenNgan && ptd.kieu === 'day' && !ptd.dk?.length && coKhung) {
       const r = await hieuCau(q.replace(/\?$/, ', đúng không?'), choDoan)
       if (r.tt === 'chua_biet' || /^Mình chưa biết/i.test(r.chu)) return { ...r, chu: `Mình chưa biết ${thuong1(x)} hay không.`, tt: 'chua_biet' }
       if (!/chưa hiểu|Ý bạn là/i.test(r.chu) && !r.doan) {
@@ -394,16 +396,77 @@ export function donHoiNham(k) {
   return rac.length
 }
 
-// Từ đồng nghĩa chủ dạy ở trang Huấn luyện (chủ 22/12): dn:<từ bỏ dấu> = { tu, chuan }.
-// Câu gõ vào được đổi từ → từ chuẩn trước khi hiểu ("xe hơi" → "ô tô", "rành" → "biết"). Từ dài đổi trước.
+// Từ đồng nghĩa (chủ 22/12) nằm trong NÃO CHUNG: thầy giữ danh sách (GET/POST /dong-nghia, chỉ chủ sửa),
+// mọi máy tải về thành dn:<từ bỏ dấu> = { tu, chuan }. Câu gõ vào đổi từ → từ chuẩn trước khi hiểu,
+// theo chuỗi (rành → biết → hiểu), từ dài đổi trước, giữ chữ hoa đầu câu.
 const ESC_RE = (x) => x.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
 export function dsDongNghia(k) { return k.tatCa('dn:').filter((d) => d && !d.xoa).sort((a, b) => a.tu.localeCompare(b.tu, 'vi')) }
+function cuoiChuoi(map, x) { let y = x; for (let i = 0; i < 10; i++) { const d = map.get(boDau(y)); if (!d || boDau(d.chuan) === boDau(x)) break; y = d.chuan } return y }
 export function apDongNghia(k, cau) {
   const ds = dsDongNghia(k); if (!ds.length) return cau
+  const map = new Map(ds.map((d) => [boDau(d.tu), d]))
   let s = String(cau)
-  for (const d of ds.sort((a, b) => b.tu.length - a.tu.length))
-    s = s.replace(new RegExp(`(^|[\\s,.?!;:“”"'(])${ESC_RE(d.tu)}(?=$|[\\s,.?!;:“”"')])`, 'giu'), (m, a) => a + (/^\p{Lu}/u.test(m.slice(a.length)) ? d.chuan.replace(/^\p{Ll}/u, (c) => c.toUpperCase()) : d.chuan))
+  for (const d of ds.sort((a, b) => b.tu.length - a.tu.length)) {
+    const chuan = cuoiChuoi(map, d.tu)
+    s = s.replace(new RegExp(`(^|[\\s,.?!;:“”"'(])${ESC_RE(d.tu)}(?=$|[\\s,.?!;:“”"')])`, 'giu'), (m, a) => a + (/^\p{Lu}/u.test(m.slice(a.length)) ? chuan.replace(/^\p{Ll}/u, (c) => c.toUpperCase()) : chuan))
+  }
   return s
+}
+// Đọc chữ dán vào (AI ngoài hay viết lộn xộn): "xe hơi = ô tô, xe lửa = tàu hỏa", mỗi dòng một hay nhiều cặp;
+// "ô tô = xe hơi = xe con" là một nhóm; đoạn không có "=" ghép vào nhóm trước ("xe hơi = ô tô, xe con").
+// Bỏ số thứ tự, gạch đầu dòng, in đậm, ngoặc giải thích, tiêu đề. Từ chuẩn của nhóm = từ NOVA đã biết, không có thì vế phải của "=".
+// Nhóm có từ hai tên NOVA đều biết (tên sự vật) → thêm câu "X còn gọi là Y." để thầy gộp hai tên trong não chung.
+const DN_CAM = new Set(['ba', 'má', 'trái', 'bông', 'chi', 'ai', 'đâu', 'nào', 'gì', 'có', 'là', 'không', 'và', 'thì', 'mà', 'của', 'cho', 'được'])
+const gonTu = (x) => { let t = x.replace(/\([^)]*\)/g, ' ').replace(/[“”"'`*_#]/g, ' ').replace(/[.!?…]+$/, '').replace(/\s+/g, ' ').trim(); if (/^\p{Lu}[^\p{Lu}]*$/u.test(t)) t = t.toLowerCase(); return t }
+const tuHopLe = (x) => x.length >= 2 && x.length <= 40 && /\p{L}/u.test(x) && !/\d/.test(x) && x.split(' ').length <= 4 && !DN_CAM.has(x.toLowerCase())
+export function docDongNghia(chu, biet = () => false, laTen = () => false) {
+  const nhom = [], bo = []
+  for (const dong0 of String(chu || '').split(/\n/)) {
+    let dong = dong0.replace(/^\s*(?:[-*•+>]|\d+\s*[.):]|\(\d+\))\s*/, '').replace(/\*\*|__/g, '').trim()
+    if (!dong) continue
+    dong = dong.replace(/\s*(?:=>|->|→|⇒|≈|<=>|↔)\s*/g, ' = ').replace(/\s+[-–—]\s+/g, ' = ')
+    if (!/=/.test(dong) && /^[^:]{2,40}:\s*\S/.test(dong)) dong = dong.replace(':', ' = ')
+    if (!/=/.test(dong)) { bo.push(dong0.trim()); continue }
+    let cur = null
+    for (const doan of dong.split(/[,;]| hoặc /)) {
+      if (!doan.trim()) continue
+      if (/=/.test(doan)) { const ps = doan.split('=').map(gonTu); cur = [...ps]; cur.phai = ps[ps.length - 1]; nhom.push(cur) } else if (cur) cur.push(gonTu(doan))
+    }
+  }
+  const cap = [], ten = [], da = new Set()
+  for (const g0 of nhom) {
+    const sai = g0.filter((x) => x && !tuHopLe(x))
+    const g = [...new Map(g0.filter(tuHopLe).map((x) => [boDau(x), x])).values()]
+    if (sai.length) bo.push(sai.join(', ') + ' (từ quá ngắn, có số hoặc nhiều nghĩa)')
+    if (g.length < 2) continue
+    // Không từ nào đã biết: lấy vế phải của dấu "=" ("xe hơi = ô tô, xe con" → ô tô).
+    const chuan = g.find(biet) || g.find((x) => boDau(x) === boDau(g0.phai || '')) || g[g.length - 1]
+    for (const x of g) if (x !== chuan && !da.has(boDau(x))) { da.add(boDau(x)); cap.push({ tu: x, chuan }) }
+    const tenBiet = g.filter(laTen)
+    for (const x of tenBiet) if (x !== chuan && laTen(chuan)) ten.push(`${chuan.replace(/^\p{Ll}/u, (c) => c.toUpperCase())} còn gọi là ${x}.`)
+  }
+  return { cap, ten, bo }
+}
+// Thay danh sách dn: trên máy bằng danh sách chung (từ không còn trong danh sách chung → bỏ).
+export function datDongNghia(k, ds, boCu = false) {
+  const moi = new Map((ds || []).filter((d) => d && d.tu && d.chuan).map((d) => [boDau(d.tu), d]))
+  const doi = []
+  // d.luc: từ chủ dạy trên máy này trước khi có não chung, chưa gửi lên → giữ lại tới khi gửi.
+  for (const d of k.tatCa('dn:')) if (d && !d.xoa && (boCu || !d.luc) && !moi.has(boDau(d.tu))) doi.push(['dn:' + boDau(d.tu), { ...d, xoa: true }])
+  for (const [b, d] of moi) { const c = k.lay('dn:' + b); if (!c || c.xoa || c.chuan !== d.chuan || c.tu !== d.tu) doi.push(['dn:' + b, { tu: d.tu, chuan: d.chuan }]) }
+  if (doi.length) k.giaoDich('từ đồng nghĩa chung', () => { for (const [kk, v] of doi) k.dat(kk, v, 'từ đồng nghĩa', 'não chung', 'thay') })
+  return doi.length
+}
+async function taiDongNghia() {
+  try { const r = await fetch(THAY_URL + '/dong-nghia'); if (!r.ok) return null; const o = await r.json(); if (Array.isArray(o.ds)) { const n = datDongNghia(kho, o.ds); if (n) await kho.choLuu(); return o.ds.length } } catch (e) {}
+  return null
+}
+async function guiDongNghia(ma, du) {
+  const r = await fetch(THAY_URL + '/dong-nghia', { method: 'POST', headers: { 'content-type': 'application/json', 'x-ma-chu': ma }, body: JSON.stringify(du) })
+  const o = await r.json()
+  if (o.loi) return o
+  datDongNghia(kho, o.ds, true); await kho.choLuu()
+  return o
 }
 
 export const API = {
@@ -425,22 +488,23 @@ export const API = {
     saoLuuNgay(kho)
     const o = await docTai(); if (o) { try { tai = TaiNoRon.nap(o) } catch (e) { tai = null } }
     setTimeout(hocTai, 3000)
+    taiDongNghia()
     return tomTat()
   },
   tomTat,
-  dsDongNghia() { return dsDongNghia(kho).map(({ tu, chuan }) => ({ tu, chuan })) },
-  async themDongNghia(tu, chuan) {
-    tu = String(tu || '').trim().replace(/\s+/g, ' '); chuan = String(chuan || '').trim().replace(/\s+/g, ' ')
-    if (!tu || !chuan || boDau(tu) === boDau(chuan)) return { loi: 'Gõ hai từ khác nhau nhé.' }
-    if (tu.length > 40 || chuan.length > 40) return { loi: 'Từ dài quá (tối đa 40 chữ cái).' }
-    if (dsDongNghia(kho).some((d) => boDau(d.tu) === boDau(chuan))) return { loi: `“${chuan}” đang được đổi sang từ khác, chọn từ chuẩn khác nhé.` }
-    kho.dat('dn:' + boDau(tu), { tu, chuan, luc: Date.now() }, 'từ đồng nghĩa', `“${tu}” = “${chuan}”`, 'chu')
-    await kho.choLuu(); return { ok: true }
+  dsDongNghia() { return dsDongNghia(kho).map(({ tu, chuan, luc }) => ({ tu, chuan, cu: !!luc })) },
+  taiDongNghia,
+  // Chủ dán / gõ từ đồng nghĩa: đọc, gửi lên não chung (cần mã chủ), tên sự vật thì gửi thêm câu "còn gọi là" vào hàng chờ của thầy.
+  async themDongNghia(chu, ma) {
+    const { cap, ten, bo } = docDongNghia(chu, (t) => kho.biet(t) || dsDongNghia(kho).some((d) => boDau(d.chuan) === boDau(t)), (t) => kho.biet(t))
+    if (!cap.length) return { them: 0, bo, ten: 0 }
+    const o = await guiDongNghia(ma, { them: cap })
+    if (o.loi) return o
+    let soTen = 0
+    if (ten.length) { const r = await fetch(THAY_URL + '/nap', { method: 'POST', headers: { 'content-type': 'application/json', 'x-ma-chu': ma }, body: JSON.stringify({ chu_de: 'tên gọi khác', cau: ten }) }).then((x) => x.json()).catch(() => ({})); soTen = r.vao_hang || 0 }
+    return { them: o.them ?? cap.length, doc: cap.length, bo, ten: soTen }
   },
-  async xoaDongNghia(tu) {
-    const d = kho.lay('dn:' + boDau(tu)); if (!d) return { ok: false }
-    kho.dat('dn:' + boDau(tu), { ...d, xoa: true }, 'bỏ từ đồng nghĩa', d.tu, 'chu'); await kho.choLuu(); return { ok: true }
-  },
+  async xoaDongNghia(tu, ma) { return guiDongNghia(ma, { xoa: [tu] }) },
   // Câu chủ gõ trong ô trò chuyện. Trả lời sau khi đã lưu bền ("đã nhớ" là đã nằm trên máy).
   async gui(cau) {
     cau = apDongNghia(kho, cau)
@@ -565,6 +629,7 @@ export const API = {
   // Gửi câu hỏi cho thầy, tải bài mới và học. Mất mạng thì thôi, lần sau học tiếp (nhớ chỗ đã học: 'thay_tu').
   async thiThu(ds) { return thiThu(ds) },
   async dongBoThay() {
+    taiDongNghia()
     if (!kho.cauHinh('thay_bat', true)) return { tat: true }
     const tong = { bai: 0, moi: 0, them: 0, da_biet: 0, mau_thuan: 0, theo_thay: 0, theo_chu: 0, tra_loi: 0, khong_hieu: 0, cach_noi: 0 }
     const kiemTra = []

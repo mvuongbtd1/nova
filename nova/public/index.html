@@ -215,10 +215,13 @@
     </div>
     <div class="the">
       <h3>🔁 Từ đồng nghĩa</h3>
-      <div class="mo">Dạy NOVA hai từ cùng nghĩa. Câu có từ bên trái sẽ được hiểu như từ bên phải. Ví dụ: rành = biết, xe hơi = ô tô.</div>
-      <div style="display:flex;gap:6px;align-items:center;margin-top:8px"><input id="dnTu" placeholder="Từ (rành)" autocomplete="off" style="flex:1;min-width:0"><span>=</span><input id="dnChuan" placeholder="Từ chuẩn (biết)" autocomplete="off" style="flex:1;min-width:0"><button class="nut nho" id="dnThem">Thêm</button></div>
-      <div class="mo" id="dnBao"></div>
-      <div id="dnDs" style="margin-top:6px"></div>
+      <div class="mo">Dạy NOVA các từ cùng nghĩa, lưu vào não chung: máy nào cũng hiểu. Mẫu: <b>xe hơi = ô tô, xe lửa = tàu hỏa</b>. Dán bao nhiêu cũng được, NOVA tự bỏ chữ thừa. Từ NOVA đã biết được chọn làm từ chuẩn.</div>
+      <div style="display:flex;gap:6px;align-items:center;margin-top:8px"><input id="dnTu" placeholder="xe hơi" autocomplete="off" style="flex:1;min-width:0"><span>=</span><input id="dnChuan" placeholder="ô tô" autocomplete="off" style="flex:1;min-width:0"><button class="nut nho" id="dnThem">Thêm</button></div>
+      <button class="nut nho" id="dnChep" style="margin-top:8px">📋 Chép yêu cầu cho AI khác</button>
+      <textarea id="dnDan" rows="5" style="width:100%;box-sizing:border-box;margin-top:6px" placeholder="Dán từ đồng nghĩa AI khác soạn vào đây" aria-label="Dán từ đồng nghĩa"></textarea>
+      <button class="nut nho" id="dnNap">📥 Thêm tất cả</button>
+      <div class="mo" id="dnBao" style="white-space:pre-wrap"></div>
+      <details style="margin-top:6px"><summary id="dnTom">Danh sách</summary><div id="dnDs" style="max-height:300px;overflow:auto"></div></details>
     </div>
     <div class="the">
       <h3>Hàng chờ của thầy AI</h3>
