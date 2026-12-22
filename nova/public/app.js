@@ -159,9 +159,16 @@ function thanhChon() {
   let t = document.getElementById('thanhChon')
   if (!t) {
     t = document.createElement('div'); t.id = 'thanhChon'
-    t.innerHTML = '<span id="soChon"></span><button class="nut nho" id="chepChon">Chép</button><button class="nut nho phu" id="huyChon">Hủy</button>'
+    t.innerHTML = '<span id="soChon"></span><button class="nut nho" id="chepChon">Chép</button><button class="nut nho xoa" id="xoaChon">Xóa</button><button class="nut nho phu" id="huyChon">Hủy</button>'
     document.body.appendChild(t)
     $('huyChon').onclick = () => thoiChon()
+    // Xóa (chủ 22/12): chỉ xóa tin khỏi khung chat, KHÔNG xóa điều NOVA đã nhớ (muốn bỏ điều đã nhớ thì bấm "Hoàn tác" / "Sai").
+    $('xoaChon').onclick = () => {
+      const ds = [...document.querySelectorAll('#dong .bong.chon')]
+      if (!ds.length || !confirm(`Xóa ${ds.length} tin khỏi khung chat?`)) return
+      for (const b of ds) b.parentNode.removeChild(b)
+      thoiChon(); baoNho(`Đã xóa ${ds.length} tin`)
+    }
     $('chepChon').onclick = async () => {
       const ds = [...document.querySelectorAll('#dong .bong.chon')].map((b) => (b.classList.contains('toi') ? 'Bạn: ' : 'NOVA: ') + chuTin(b)).filter((x) => x.length > 6)
       if (ds.length && (await chepChu(ds.join('\n\n')))) baoNho(`Đã chép ${ds.length} tin`)
