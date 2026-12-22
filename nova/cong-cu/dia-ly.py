@@ -48,7 +48,7 @@ for w, ds in theoTu.items():
         if noi and noi.group(1) not in (ten, 'Trường Sơn Nam') and len(noi.group(1)) > 2: ra_.append(f'{ten} ở {noi.group(1)}.')
         if loai == 'quốc gia' and re.search(r'triều|nhà |thế kỷ|cổ đại|xưa|phong kiến', d): continue
         if loai == 'quốc gia' or ten == 'Việt Nam': pass
-        elif re.search(r'\bViệt Nam\b', d) and (not noi or noi.group(1) != 'Việt Nam'): ra_.append(f'{ten} ở Việt Nam.')
+        elif re.search(r'\bViệt Nam\b', d) and loai not in ('bán đảo', 'biển', 'đại dương') and not re.search(r'Trung Quốc|Trung Hoa', d) and (not noi or noi.group(1) != 'Việt Nam'): ra_.append(f'{ten} ở Việt Nam.')
         elif re.search(r'\bTrung Quốc\b|Trung Hoa', d) and loai in ('tỉnh', 'thành phố') and not any('Việt Nam' in x for x in ds): ra_.append(f'{ten} ở Trung Quốc.')
         if loai == 'quốc gia':
             ch = re.search(CHAU, d)
