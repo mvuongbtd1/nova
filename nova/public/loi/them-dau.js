@@ -239,6 +239,7 @@ export function chuanKho(kho, cau, td) {
   for (let i = 0; i < tk.length; i++) if (tk[i] && !/^\s+$/.test(tk[i])) chu.push(i)
   const tron = (t) => t.replace(/[?.!,;:]+$/, '')
   let doi = 0, mo = 0, la = 0
+  const moTu = []
   for (let a = 0; a < chu.length; a++) {
     let xong = false
     for (let n = Math.min(4, chu.length - a); n >= 1 && !xong; n--) {
@@ -252,6 +253,9 @@ export function chuanKho(kho, cau, td) {
       else if (thuong.length === 1) {
         // Chữ gõ có dấu, là chữ có nghĩa khác nguồn ("bàn" khi kho chỉ có "bạn"): giữ cách người gõ.
         if (CO_DAU.test(goc) && thuong[0] !== goc.toLowerCase() && td && td[goc.toLowerCase()]) chon = goc
+        // Chữ không dấu cũng là một chữ có nghĩa ("chi" = tay chân, kho chỉ có "chì" kim loại; chủ 22/12): nguồn có
+        // hai chữ như vậy nên không tự đổi. Câu có dấu chỗ khác → người gõ cố ý, giữ; câu trơn không dấu → mập mờ.
+        else if (n === 1 && !CO_DAU.test(goc) && td && td[goc.toLowerCase()] && thuong[0] !== goc.toLowerCase()) { chon = goc; if (!CO_DAU.test(s)) { mo++; moTu.push(goc.toLowerCase()) } }
         else chon = ds.find((x) => /^\p{Lu}/u.test(x)) || ds[0]
       } else {
         const trung = ds.find((x) => x.toLowerCase() === goc.toLowerCase())
@@ -268,5 +272,5 @@ export function chuanKho(kho, cau, td) {
     }
     if (!xong) { const w = tron(tk[chu[a]]); if (/^\p{L}+$/u.test(w) && !CO_DAU.test(w)) la++ }
   }
-  return { cau: tk.join(''), doi, mo, la }
+  return { cau: tk.join(''), doi, mo, la, moTu }
 }

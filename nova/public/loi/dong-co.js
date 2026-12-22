@@ -544,6 +544,8 @@ async function guiDongNghia(ma, du) {
 }
 
 const SAI_HIEU = ['chua_hieu', 'thieu_dau', 'rong']
+// Chữ hỏi / nối gõ không dấu: không tính là mập mờ ("la gi" luôn là "là gì").
+const CHU_HOI_TRON = new Set(['la', 'gi', 'o', 'dau', 'co', 'may', 'khong', 'nao', 'ai', 'cua', 'va', 'thi', 'ma', 'de', 'duoc', 'nhu', 'voi', 'cho', 'tu', 'den', 'trong', 'tren', 'duoi', 'bao', 'nhieu', 'sao', 'chua', 'roi', 'phai', 'dung'])
 async function themDau(cau) {
   const nho = kho.lay('dy:' + boDau(cau))
   if (nho) { const sau = await API.gui0(nho.cau); return { ...sau, chu: `(Hiểu là: “${nho.cau}”)\n` + sau.chu } }
@@ -560,6 +562,22 @@ async function themDau(cau) {
     const hoiC = hieu && (!['day', 'ten_khac'].includes(pt.kieu) || rutGon(c).hoi || /\?\s*$/.test(c))
     return { c, i, pt, hieu, hoi: hoiC, biet: ct ? kho.biet(String(ct)) : false }
   }).sort((a, b) => (b.hieu - a.hieu) || (b.hoi - a.hoi) || (b.biet - a.biet) || (a.i - b.i))
+  // Chữ không dấu vừa là chữ có nghĩa vừa trùng chữ có dấu trong kho ("chi" tay chân / "chì" kim loại; chủ 22/12): nguồn có
+  // hai chữ như vậy → nếu cách giữ chữ người gõ cũng trả lời được (từ điển có nghĩa) thì đưa cả hai để chọn, không tự đoán.
+  // Chữ không dấu vừa là chữ có nghĩa vừa trùng chữ có dấu trong kho ("chi" tay chân / "chì" kim loại; chủ 22/12): nguồn có
+  // hai chữ như vậy → nếu cách giữ chữ người gõ cũng trả lời được (từ điển có nghĩa) thì đưa cả hai để chọn, không tự đoán.
+  const moTu = (ck?.moTu || []).filter((t) => !CHU_HOI_TRON.has(t))
+  if (moTu.length && xep[0].hieu) {
+    const giuC = xep[0].c.split(/(\s+)/).map((w) => { const t = w.replace(/[?.!,]+$/, ''); const k = moTu.find((m) => boDau(t.toLowerCase()) === m); return k && t ? (/^\p{Lu}/u.test(t) ? k[0].toUpperCase() + k.slice(1) : k) + w.slice(t.length) : w }).join('')
+    if (giuC !== xep[0].c) {
+      const pt = phanTich(giuC, (t) => kho.biet(t)), ct = String(pt.ve?.ct || pt.ct || pt.x || '').toLowerCase()
+      if (!SAI_HIEU.includes(pt.kieu) && ct && (kho.biet(ct) || td[ct])) {
+        const ds = [xep[0].c, giuC]
+        return { chu: 'Bạn gõ không dấu, ý bạn là câu nào?', doan: { goc: cau, cau: ds[0], ds, cach: 'dau' },
+          ly_do: [`“${moTu.join(', ')}” không dấu cũng là một chữ có nghĩa, nên mình hỏi lại. Bấm chọn thì lần sau gõ y vậy mình hiểu luôn.`] }
+      }
+    }
+  }
   const dau = xep[0], ke = xep[1]
   // "Huế ở đâu" (câu hỏi) hơn "Huế ở đậu" (câu dạy lạ): một cách là câu hỏi, các cách khác không → chắc.
   const chac = dau.hieu && (!ke || !ke.hieu || (dau.hoi && !ke.hoi) || (dau.biet && !ke.biet) || (dau.i === 0 && r.cach_biet >= 1))
@@ -620,10 +638,11 @@ export const API = {
     // Gõ trơn một cái tên, không dấu "?" ("cần tho", "soc trang"): bỏ dấu so với tên trong kho TRƯỚC khi hiểu thành câu dạy
     // ("cần tho" từng bị hiểu là "cần có tho"). Giống từ 80% và chỉ một tên → trả lời như "X?".
     let tron = String(cau).replace(/[.!]+\s*$/, '').trim()
-    { const ck = /\?/.test(tron) ? null : chuanKho(kho, tron, await taiTuDien()); if (ck && ck.doi && kho.biet(ck.cau)) { const t = await hoiTen(ck.cau + '?'); if (t) return { ...t, chu: `(Hiểu là: “${ck.cau}”)\n` + t.chu } } }
+    const ck0 = chuanKho(kho, tron, await taiTuDien())
+    { const ck = /\?/.test(tron) ? null : ck0; if (ck && ck.doi && kho.biet(ck.cau)) { const t = await hoiTen(ck.cau + '?'); if (t) return { ...t, chu: `(Hiểu là: “${ck.cau}”)\n` + t.chu } } }
     if (tron && !/\?/.test(tron) && tron.split(/\s+/).length <= 4 && !TU_HOI_TEN.test(tron) && !/[\d=+*/<>:;,]/.test(tron)) {
       if (kho.biet(tron) && tron.split(/\s+/).length >= 2) { const t = await hoiTen(tron + '?'); if (t) return t }
-      const sk = !kho.biet(tron) && soKho(kho, tron)
+      const sk = !kho.biet(tron) && !ck0?.mo && !(await taiTuDien())?.[tron.toLowerCase()] && soKho(kho, tron) // chữ có nghĩa sẵn ("chi") thì không so ra chữ khác ("chì")
       if (sk && sk.chac && kho.biet(sk.cau)) { const t = await hoiTen(sk.cau + '?'); if (t) return { ...t, chu: `(Hiểu là: “${sk.cau}”)\n` + t.chu } }
     }
     imLang = true

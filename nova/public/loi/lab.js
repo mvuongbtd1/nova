@@ -774,6 +774,8 @@ export const BAI = [
     hocCau(kd, phanTich('Cần Thơ ở Việt Nam.', (t) => kd.biet(t)), { k: 'chu', cau: 'Cần Thơ ở Việt Nam.' })
     const ck1 = chuanKho(kd, 'cần tho ở đâu'), ck2 = chuanKho(kd, 'can tho'), ck3 = chuanKho(kd, 'cái bàn có 4 chân', { 'bàn': [] }), ck4 = chuanKho(kd, 'Tây Nguyên là cao nguyên.')
     ok(ck1.cau === 'Cần Thơ ở đâu' && ck2.cau === 'Cần Thơ' && !ck3.doi && !ck4.doi, 'kho là nguồn chính xác (bỏ dấu tra kho): ' + JSON.stringify([ck1, ck2, ck3, ck4]))
+    hocCau(kd, phanTich('Chì là kim loại.', (t) => kd.biet(t)), { k: 'chu', cau: 'Chì là kim loại.' })
+    { const tdc = { chi: [['N', 'Chân hoặc tay.']], 'chì': [['N', 'Kim loại.']] }, a = chuanKho(kd, 'chi là gì?', tdc), b = chuanKho(kd, 'chi la gi', tdc); ok(a.cau === 'chi là gì?' && !a.doi && !a.mo && b.mo && b.moTu.includes('chi'), 'chi (tay chân) không bị đổi thành chì: ' + JSON.stringify([a, b])) }
     const gc = gomCau('Rạch Giá', ['Rạch Giá là thành phố', 'Rạch Giá ở Kiên Giang', 'Rạch Giá ở Việt Nam'])
     const gc2 = gomCau('Hà Nội', ['Hà Nội ở Việt Nam', 'Hà Nội là một thành phố', 'Hà Nội là thủ đô của Việt Nam'])
     ok(gc === 'Rạch Giá là thành phố ở Kiên Giang, Việt Nam.' && gc2 === 'Hà Nội là thành phố và thủ đô của Việt Nam.' && gomCau('chó', ['chó là thú', 'chó có 4 chân']) === 'Chó là thú, có 4 chân.' && gomCau('Cần Thơ', ['Cần Thơ là thành phố', 'Cần Thơ là một thành phố', 'Cần Thơ ở Việt Nam']) === 'Cần Thơ là thành phố ở Việt Nam.', 'gộp câu: ' + gc + ' | ' + gc2)
