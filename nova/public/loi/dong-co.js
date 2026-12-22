@@ -24,6 +24,7 @@ import { traTu, noiTuDien, taiTuDien } from './tu-dien.js'
 import { khongDau, themDauVoi, soKho, chuanKho } from './them-dau.js'
 import { chuanHoi, traLoiTuNhien } from './hoi-tu-nhien.js'
 import { suyDem } from './suy-dem.js'
+import { giaThiet } from './gia-thiet.js'
 export { hocCau }
 
 // ---------- dùng chung (cả bài thử) ----------
@@ -677,6 +678,9 @@ export const API = {
     // Câu hỏi nói tự nhiên (chủ 22/12): rút về khuôn chuẩn ("nằm chỗ nào" → "ở đâu", "kể tên vài loài chim" → "Những gì là chim?"),
     // rồi các kiểu hỏi mới (so sánh hai vật, nhiều / ít … nhất).
     if (!khongDau(cau)) {
+      // "Nếu / giả sử …, thì …?": giả thiết tạm tin, trả lời rồi quên (gia-thiet.js).
+      const gt = giaThiet(kho, cau)
+      if (gt) return gt
       const ch = chuanHoi(cau)
       if (ch && ch !== String(cau).trim() && ch.replace(/[?.!]+$/, '').toLowerCase() !== String(cau).trim().replace(/[?.!]+$/, '').toLowerCase()) cau = ch
       const tn = traLoiTuNhien(kho, cau)

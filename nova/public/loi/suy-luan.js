@@ -164,6 +164,13 @@ function chungBacCau(D, t, ns, sau) {
     const p = D.cua(t.dt).find((q) => q.qh === NGHICH[t.qh] && q.dt === t.ct && !q.dk.length)
     if (p) ra = kq('tra_truc_tiep', tv(p), [p], [{ luat: 'tra_truc_tiep', p }], 'da_xac_minh')
   }
+  // "Ở" kế thừa theo loài (chủ 22/12): cá ở dưới nước, cá chép là cá → có lẽ cá chép ở dưới nước.
+  if (!ra && t.qh === 'ở' && sau < 2) {
+    for (const a of toTien(D, t.ct, ns).slice(0, 8)) {
+      const r2 = chungBacCau(D, { ...t, ct: a.n }, ns, 9)
+      if (r2 && r2.mdGoc?.length && r2.f > 0.5) { ra = kq('ke_thua', suyDien(a.tv, { f: r2.f, c: r2.c }), [...a.chuoi, ...r2.mdGoc], [{ luat: 'ke_thua', chuoi: a.chuoi, p: r2.mdGoc.at(-1), loai: a.n, ngoai_le: null }], 'chua_chac'); break }
+    }
+  }
   return tot(ra, dieuKien(D, t, ns, sau))
 }
 
@@ -501,6 +508,13 @@ export function hoi(D, pt, nsTuy) {
     const x = K(pt.ct), qh = pt.kieu === 'o_dau' ? 'ở' : pt.qh
     const ds = D.cua(x).filter((p) => p.qh === qh && dung(p) && !p.dk.length)
     const ch = qh === 'ở' ? `${pt.ct} ở đâu` : `${pt.qh} của ${pt.ct} là gì`
+    // "Cá chép ở đâu?": chưa nói thẳng thì theo loài gần nhất (cá ở dưới nước) – có lẽ (chủ 22/12).
+    if (!ds.length && qh === 'ở') {
+      for (const a of toTien(D, x, ns).slice(0, 8)) {
+        const dl = D.cua(a.n).filter((p) => p.qh === 'ở' && dung(p) && !p.dk.length)
+        if (dl.length) return { chu: `Có lẽ ${T(x)} ở ${dl.map((p) => T(p.dt)).join(', ')} (vì ${T(x)} là ${T(a.n)}, mà ${dl.map((p) => cauCua(p, T).toLowerCase()).join(', ')}).`, tt: 'chua_chac', ly_do: dl.map((p) => `• ${cauCua(p, T)}: ${nguonChu(p)}`) }
+      }
+    }
     if (!ds.length && qh.startsWith('cách ')) { const cp = chuyenPhuongPhap(D, x, qh, ns); if (cp) return cp }
     if (!ds.length) return { chu: `Mình chưa biết ${qh.startsWith('cách ') ? qh + ' ' + T(x) : ch}.`, tt: 'chua_biet', chua_biet: true, ly_do: [] }
     if (!QH_CHUAN.has(qh) && !qh.startsWith('cách ') && ds.length > 1) {
