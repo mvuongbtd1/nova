@@ -140,6 +140,72 @@ function bong(lop, html) {
   const d = document.createElement('div'); d.className = 'bong ' + lop; d.innerHTML = html
   $('dong').appendChild(d); d.scrollIntoView({ block: 'end' }); return d
 }
+// Chạm vào tin nhắn thì chép chữ của tin đó (chủ 22/12). Bấm nút / liên kết trong tin thì không chép.
+async function chepChu(t) {
+  try { await navigator.clipboard.writeText(t); return true } catch (e) {
+    const o = document.createElement('textarea'); o.value = t; o.style.position = 'fixed'; o.style.opacity = '0'; document.body.appendChild(o); o.select()
+    let ok = false; try { ok = document.execCommand('copy') } catch (e2) {}
+    o.parentNode.removeChild(o); return ok
+  }
+}
+// Chép NHIỀU tin (chủ 22/12): GIỮ LÂU một tin → chế độ chọn; chạm thêm tin khác để chọn / bỏ; thanh dưới: "Chép" / "Hủy".
+const chuTin = (b) => {
+  const ban = b.cloneNode(true)
+  for (const x of [...ban.querySelectorAll('.ly, button, .hang-nut, input, select')]) if (x.parentNode) x.parentNode.removeChild(x)
+  return ban.textContent.replace(/\n{3,}/g, '\n\n').trim()
+}
+let dangChon = false
+function thanhChon() {
+  let t = document.getElementById('thanhChon')
+  if (!t) {
+    t = document.createElement('div'); t.id = 'thanhChon'
+    t.innerHTML = '<span id="soChon"></span><button class="nut nho" id="chepChon">Chép</button><button class="nut nho phu" id="huyChon">Hủy</button>'
+    document.body.appendChild(t)
+    $('huyChon').onclick = () => thoiChon()
+    $('chepChon').onclick = async () => {
+      const ds = [...document.querySelectorAll('#dong .bong.chon')].map((b) => (b.classList.contains('toi') ? 'Bạn: ' : 'NOVA: ') + chuTin(b)).filter((x) => x.length > 6)
+      if (ds.length && (await chepChu(ds.join('\n\n')))) baoNho(`Đã chép ${ds.length} tin`)
+      thoiChon()
+    }
+  }
+  const n = document.querySelectorAll('#dong .bong.chon').length
+  $('soChon').textContent = `Đã chọn ${n} tin`
+  t.classList.toggle('hien', dangChon)
+}
+function thoiChon() { dangChon = false; for (const b of document.querySelectorAll('#dong .bong.chon')) b.classList.toggle('chon', false); thanhChon() }
+function baoNho(chu) {
+  let n = document.getElementById('baoChep')
+  if (!n) { n = document.createElement('div'); n.id = 'baoChep'; document.body.appendChild(n) }
+  n.textContent = chu; n.classList.add('hien'); clearTimeout(n._t); n._t = setTimeout(() => n.classList.toggle('hien', false), 1200)
+}
+let giu = null, vuaGiu = false
+$('dong').addEventListener('pointerdown', (e) => {
+  const b = e.target.closest('.bong'); if (!b || e.target.closest('button')) return
+  vuaGiu = false; clearTimeout(giu)
+  giu = setTimeout(() => { vuaGiu = true; dangChon = true; b.classList.add('chon'); thanhChon(); if (navigator.vibrate) navigator.vibrate(30) }, 550)
+})
+for (const ev of ['pointerup', 'pointercancel', 'pointermove']) $('dong').addEventListener(ev, (e) => { if (ev !== 'pointermove' || Math.abs(e.movementX) + Math.abs(e.movementY) > 6) clearTimeout(giu) })
+$('dong').addEventListener('contextmenu', (e) => { if (e.target.closest('.bong')) e.preventDefault() })
+// Đang chọn: chạm = chọn / bỏ chọn (chặn ở pha bắt để không mở lý do, không chép từng tin).
+$('dong').addEventListener('click', (e) => {
+  const b = e.target.closest('.bong')
+  if (!b || (!dangChon && !vuaGiu)) return
+  e.stopPropagation(); e.preventDefault()
+  if (vuaGiu) { vuaGiu = false; return }
+  if (e.target.closest('button')) return
+  b.classList.toggle('chon'); if (!document.querySelector('#dong .bong.chon')) dangChon = false
+  thanhChon()
+}, true)
+$('dong').addEventListener('click', async (e) => {
+  const b = e.target.closest('.bong')
+  if (!b || e.target.closest('button, a, input, textarea, select, summary, label')) return
+  if (String(window.getSelection ? getSelection() : '').trim()) return
+  // Chép câu trả lời chính (không chép phần lý do – chạm vẫn mở / gập lý do như cũ, không chép chữ trên các nút).
+  const t = chuTin(b)
+  if (!t || !(await chepChu(t))) return
+  b.classList.add('da-chep'); setTimeout(() => b.classList.toggle('da-chep', false), 900)
+  baoNho('Đã chép · giữ lâu để chọn nhiều tin')
+})
 async function gui() {
   const cau = $('cau').value.trim(); if (!cau || !san) return
   $('cau').value = ''; coOGo()

@@ -12,7 +12,7 @@ LOP = {'cây': 'cây', 'hoa': 'hoa', 'cỏ': 'cỏ', 'rau': 'rau', 'dây leo': '
        'lan': 'lan', 'cúc': 'cúc', 'hồng': 'hoa hồng', 'sen': 'sen'}
 DAU = re.compile(r'^(?:(?:một\s+)?(?:loài|loại|giống|thứ)\s+)?(' + '|'.join(sorted(LOP, key=len, reverse=True)) + r')\b', re.I)
 BO = re.compile(r'tưởng tượng|truyền thuyết|\bxem\b|nói tắt|nghĩa bóng|\bví\b|quê hương|\bngười\b|tên khoa học chưa', re.I)
-KHONG = {'cafe', 'phần', 'ngò', 'rau cỏ', 'lúa má', 'cây nhỡ', 'cây cối', 'cây cỏ', 'hoa lá', 'hoa quả', 'rau quả', 'rau màu', 'cỏ cây', 'hoa', 'cây', 'rau', 'cỏ', 'nấm', 'thực vật'}
+KHONG = {'cafe', 'phần', 'ngò', 'trái cây', 'hoa quả', 'rau cỏ', 'lúa má', 'cây nhỡ', 'cây cối', 'cây cỏ', 'hoa lá', 'hoa quả', 'rau quả', 'rau màu', 'cỏ cây', 'hoa', 'cây', 'rau', 'cỏ', 'nấm', 'thực vật'}
 MAU = r'(trắng ngà|trắng|vàng lục|vàng|đỏ tía|đỏ|tím|hồng|xanh lục|xanh|lục|cam|tía|nâu|đen)'
 HINH = r'(kim|tim|bầu dục|trái xoan|mũi mác|mác|thìa|quạt|móng ngựa|bàn tay|dải|tròn|trứng|tam giác|thuôn|lông chim|giáo|lưỡi liềm|sao)'
 dau, moi = {}, collections.defaultdict(list)

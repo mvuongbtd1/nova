@@ -35,6 +35,18 @@ export function chuanHoi(cau) {
   s = s.replace(/(^|\s)(?:sống|ở|bơi)\s+(?:ở\s+)?(?:dưới|trong)\s+nước(?=\s|$)/gi, '$1ở dưới nước')
   s = s.replace(/^(.+?)\s+(?:sống|mọc|nằm)\s+ở\s+đâu$/i, '$1 ở đâu')
   s = s.replace(/^(.+?)\s+có\s+(?:sống\s+|nằm\s+)?ở\s+(.+?)\s+(không|hông|ko)$/i, '$1 ở $2 không')
+  // Trái cây (chủ 22/12): "quả gì chua" → "quả gì có vị chua", "trái gì màu đỏ" → "quả gì có vỏ màu đỏ", "xoài vị gì" → "xoài có vị gì",
+  // "quả xoài có ngọt không" → "xoài có vị ngọt không"; "trái" = "quả".
+  const VI = '(ngọt|chua|chát|đắng|cay|bùi|béo|thơm)'
+  s = s.replace(/^(?:trái|quả)\s+(gì|nào)(?=\s)/i, 'quả $1')
+    .replace(new RegExp(`^quả\\s+(?:gì|nào)\\s+(?:có\\s+)?(?:vị\\s+)?${VI}(?:\\s+nhất)?$`, 'i'), 'quả gì có vị $1')
+    .replace(/^quả\s+(?:gì|nào)\s+(?:có\s+)?(?:vỏ\s+)?màu\s+(.+)$/i, 'quả gì có vỏ màu $1')
+    .replace(/^quả\s+(?:gì|nào)\s+(?:có\s+)?ruột\s+(?:màu\s+)?(.+)$/i, 'quả gì có ruột màu $1')
+    .replace(new RegExp(`^(?:quả|trái)\\s+(?!gì|nào|đất|tim|cầu|bóng)(.+?)\\s+(?:có\\s+)?(?:vị\\s+)?${VI}\\s+(không|hông|ko)$`, 'i'), '$1 có vị $2 không')
+    .replace(new RegExp(`^(.+?)\\s+(?:có\\s+)?vị\\s+${VI}\\s+(không|hông|ko)$`, 'i'), '$1 có vị $2 không')
+    .replace(/^(?:(?:quả|trái)\s+)?(.+?)\s+(?:có\s+)?vị\s+(?:gì|thế nào|ra sao)$/i, '$1 có vị gì')
+    .replace(/^(?:quả|trái)\s+(?!gì|nào|đất|tim|cầu|bóng)(.+?)\s+(?:có\s+)?(?:vỏ\s+)?màu\s+gì$/i, '$1 có vỏ màu gì')
+    .replace(/^(?:quả|trái)\s+(?!gì|nào|đất|tim|cầu|bóng)(.+?)\s+(?:có\s+)?(?:hình|hình dạng)\s+(?:gì|thế nào|ra sao)$/i, '$1 có hình gì')
   // Cây và hoa (chủ 22/12): "hoa gì thơm" → "cây gì có hoa thơm", "hoa huệ màu gì" → "huệ có hoa màu gì", "lá thông hình gì" → "thông có lá hình gì".
   s = s.replace(/^(?:hoa|bông)\s+(?:gì|nào)\s+(?:có\s+)?(?:mùi\s+|hương\s+)?thơm(?:\s+nhất)?$/i, 'cây gì có hoa thơm')
     .replace(/^(?:hoa|bông)\s+(?:gì|nào)\s+(?:có\s+)?màu\s+(.+)$/i, 'cây gì có hoa màu $1')
@@ -120,6 +132,14 @@ export function traLoiTuNhien(D, cau) {
     k = k === 'khác' ? 'khac' : k === 'giống' ? 'giong' : 'ca'
     a = a.replace(/^(?:con|cái)\s+/i, '').trim(); b = b.replace(/^(?:con|cái)\s+/i, '').trim()
     if (a && b && a.split(' ').length <= 4 && b.split(' ').length <= 4) return soSanh(D, a, b, k)
+  }
+  // "Thanh long màu gì?", "hoa sen màu gì": mọi điều đã biết của X có chữ "màu" (vỏ màu, hoa màu, ruột màu…).
+  const mau = s.match(/^(?:(?:quả|trái|hoa|bông|cây|con)\s+)?(.+?)\s+(?:có\s+)?(?:màu|màu sắc)\s+(?:gì|nào|ra sao|thế nào)$/i)
+  if (mau) {
+    for (const ten of [mau[1], s.replace(/\s+(?:có\s+)?(?:màu|màu sắc)\s+(?:gì|nào|ra sao|thế nào)$/i, '')]) {
+      const B = bietVe(D, ten), ds = B.cau.filter((c) => /\bmàu\s/.test(c) && !/không/.test(c))
+      if (ds.length) return { chu: ds.slice(0, 4).map((c) => hoaDau(c) + '.').join(' '), tt: 'tra_cuu', ly_do: B.nguon.filter((x) => /màu/.test(x)).slice(0, 6) }
+    }
   }
   const n = s.match(NHAT)
   if (n) return nhieuNhat(D, n[1].toLowerCase() === 'nhiều', n[2].toLowerCase())

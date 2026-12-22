@@ -610,7 +610,7 @@ export function phanThuc(D, a, ns) {
 // Mọi điều NOVA biết dạng "X [quan hệ] Y" đều hỏi lại được bằng cách thay một chỗ bằng từ hỏi:
 // "Cây trắc dùng để làm gì?" (biết "Cây trắc dùng để làm đồ nội thất"), "Con gì ăn chuột?" (biết "Mèo ăn chuột"),
 // "Cá voi là con gì?". Câu hỏi thành khuôn so khớp với câu của từng điều biết; X chưa có thì mượn của loài (có lẽ).
-const TU_HOI = ['những con gì', 'những gì', 'những ai', 'cái gì', 'con gì', 'cây gì', 'cây nào', 'hoa gì', 'hoa nào', 'quả gì', 'trái gì', 'rau gì', 'điều gì', 'việc gì', 'món gì', 'loài gì', 'vật gì', 'chất gì', 'nước nào', 'chỗ nào', 'nơi nào', 'cái nào', 'con nào', 'loài nào', 'gì', 'ai', 'nào', 'đâu']
+const TU_HOI = ['những con gì', 'những gì', 'những ai', 'cái gì', 'con gì', 'cây gì', 'cây nào', 'hoa gì', 'hoa nào', 'quả gì', 'quả nào', 'trái gì', 'rau gì', 'điều gì', 'việc gì', 'món gì', 'loài gì', 'vật gì', 'chất gì', 'nước nào', 'chỗ nào', 'nơi nào', 'cái nào', 'con nào', 'loài nào', 'gì', 'ai', 'nào', 'đâu']
   .map((t) => t.split(' '))
 const ESC = (x) => x.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
 export function tachKhung(cau) {
@@ -656,6 +656,14 @@ export function hoiKhung(D, cau, nsTuy) {
     let dem = 0
     for (const p of D.menhDe()) { if (++dem > 30000) break; xet(p, p.ct, null) }
   } else return { chua_biet: true, hieu: false, chu: `Mình chưa biết ${k.s}.`, tt: 'chua_biet', ly_do: [] }
+  // "Quả gì …", "hoa gì …", "con gì …": chỉ giữ những vật thuộc loại đó nếu có (chủ 22/12: "quả gì có gai" không kể hoa hồng).
+  const LOAI_HOI = { 'quả gì': ['trái cây'], 'quả nào': ['trái cây'], 'trái gì': ['trái cây'], 'con gì': ['động vật'], 'con nào': ['động vật'] }
+  if (!k.trai && LOAI_HOI[k.tu] && tim.length > 1) {
+    const dich = LOAI_HOI[k.tu].map(K)
+    const thuoc = (o) => { const c = K(o.o); return D.cua(c).some((p) => LA.has(p.qh) && dich.includes(p.dt) && dung(p)) || toTien(D, c, moiNganSach()).some((a) => dich.includes(a.n)) }
+    const loc = tim.filter(thuoc)
+    if (loc.length) tim.splice(0, tim.length, ...loc)
+  }
   if (!tim.length) return { chua_biet: true, hieu: !!x || !k.trai, chu: `Mình chưa biết ${k.s}.`, tt: 'chua_biet', ly_do: [] }
   const ly = tim.slice(0, 10).map((o) => `• ${cauCua({ ...o.p, phu: false }, T)}: ${nguonChu(o.p)}`)
   if (!k.trai) {
