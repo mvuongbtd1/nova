@@ -127,11 +127,14 @@ async function thuDoan(cau, chiTen = false) {
   return { doan: { goc: cau, cau: d.cau, ds: d.ds && d.ds.length > 1 ? d.ds : [d.cau], cach: d.cach } }
 }
 // Gửi thầy AI các câu NOVA chưa biết đáp (ds) và chưa hiểu (chua). Thầy dạy ở các lô sau (~15 phút).
+// Hồ sơ bị hỏi mà còn trống (chủ 23/12): gửi tên vật để thầy điền hồ sơ đó trước.
+const utCho = []
+const NHOM_UT = { 'động vật': 'dv', 'thực vật': 'tv', 'đồ vật': 'dd' }
 async function guiThay() {
   if (!kho || !kho.cauHinh('thay_bat', true) || typeof fetch !== 'function') return
-  const ds = cauHoiChoThay(kho), chua = cauChuaHieuChoThay(kho)
-  if (!ds.length && !chua.length) return
-  const r = await fetch(THAY_URL + '/hoi', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ ds, chua }) }).catch(() => null)
+  const ds = cauHoiChoThay(kho), chua = cauChuaHieuChoThay(kho), ut = utCho.splice(0, 20)
+  if (!ds.length && !chua.length && !ut.length) return
+  const r = await fetch(THAY_URL + '/hoi', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ ds, chua, ut }) }).catch(() => null)
   if (r && r.ok && chua.length) { daGuiChuaHieu(kho, chua); await kho.choLuu() }
 }
 let henGui = null
@@ -805,6 +808,10 @@ export const API = {
         const da = hs.hoiThay && !dangThi && !imLang && ghiCauChuaBiet(kho, hs.hoiThay)
         if (da) guiThaySau()
         return { chu: hs.chu, tt: 'chua_biet', ly_do: [...(hs.ly_do || []), 'Mình đã gửi câu hỏi này cho thầy AI, thầy sẽ dạy mình câu trả lời.'] }
+      }
+      if (hs && hs.thieu?.length && NHOM_UT[hs.nhom] && !dangThi && !imLang && kho.cauHinh('thay_bat', true) && !utCho.some((x) => x.ten === String(hs.ho_so).toLowerCase())) {
+        utCho.push({ ten: String(hs.ho_so).toLowerCase(), nhom: NHOM_UT[hs.nhom] }); guiThaySau()
+        hs.ly_do = [...(hs.ly_do || []), 'Mình đã nhờ thầy AI điền những mục còn thiếu.']
       }
       if (hs) return hs
       const tn = traLoiTuNhien(kho, cau)

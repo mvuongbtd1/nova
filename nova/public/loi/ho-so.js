@@ -19,11 +19,12 @@ const ten = (D, k) => (D.ten ? D.ten(k) : D.lay('kn:' + k)?.ten) || k
 export const COT = {
   loai: 'Là', ho: 'Họ', mau: 'Màu', vi: 'Vị', mui: 'Mùi', hinh: 'Hình dạng', so: 'Số lượng', bo_phan: 'Có', tap_tinh: 'Biết / tập tính',
   noi_song: 'Sống ở / ở', thuc_an: 'Ăn', cong_dung: 'Dùng để', chat_lieu: 'Làm bằng', gay_ra: 'Gây ra', giong: 'Giống',
-  khoi_luong: 'Khối lượng', chieu_dai: 'Chiều dài', chieu_cao: 'Chiều cao', tuoi_tho: 'Tuổi thọ', toc_do: 'Tốc độ', khac: 'Khác',
+  mua: 'Mùa', tieng_keu: 'Tiếng kêu', khoi_luong: 'Khối lượng', chieu_dai: 'Chiều dài', chieu_cao: 'Chiều cao', tuoi_tho: 'Tuổi thọ', toc_do: 'Tốc độ', khac: 'Khác',
 }
 const QH_COT = { 'họ': 'ho', 'màu': 'mau', 'ở': 'noi_song', 'dùng để': 'cong_dung', 'thức ăn': 'thuc_an', 'làm bằng': 'chat_lieu', 'làm từ': 'chat_lieu',
   'gây ra': 'gay_ra', 'giống': 'giong', 'khối lượng': 'khoi_luong', 'cân nặng': 'khoi_luong', 'chiều dài': 'chieu_dai', 'chiều cao': 'chieu_cao',
-  'tuổi thọ': 'tuoi_tho', 'tốc độ': 'toc_do', 'hình dạng': 'hinh', 'số chân': 'so', 'có bộ phận': 'bo_phan' }
+  'tuổi thọ': 'tuoi_tho', 'tốc độ': 'toc_do', 'hình dạng': 'hinh', 'số chân': 'so', 'có bộ phận': 'bo_phan',
+  'chất liệu': 'chat_lieu', 'mùa hoa': 'mua', 'mùa quả': 'mua', 'mùa': 'mua', 'tiếng kêu': 'tieng_keu' }
 const TAP_TINH = /^(?:biết )?(?:bay|bơi|bò|nhảy|chạy|leo(?: trèo| cây)?|lặn|đẻ trứng|đẻ con|gầm|sủa|hót|gáy|kêu.*|ngủ đông|di cư|nhai lại|săn mồi|ăn thịt|ăn cỏ|ăn tạp|ăn sâu bọ|ăn quả|ăn hạt|ấp trứng|cho con bú|thở bằng .+|sống .+)$/
 const BO_PHAN_MAU = /^(?:(.+?) )?màu (.+)$/
 // Một mệnh đề → các ô { cot, gt, bp? } (bp: bộ phận mang màu: "vỏ", "lông"…).
@@ -39,6 +40,7 @@ export function cotCua(p) {
     let m
     if ((m = dt.match(/^vị (.+)$/))) return [{ cot: 'vi', gt: m[1] }]
     if ((m = dt.match(/^mùi (.+)$/))) return [{ cot: 'mui', gt: m[1] }]
+    if ((m = dt.match(/^(?:(hoa|lá|quả|thân|rễ|vỏ) )?(?:hương )?(thơm|thơm ngát|thơm nhẹ|hắc|nồng|hôi)$/))) return [{ cot: 'mui', gt: m[2] + (m[1] ? ` (${m[1]})` : '') }]
     if ((m = dt.match(/^hình (.+)$/))) return [{ cot: 'hinh', gt: m[1] }]
     if ((m = dt.match(BO_PHAN_MAU)) && !/\s/.test(m[2].replace(/ (?:và|xen|có) .+$/, '').trim()) || m && m[2].split(' ').length <= 3) return [{ cot: 'mau', gt: m[2], bp: m[1] || '' }]
     if ((m = dt.match(/^ăn (.+)$/)) && !TAP_TINH.test(dt)) return [{ cot: 'thuc_an', gt: m[1] }]
@@ -75,12 +77,12 @@ export function conCua(D, k, sau = 4, toiDa = 2000) {
 const DONG_VAT = ['động vật', 'thú', 'chim', 'cá', 'bò sát', 'lưỡng cư', 'côn trùng', 'gia súc', 'gia cầm']
 // Khung hồ sơ theo loại: mục cần có (để biết mình còn thiếu gì).
 const KHUNG = {
-  'động vật': ['loai', 'ho', 'mau', 'bo_phan', 'so', 'noi_song', 'thuc_an', 'tap_tinh', 'khoi_luong', 'chieu_dai', 'tuoi_tho'],
-  'thực vật': ['loai', 'ho', 'mau', 'vi', 'mui', 'bo_phan', 'noi_song', 'cong_dung', 'chieu_cao'],
-  'đồ vật': ['loai', 'cong_dung', 'chat_lieu', 'bo_phan', 'hinh'],
+  'động vật': ['loai', 'ho', 'mau', 'bo_phan', 'so', 'noi_song', 'thuc_an', 'tap_tinh', 'tieng_keu', 'khoi_luong', 'chieu_dai', 'tuoi_tho'],
+  'thực vật': ['loai', 'ho', 'mau', 'vi', 'mui', 'mua', 'noi_song', 'cong_dung'],
+  'đồ vật': ['loai', 'cong_dung', 'chat_lieu', 'bo_phan', 'noi_song'],
   chung: ['loai', 'bo_phan', 'noi_song', 'cong_dung'],
 }
-function nhomCua(D, k) {
+export function nhomCua(D, k) {
   const cha = chaCua(D, k).map((x) => String(ten(D, x)).toLowerCase())
   if (cha.some((c) => DONG_VAT.includes(c))) return 'động vật'
   if (cha.some((c) => /^(?:thực vật|cây|hoa|trái cây|rau|cây ăn quả|cây cảnh)$/.test(c))) return 'thực vật'
@@ -118,7 +120,7 @@ export function hoSo(D, tenGo) {
   const thieu = KHUNG[nhom].filter((c) => !o.has(c))
   return { k, ten: ten(D, k), nhom, o, thieu }
 }
-const gtChu = (x) => (x.bp ? `${x.bp} màu ${x.gt}` : x.gt) + (x.suy ? ` (vì là ${x.suy})` : '')
+const gtChu = (x) => (x.bp ? `${x.bp} màu ${x.gt}` : x.cot === 'mua' && /^mùa (?:hoa|quả)$/.test(x.p?.qh) ? `${x.p.qh.slice(4)}: ${x.gt}` : x.gt) + (x.suy ? ` (vì là ${x.suy})` : '')
 export function hoSoChu(hs) {
   const dong = []
   for (const cot of Object.keys(COT)) {
@@ -249,14 +251,23 @@ export function thanhVienHo(D, ho) {
 const LOAI_TU = { con: 'động vật', 'loài': 'động vật', quả: 'trái cây', trái: 'trái cây', hoa: 'hoa', cây: 'cây', rau: 'rau', cái: null, vật: null, món: null }
 const keTen = (ds, n = 15) => ds.slice(0, n).join(', ') + (ds.length > n ? ` và ${ds.length - n} loài khác` : '')
 function dsKhung(D, loai, dk) {
-  // "biết bơi" = "bơi" = "có bơi": thử lần lượt cho tới khi ra.
+  // "biết bơi" = "bơi" = "có bơi"; tính từ một chữ ("thơm", "ngọt", "đỏ") = "có mùi / vị / hoa / màu …": gộp mọi cách,
+  // chỉ giữ tên vật đã biết (bỏ mảnh câu kiểu "rau húng có mùi") và đúng loại được hỏi.
   const b = dk.replace(/^biết\s+/, '')
-  for (const d of [...new Set([dk, b, 'có ' + b])]) {
+  const cach = [dk, b, 'có ' + b]
+  if (/^\S+$/.test(b)) cach.push('có mùi ' + b, 'có vị ' + b, 'có màu ' + b, 'có hoa ' + b, 'có hoa màu ' + b, 'có vỏ màu ' + b, 'có lông màu ' + b)
+  const khoa = (t) => (D.khoaCua ? D.khoaCua(t) : t)
+  const L = LOAI_TU[loai], trong = L ? new Set(conCua(D, khoa(L), 5, 10000)) : null
+  const ra = new Map()
+  for (const d of [...new Set(cach)]) {
     const c = chuanHoi(`${loai} gì ${d}?`) || `${loai} gì ${d}?`
     const r = hoiKhung(D, c)
-    if (r && !r.chua_biet && r.ds?.length) return r.ds
+    if (!r || r.chua_biet || !r.ds?.length) continue
+    // Đúng loại: thuộc loại đó, hoặc cùng nhóm lớn ("huệ" chưa ghi là hoa nhưng là thực vật).
+    const dungLoai = (k) => !trong || trong.has(k) || nhomCua(D, k) === (L === 'động vật' ? 'động vật' : 'thực vật')
+    for (const t of r.ds) { const k = khoa(t); if (D.biet(t) && dungLoai(k) && !ra.has(k)) ra.set(k, t) }
   }
-  return []
+  return [...ra.values()]
 }
 export function hoiCot(D, cau) {
   const s = String(cau).trim().replace(/[?!.]+\s*$/, '').replace(DAU_THUA, '').replace(/^(?:nova|bạn) ơi,?\s+/i, '').toLowerCase().trim()
@@ -266,7 +277,7 @@ export function hoiCot(D, cau) {
       (m = s.match(/^(?:kể|nói)\s+(?:về\s+)?(.+?)\s+(?:đi|cho (?:mình|tôi|em) nghe)$/)) || (m = s.match(/^(.+?)\s+là\s+(?:con\s+|cái\s+)?gì,?\s+(?:nói|kể)\s+(?:hết|rõ|tất cả)(?:\s+đi)?$/))) {
     const x = m[1].replace(/^(?:con|cái|loài)\s+(?=\S)/, (w) => (D.biet(m[1]) ? w : ''))
     const hs = hoSo(D, D.biet(m[1]) ? m[1] : x)
-    if (hs) { const r = hoSoChu(hs); return { ...r, tt: 'tra_cuu', ho_so: hs.ten } }
+    if (hs) { const r = hoSoChu(hs); return { ...r, tt: 'tra_cuu', ho_so: hs.ten, thieu: hs.thieu, nhom: hs.nhom } }
     return null
   }
   // "Hổ thuộc họ gì?", "họ của hổ là gì?"
@@ -322,11 +333,20 @@ export function hoiCot(D, cau) {
       const tat = thanhVienLoai(D, loai)
       if (!tat.length) return null
       const khoa = (t) => (D.khoaCua ? D.khoaCua(t) : t)
-      const coDk = new Set(dsKhung(D, loai, am[1]).map(khoa))
+      const coDs = dsKhung(D, loai, am[1]), coDk = new Set(coDs.map(khoa))
       if (!coDk.size) return null
-      const ds = tat.filter((x) => !coDk.has(khoa(x)))
-      if (!ds.length) return { chu: `Mọi ${loai} mình biết đều ${am[1]}.`, tt: 'tra_cuu' }
-      return { chu: `${hoa(keTen(ds))} không ${am[1]} (theo điều mình biết).`, tt: 'chua_chac', ds, ly_do: [`Mình lấy mọi ${LOAI_TU[loai]} mình biết, bỏ những ${loai} ${am[1]}. Loài mình chưa biết rõ cũng có thể bị kể vào.`] }
+      // Chưa biết ≠ không (chủ 23/12): chỉ kể vật ĐÃ BIẾT cột đó (cột lấy theo điều của những vật "có"), vd biết mùi mà không thơm.
+      const tu = am[1].split(' ').pop(), demCot = new Map(), dau = new Set()
+      for (const x of coDs) for (const p of D.cua(khoa(x))) if (dung(p) && String(p.dt).includes(tu)) { const c = cotCua(p)[0].cot; demCot.set(c, (demCot.get(c) || 0) + 1); dau.add(String(p.dt).split(' ')[0]) }
+      const cot = [...demCot].sort((a, b) => b[1] - a[1])[0]?.[0]
+      const rong = !cot || cot === 'bo_phan' || cot === 'tap_tinh' // cột chung: so theo chữ đầu ("mùi …", "bay") kể cả điều phủ định ("không bay")
+      const daBiet = (x) => D.cua(khoa(x)).some((p) => (rong ? dau.has(String(p.dt).split(' ')[0]) : cotCua(p).some((c) => c.cot === cot)))
+      const ds = tat.filter((x) => !coDk.has(khoa(x)) && daBiet(x))
+      const chuaRo = tat.filter((x) => !coDk.has(khoa(x)) && !daBiet(x)).length
+      const ve = rong ? 'rõ điều này' : COT[cot].toLowerCase()
+      const them = chuaRo ? ` Còn ${chuaRo} ${loai} mình chưa biết ${ve} nên không kể.` : ''
+      if (!ds.length) return { chu: `Mình chưa biết ${loai} nào không ${am[1]}.${them}`, tt: 'chua_biet', ly_do: [`Những ${loai} ${am[1]}: ${keTen(coDs, 10)}.`] }
+      return { chu: `${hoa(keTen(ds))} không ${am[1]}.${them}`, tt: 'chua_chac', ds, ly_do: [`Mình lấy những ${loai} đã biết ${ve}, bỏ những ${loai} ${am[1]}.`] }
     }
   }
   return null

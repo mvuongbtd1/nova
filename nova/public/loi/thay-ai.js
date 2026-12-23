@@ -60,6 +60,16 @@ export function hocBai(kho, bai, huanLuyen = kho.cauHinh('huan_luyen', true)) {
       if (huanLuyen) { kho.chonBen(x.id, id); kq.theo_thay++ }
       else if ((kho.md(ben)?.nguon || []).some((n) => NGUON_CHU.has(n.k))) { kho.chonBen(x.id, ben); kq.theo_chu++ }
     }
+    // Thầy rút lại câu sai đã dạy (bai.bo, chủ 23/12: "vòng hoa là hoa"): bác bỏ điều đó nếu chỉ thầy / từ điển dạy, chủ dạy thì giữ.
+    for (const c of bai.bo || []) {
+      const pt = phanTich(c, (t) => kho.biet(t))
+      if (pt.kieu !== 'day' || !kho.biet(pt.ve.ct)) continue
+      const kc = kho.khoaCua(pt.ve.ct), kd = kho.khoaCua(pt.ve.dt)
+      for (const p of kho.cua(kc)) {
+        if (p.qh !== pt.ve.qh || (p.dt !== kd && p.dt !== pt.ve.dt) || (p.nguon || []).some((n) => NGUON_CHU.has(n.k))) continue
+        kho.dat('md:' + p.id, { ...p, tt: 'bi_bac_bo' }, 'bác bỏ', 'thầy rút lại câu sai: ' + c, 'thay'); kq.bo = (kq.bo || 0) + 1
+      }
+    }
     // Đánh dấu câu hỏi đã được thầy trả lời.
     for (const t of bai.tra_loi || []) {
       if (!(t.cau || []).length) continue

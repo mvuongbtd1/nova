@@ -36,7 +36,7 @@ let lanSoan = 0
 const AI_CAU = []
 const AI = {
   async run(m, x) {
-    if (m.includes('gpt') && /nhà sinh học/.test(x.messages[0].content)) return { usage: { neurons: 0 }, choices: [{ message: { content: '{"ds":[]}' } }] }
+    if (m.includes('gpt') && /Danh sách: /.test(x.messages[1]?.content || '')) return { usage: { neurons: 0 }, choices: [{ message: { content: '{"ds":[]}' } }] }
     if (m.includes('gpt')) {
       lanSoan++
       const hoi = [...x.messages[1].content.matchAll(/^- (.+\?)$/gm)].map((a) => a[1])
@@ -279,9 +279,11 @@ await t('thầy điền số đo: chuẩn hóa số, lọc, chấm, dừng ở ~
   const AI7 = { async run(m, x) {
     if (m.includes('gpt')) {
       soan++
-      if (!/nhà sinh học/.test(x.messages[0].content)) return { usage: { neurons: 10 }, choices: [{ message: { content: '{"cau":[]}' } }] }
-      const ds = x.messages[1].content.replace(/^Các loài: /, '').split('; ')
-      return { usage: { neurons: 1000 }, choices: [{ message: { content: JSON.stringify({ ds: ds.map((t, i) => ({ ten: t, khoi_luong: i % 2 ? '1-2 kg' : 'nặng lắm', chieu_dai: '10–5 m', tuoi_tho: '3 năm', toc_do: null })) }) } }] }
+      if (!/^Danh sách: /.test(x.messages[1].content)) return { usage: { neurons: 10 }, choices: [{ message: { content: '{"cau":[]}' } }] }
+      const ds = x.messages[1].content.replace(/^Danh sách: /, '').split('; '), he = x.messages[0].content
+      if (/SỐ ĐO/.test(he)) return { usage: { neurons: 1000 }, choices: [{ message: { content: JSON.stringify({ ds: ds.map((t, i) => ({ ten: t, khoi_luong: i % 2 ? '1-2 kg' : 'nặng lắm', chieu_dai: '10–5 m', tuoi_tho: '3 năm', toc_do: null })) }) } }] }
+      if (/con vật/.test(he)) return { usage: { neurons: 1000 }, choices: [{ message: { content: JSON.stringify({ ds: ds.map((t) => ({ ten: t, noi_song: ['rừng', 'Rừng rậm nhiệt đới ẩm ướt quanh năm'], thuc_an: 'thịt', mau: { bo_phan: 'lông', mau: ['vàng', 'kẻ sọc'] }, tieng_keu: null })) }) } }] }
+      return { usage: { neurons: 1000 }, choices: [{ message: { content: JSON.stringify({ ds: ds.map((t) => ({ ten: t, cong_dung: ['làm cảnh'], chat_lieu: ['gỗ'], mua_hoa: 'mùa xuân', vi: ['ngọt', 'thơm'] })) }) } }] }
     }
     const ds = [...x.messages[0].content.matchAll(/^\d+\. (.+)$/gm)].map((a) => a[1])
     return { usage: { neurons: 100 }, choices: [{ message: { content: JSON.stringify(ds.map(() => 'Đ')) } }] }
@@ -289,15 +291,32 @@ await t('thầy điền số đo: chuẩn hóa số, lọc, chấm, dừng ở ~
   const env7 = { KHO: KHO7, AI: AI7 }
   await chayCron(env7, 0)
   let tt = JSON.parse(kv7.get('tt'))
-  assert.equal(tt.sd_i, 20)
+  assert.equal(tt.sd_i, 10); assert.equal(tt.o.dv, 10)
   const b = JSON.parse(kv7.get('bai:000000001'))
+  assert.ok(b.cau.includes(`${DS_SO_DO[0][0].toUpperCase() + DS_SO_DO[0].slice(1)} ở rừng.`) && b.cau.includes(`Thức ăn của ${DS_SO_DO[0]} là thịt.`) && b.cau.some((c) => / có lông màu vàng\.$/.test(c)), b.cau.join(' | '))
+  assert.ok(!b.cau.some((c) => /rậm|kẻ sọc/.test(c)))
   assert.ok(b.cau.includes(`Khối lượng của ${DS_SO_DO[1]} là 1–2 kg.`), b.cau.join(' | '))
   assert.ok(b.cau.includes(`Tuổi thọ của ${DS_SO_DO[0]} là 3 năm.`))
   assert.ok(!b.cau.some((c) => /nặng lắm|10–5/.test(c)))
+  // Vật chủ hay hỏi (NOVA gửi kèm /hoi) được điền trước ở lần cron sau.
+  await W.fetch(new Request('https://x/hoi', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ ut: [{ ten: 'hoa xyz', nhom: 'tv' }, { ten: 'bậy', nhom: 'zz' }] }) }), env7)
+  const truoc = (await KHO7.list?.()) && soan
+  await chayCron(env7, 0)
+  const b2 = JSON.parse(kv7.get('bai:000000002'))
+  assert.ok(b2.chu_de.includes('chủ hỏi') && b2.cau.includes('Mùa hoa của hoa xyz là mùa xuân.') && b2.cau.includes('Hoa xyz có vị ngọt.') && !b2.cau.some((c) => /vị thơm/.test(c)), JSON.stringify(b2))
   for (let i = 0; i < 6; i++) await chayCron(env7, 0)
   tt = JSON.parse(kv7.get('tt'))
   assert.ok(tt.sd_neuron >= SO_DO_TOI && tt.sd_neuron < SO_DO_TOI + 2500, 'số đo vượt ~60% hạn mức: ' + tt.sd_neuron)
   const bc = await (await W.fetch(new Request('https://x/bao-cao'), env7)).json()
   assert.equal(bc.so_do.xong, tt.sd_i); assert.equal(bc.so_do.tong, DS_SO_DO.length)
+})
+await t('rút lại câu sai (bo) qua /nap-thang', async () => {
+  const kv8 = new Map(), KHO8 = { async get(k, kieu) { const v = kv8.get(k); return v == null ? null : kieu === 'json' ? JSON.parse(v) : v }, async put(k, v) { kv8.set(k, v) }, async delete(k) { kv8.delete(k) }, async list({ prefix }) { return { keys: [...kv8.keys()].filter((k) => k.startsWith(prefix)).map((name) => ({ name })) } } }
+  const env8 = { KHO: KHO8, AI: { async run() { throw new Error('4006: daily free allocation') } }, MA_CHU: 'chu' }
+  const r = await (await W.fetch(new Request('https://x/nap-thang', { method: 'POST', headers: { 'content-type': 'application/json', 'x-ma-chu': 'chu' }, body: JSON.stringify({ chu_de: 'dọn', bo: ['Vòng hoa là hoa.'] }) }), env8)).json()
+  assert.equal(r.bo, 1)
+  await chayCron(env8, 0)
+  assert.deepEqual(JSON.parse(kv8.get('bai:000000001')).bo, ['Vòng hoa là hoa.'])
+  assert.equal(JSON.parse(kv8.get('tt')).seq, 1, 'bài chỉ có bo mà không lưu seq')
 })
 console.log(`Xong: ${ok} bài đạt`)

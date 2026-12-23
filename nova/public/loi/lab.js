@@ -18,7 +18,7 @@ import { taiHopLe, miengHopLe } from './tai-mieng.js'
 import { locGiaoAn, tachDong, yeuCauSoan } from './huan-luyen.js'
 import { TaiNoRon } from './tai-no-ron.js'
 import { soMoi, ghiLuot, theoMach, traLy } from './mach-chuyen.js'
-import { traHoSo, chuanSoDo, hoSo } from './ho-so.js'
+import { traHoSo, chuanSoDo, hoSo, hoSoChu } from './ho-so.js'
 import { giaiDeBai, docDongNghia, apDongNghia, hocCau, gomCau } from './dong-co.js'
 import { traTuTrong, noiTuDien } from './tu-dien.js'
 import { khongDau, themDauVoi, themDauTen, soKho, chuanKho } from './them-dau.js'
@@ -840,7 +840,13 @@ export const BAI = [
       ok(h('con nào nặng hơn, hổ hay báo?') === 'Hổ nặng hơn báo.', 'so nặng: ' + h('con nào nặng hơn, hổ hay báo?'))
       ok(h('mèo nặng hơn báo không?') === 'Báo nặng hơn mèo.', 'so nặng 2: ' + h('mèo nặng hơn báo không?'))
       ok(/mèo nhẹ nhất/.test(h('con gì nhẹ nhất?')), 'nhẹ nhất: ' + h('con gì nhẹ nhất?'))
-      ok(traHoSo(k8, 'con nào nặng hơn, hổ hay trâu?')?.hoiThay === 'Khối lượng của trâu là gì?', 'so khi thiếu số đo') }
+      ok(traHoSo(k8, 'con nào nặng hơn, hổ hay trâu?')?.hoiThay === 'Khối lượng của trâu là gì?', 'so khi thiếu số đo')
+      // Thầy rút lại câu sai (bai.bo): bác bỏ điều chỉ thầy / từ điển dạy, điều chủ dạy thì giữ.
+      const k9 = moi(); hocBai(k9, { seq: 1, nguon: 'tu_dien', cau: ['Vòng hoa là hoa.', 'Quốc hoa là hoa.'] }); day(k9, 'Quốc hoa là hoa.')
+      hocBai(k9, { seq: 2, nguon: 'tu_dien', cau: [], bo: ['Vòng hoa là hoa.', 'Quốc hoa là hoa.'] })
+      const con = (t) => k9.cua(k9.khoaCua(t)).some((p) => p.qh === 'là')
+      ok(!con('vòng hoa') && con('quốc hoa'), 'rút lại câu sai: ' + con('vòng hoa') + ' / ' + con('quốc hoa'))
+      ok(/Mùa: hoa: mùa xuân/.test(hoSoChu(hoSo((daySo(k9, ['Hoa đào là hoa.', 'Mùa hoa của hoa đào là mùa xuân.']), k9), 'hoa đào')).chu), 'cột mùa') }
     return 'đúng / không đúng theo điều đã biết; gì / con gì / ai trả lời từ mọi quan hệ, mượn của loài; chấm bài kiểm tra; có biết … không; rút gọn câu hỏi; câu hỏi thiếu dấu ? không bị ghi nhớ; từ đồng nghĩa; tra từ điển; câu không dấu; hỏi một cái tên'
   } },
   { gd: 'thêm', so: 28, ten: 'Con vật: “hổ” = “con hổ” với mọi loài, “con vật” = động vật', chay() {
