@@ -117,7 +117,7 @@ const theDangMo = () => document.querySelector('.trang.hien').id
 function ve() {
   if (!san) return
   const t = theDangMo()
-  if (t === 't-thac') veThacMac()
+  if (t === 't-day') { veThacMac(); veHoan(); goi('taiDongNghia').then(veDN, veDN).catch(() => null) }
   if (t === 't-kho') veKho()
   if (t === 't-hoc') veHoc()
   if (t === 't-huan') veHuan()
@@ -213,10 +213,15 @@ $('dong').addEventListener('click', async (e) => {
   b.classList.add('da-chep'); setTimeout(() => b.classList.toggle('da-chep', false), 900)
   baoNho('Đã chép · giữ lâu để chọn nhiều tin')
 })
+// Lời chào + câu gợi ý (chủ 23/12 "sửa lại giao diện"): chỉ hiện khi chưa có tin nào; gõ chữ thì nút gợi ý ẩn.
+let cauCuoi = ''
+function anChao() { if ($('chao')) $('chao').hidden = true }
+$('goiY').addEventListener('click', (e) => { const b = e.target.closest('button[data-hoi]'); if (b) { $('cau').value = b.dataset.hoi; gui() } })
+$('cau').addEventListener('input', () => { $('goiY').hidden = !!$('cau').value.trim() })
 async function gui() {
   const cau = $('cau').value.trim(); if (!cau || !san) return
-  $('cau').value = ''; coOGo()
-  bong('toi', thoat(cau))
+  $('cau').value = ''; coOGo(); anChao()
+  bong('toi', thoat(cau)); cauCuoi = cau
   try { traLoi(await goi('gui', cau)) } catch (e) { traLoi({ chu: 'Lỗi: ' + e.message }) }
   ve()
 }
@@ -285,8 +290,48 @@ function traLoi(r) {
     }
     hang.appendChild(c)
   }
+  // ✏️ Sửa: hiện từng điều NOVA vừa nói (đang có trong não), bấm ✗ để quên; ô dạy câu đúng.
+  if (!laKhach && r.chu && !r.hoanTac) {
+    const hoi = cauCuoi
+    goi('dieuTrongDap', r.chu, hoi).then((ds) => {
+      if (!ds || !ds.length) return
+      const n = document.createElement('button'); n.className = 'lien'; n.textContent = '✏️ Sửa'
+      n.onclick = () => { n.remove(); moSua(d, ds) }
+      hang.appendChild(n); if (!hang.parentNode) d.appendChild(hang)
+    }).catch(() => null)
+  }
   if (hang.childNodes.length) d.appendChild(hang)
 }
+function moSua(d, ds) {
+  const o = document.createElement('div'); o.className = 'sua'
+  o.innerHTML = '<div class="mo">Điều nào sai thì bấm ✗ để NOVA quên:</div>' + ds.map((c, i) => `<div class="dieu"><span>${thoat(c.chu)}</span><button class="lien" data-i="${i}">✗ Quên</button></div>`).join('') +
+    '<div style="display:flex;gap:6px;margin-top:6px"><input placeholder="Dạy câu đúng, ví dụ: Hổ có râu." style="flex:1;min-width:0"><button class="nut nho">Dạy</button></div>'
+  o.addEventListener('click', async (e) => {
+    const b = e.target.closest('button'); if (!b) return
+    e.stopPropagation()
+    if (b.dataset.i !== undefined) {
+      const dong = b.parentNode, nhom = b.dataset.nhom
+      if (nhom) { await goi('hoanTac', nhom); dong.firstChild.classList.remove('da-quen'); b.textContent = '✗ Quên'; delete b.dataset.nhom; ve(); return }
+      const kq = await goi('quenId', ds[+b.dataset.i].id, ds[+b.dataset.i].chu)
+      if (kq.hoanTac) { dong.firstChild.classList.add('da-quen'); b.textContent = 'Hoàn tác'; b.dataset.nhom = kq.hoanTac; ve() } else b.textContent = 'Không quên được'
+      return
+    }
+    const inp = o.querySelector('input'), cau = inp.value.trim(); if (!cau) return
+    inp.value = ''; bong('toi', thoat(cau)); cauCuoi = cau
+    try { traLoi(await goi('gui', cau)) } catch (e2) { traLoi({ chu: 'Lỗi: ' + e2.message }) }
+    ve()
+  })
+  d.appendChild(o)
+}
+// Ô "Quên" ở trang Dạy.
+$('quenNut').addEventListener('click', async () => {
+  const c = $('quenCau').value.trim(); if (!c || !san) return
+  const kq = await goi('quen', c)
+  $('quenBao').textContent = kq.hoanTac ? kq.chu + ' Hoàn tác ở mục “Vừa dạy” bên dưới.' : 'Không thấy điều này trong não NOVA (gõ đúng như NOVA nói, ví dụ: Hổ có cánh).'
+  if (kq.hoanTac) $('quenCau').value = ''
+  ve()
+})
+$('quenCau').addEventListener('keydown', (e) => { if (e.key === 'Enter') $('quenNut').click() })
 
 // ---------- NOVA đang thắc mắc ----------
 const CHE_DO = () => localStorage.getItem('nova-to-mo') || 'bat'
@@ -368,9 +413,12 @@ async function veKho() {
   $('soLieu').innerHTML = k.so.map(([t, n]) => `<div><b>${n}</b>${t}</div>`).join('')
   $('benVung').textContent = k.benVung ? 'Trình duyệt đã cho lưu bền (không tự dọn khi máy đầy).' : 'Trình duyệt chưa cho lưu bền: nên xuất tệp .nova để giữ.'
   veTim()
-  $('ds-hoan').innerHTML = k.hoan.map((g) => `<div>${thoat(g.ten || g.nhom)} <span class="mo">${new Date(g.luc).toLocaleString('vi-VN')}</span> <button class="lien" data-h="${g.nhom}">Hoàn tác</button></div>`).join('') || '<div class="mo">Chưa có gì.</div>'
   $('ds-dl').innerHTML = k.dl.map((d) => `<div>${thoat(d.ten)} <span class="mo">${new Date(d.luc).toLocaleString('vi-VN')}</span> <button class="lien" data-dl="${thoat(d.ten)}">Quay về</button></div>`).join('') || '<div class="mo">Chưa có điểm lưu.</div>'
   $('ds-mau').innerHTML = '<b>Dạy</b><br>' + MAU_DAY.map((m) => `${thoat(m[0])} — <i>${thoat(m[1])}</i>`).join('<br>') + '<br><br><b>Hỏi</b><br>' + MAU_HOI.map((m) => `${thoat(m[0])} — <i>${thoat(m[1])}</i>`).join('<br>')
+}
+async function veHoan() {
+  const k = await goi('kho')
+  $('ds-hoan').innerHTML = k.hoan.filter((g) => g.ai !== 'nova' && !/^(?:cấu hình|tò mò|điểm lưu)/i.test(g.ten || '')).slice(0, 10).map((g) => `<div>${thoat(g.ten || g.nhom)} <span class="mo">${new Date(g.luc).toLocaleString('vi-VN')}</span> <button class="lien" data-h="${g.nhom}">Hoàn tác</button></div>`).join('') || '<div class="mo">Chưa có gì.</div>'
 }
 async function veTim() {
   const ds = await goi('tim', $('tim').value)
@@ -463,7 +511,7 @@ async function veHoc() {
   const nTh = th && th.ngay ? th.ngay[Object.keys(th.ngay).sort().at(-1)] : null
   const o = [[hom.thay, 'thầy AI dạy'], [hom.chu, 'bạn dạy'], [hom.nova, 'NOVA tự suy ra'], [hom.giai_thay + hom.giai_chu, 'thắc mắc được giải'], [nTh ? nTh.loai : '–', 'câu bị loại (2 AI không đồng ý)'], [bc.tong, 'tổng mệnh đề NOVA biết']]
   $('hocHomNay').innerHTML = o.map(([n, t]) => `<div><b>${n}</b>${t}</div>`).join('')
-  $('hocThem').textContent = th ? `Thầy đã soạn ${th.so_bai} bài, ${th.tong_cau} câu đạt. Chủ đề kế tiếp: ${th.chu_de_ke}. Câu hỏi đang chờ thầy: ${th.hoi_cho}.` : 'Không có mạng: chỉ hiện số liệu trên máy.'
+  $('hocThem').textContent = th && th.so_bai != null ? `Thầy đã soạn ${th.so_bai} bài, ${th.tong_cau} câu đạt. Chủ đề kế tiếp: ${th.chu_de_ke}. Câu hỏi đang chờ thầy: ${th.hoi_cho ?? 0}.`.replace(' Chủ đề kế tiếp: undefined.', '') : 'Không có mạng: chỉ hiện số liệu trên máy.'
   // Biểu đồ cột chồng: một cột mỗi ngày, ba nguồn. Rê / chạm để xem số.
   const max = Math.max(1, ...bc.ngay.map((d) => d.thay + d.chu + d.nova))
   $('bieuDo').innerHTML = bc.ngay.map((d) => {
@@ -552,7 +600,7 @@ function keoLamMoi(vung, lam, chuLam = '↻ Đang làm mới…') {
 // Mọi trang đều kéo xuống để làm mới (chủ 22/12).
 keoLamMoi($('t-hoc'), () => { ketQuaHoc = 'Đang học…'; ve(); hocThay(true) }, '↻ Đang học…')
 keoLamMoi($('t-huan'), () => veHuan())
-for (const id of ['t-chat', 't-thac', 't-kho', 't-lab']) if ($(id)) keoLamMoi($(id), () => ve())
+for (const id of ['t-chat', 't-day', 't-kho']) if ($(id)) keoLamMoi($(id), () => ve())
 
 // ---------- chép chữ (link NOVA, yêu cầu soạn giáo án) ----------
 async function chep(chu) {

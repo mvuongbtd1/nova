@@ -29,7 +29,7 @@ import { giaThiet } from './gia-thiet.js'
 import { conVat, traLoiConVat } from './con-vat.js'
 import { traHoSo, chuanSoDo, tachSoDo } from './ho-so.js'
 import { TrongSo, kichHoat, doanChoCau } from './truc-giac.js'
-import { rutKhuon, chuLa, khuonGan, doanQuanHe } from './hoc-hieu.js'
+import { rutKhuon, chuLa, khuonGan, doanQuanHe, timVat } from './hoc-hieu.js'
 import { traQuanHe, mangLuoi, BANG_QH, canh } from './quan-he.js'
 export { hocCau }
 
@@ -712,6 +712,77 @@ async function themDau(cau) {
 // ---------- quên một điều sai (chủ 23/12: "muốn dạy lại chỗ … nhưng không biết cách") ----------
 // "Quên: hổ may chân" / "xóa điều: Hổ có râu" → bác bỏ điều đó (cả điều chủ tự dạy), bấm Hoàn tác được.
 const QUEN_RE = /^\s*(?:quên|xóa điều|xoá điều|xóa câu|xoá câu|bỏ điều)\s*(?:điều|câu|đi)?\s*[:：]?\s*[“"']?(.+?)[”"']?\s*[.!]?\s*$/i
+// Nút ✏️ Sửa dưới câu trả lời (chủ 23/12 "sửa lại giao diện"): tìm các điều NOVA vừa nói mà đang có trong kho,
+// để chủ bấm ✗ quên điều sai. Chỉ đưa ra câu khớp đúng một điều đang hiệu lực (không đoán).
+function coDieu(c, long) {
+  const biet = (t) => kho.biet(t)
+  if (!long) {
+    const pt = phanTich(c, biet)
+    if (pt.kieu !== 'day' || !pt.ve || !biet(pt.ve.ct)) return null
+    const kd = khoa(pt.ve.dt), dung = kho.cua(kho.khoaCua(pt.ve.ct)).filter((p) => p.tt !== 'bi_bac_bo' && p.qh === pt.ve.qh && (p.dt === kho.khoaCua(pt.ve.dt) || khoa(p.dt) === kd) && !!p.phu === !!pt.ve.phu)
+    return dung.length ? dung : null
+  }
+  const v = timVat(c, biet)
+  if (!v.length || v[0].i !== 0) return null
+  const w = c.split(/\s+/), ct = w.slice(0, v[0].n).join(' '), con = khoa(w.slice(v[0].n).join(' '))
+  if (!con) return null
+  const ds = kho.cua(kho.khoaCua(ct)).filter((p) => p.tt !== 'bi_bac_bo')
+  // Lời nói khác cách lưu ("Mèo ăn thịt" ↔ thức ăn: thịt): khớp phần đuôi câu với đối tượng của điều có trong kho.
+  const duoi = ds.filter((p) => { const d = khoa(String(p.dt)); return d && !p.phu && (con === d || con.endsWith(' ' + d)) && con.split(' ').length - d.split(' ').length <= 3 })
+  const dai = Math.max(0, ...duoi.map((p) => khoa(String(p.dt)).length))
+  const tot = duoi.filter((p) => khoa(String(p.dt)).length === dai)
+  return tot.length && tot.length <= 2 ? tot : null
+}
+function dieuTrongDap(chu, hoi) {
+  const biet = (t) => kho.biet(t), ra = [], da = new Set()
+  const them = (c, long) => {
+    c = c.replace(/\s+/g, ' ').trim()
+    if (!c) return false
+    const ds = coDieu(c, long); if (!ds) return false
+    const id = ds.map((p) => p.id).sort().join(','); if (da.has(id)) return true
+    da.add(id); ra.push({ chu: hoa(c), id: ds.map((p) => p.id) }); return true
+  }
+  const vatHoi = timVat(String(hoi || ''), biet).map((v) => v.t).filter((t) => kho.cua(kho.khoaCua(t)).length)
+  const dau = (s) => { const v = timVat(s, biet); return v.length && v[0].i === 0 ? s.split(/\s+/).slice(0, v[0].n).join(' ') : null }
+  const NHAN = { 'là': 'là', 'có': 'có', 'số lượng': 'có', 'sống ở / ở': 'ở', 'ở': 'ở', 'ăn': 'ăn', 'biết / tập tính': '', 'khác': '' }
+  for (let dong of String(chu || '').split('\n')) {
+    dong = dong.replace(/^\s*[•\-*]\s*/, '').replace(/\([^)]*\)/g, ' ').replace(/^(?:Suy ra thêm|Kéo theo|Hiểu là|Đường nối)[^:]*:\s*/i, '').trim()
+    if (!dong || /^(?:Liên quan gần|Tất cả điều)/i.test(dong)) continue
+    let m = dong.match(/^Giống nhau:\s*(?:cả hai\s+)?(?:đều\s+)?(.+)$/i)
+    if (m) { for (const v of vatHoi) for (const cl of m[1].replace(/[.]$/, '').split(/,\s*/)) them(`${v} ${cl}`); continue }
+    if (/^Khác nhau:?$/i.test(dong)) continue
+    m = dong.match(/^([^:,]{1,20}):\s*(.+)$/)
+    if (m && vatHoi.length) {
+      const nh = NHAN[m[1].toLowerCase().trim()]
+      if (nh !== undefined) { for (const it of m[2].split(/,\s*/)) them(`${vatHoi[0]} ${nh ? nh + ' ' : ''}${it.replace(/[.]$/, '').trim()}`); continue }
+    }
+    for (let cau of dong.split(/(?<=[.!?])\s+|\s*→\s*/)) {
+      cau = cau.replace(/[.!?…]+$/, '').replace(/^(?:có thể nói là|có thể nói|có lẽ là|có lẽ|hình như là|hình như|chắc là|đúng vậy|đúng|có|không|vâng)[,\s]+(?=\S)/i, '').replace(/\s+(?:chăng|đấy|nhé|nhỉ|đó|à|ạ)$/i, '').trim(); if (!cau) continue
+      const cl = cau.split(/,\s*|\s+và\s+/)
+      const chu0 = dau(cau) || vatHoi[0]
+      const c0 = dau(cl[0]) ? cl[0] : (chu0 ? `${chu0} ${cl[0]}` : cl[0])
+      // Vế sau thiếu chủ ngữ ("có râu") hay thiếu cả động từ ("chuột" sau "Mèo ăn thịt"): thử khớp đúng trước, khớp đuôi sau.
+      const tu0 = c0.split(/\s+/), dong0 = chu0 ? tu0.slice(0, chu0.split(/\s+/).length + 1).join(' ') : null
+      for (const [i, v] of cl.entries()) {
+        const thu = i === 0 ? [c0] : [dau(v) ? v : null, chu0 && `${chu0} ${v}`, dong0 && `${dong0} ${v}`].filter(Boolean)
+        if (!thu.some((x) => them(x))) [thu[0], ...thu.slice(1).reverse()].some((x) => them(x, true))
+      }
+      // "Ó cá, mèo, gấu ăn cá": các tên trơn phía trước dùng chung vị ngữ của vế cuối.
+      const cuoi = cl.at(-1), lv = cl.length > 1 && dau(cuoi)
+      if (lv) for (const v of cl.slice(0, -1)) if (dau(v.trim()) === v.trim()) them(v.trim() + cuoi.slice(lv.length)) || them(v.trim() + cuoi.slice(lv.length), true)
+    }
+  }
+  return ra.slice(0, 30)
+}
+async function quenId(ids, chu) {
+  if (laKhach(kho)) return { chu: 'Máy khách không quên được.' }
+  const ds = ids.map((id) => kho.md(id)).filter((p) => p && p.tt !== 'bi_bac_bo')
+  if (!ds.length) return { chu: 'Không còn điều này.' }
+  kho.giaoDich('quên: ' + chu, () => { for (const p of ds) kho.dat('md:' + p.id, { ...p, tt: 'bi_bac_bo' }, 'chủ bảo quên', chu, 'chu') })
+  const nhom = kho.nk.at(-1)?.nhom
+  await kho.choLuu()
+  return { chu: 'Đã quên: ' + chu, hoanTac: nhom }
+}
 async function quenDieu(cau) {
   const m = String(cau || '').match(QUEN_RE)
   // Câu hỏi về chữ "quên" ("Quên là gì?", "quên có nghĩa gì") không phải lệnh.
@@ -858,6 +929,9 @@ export const API = {
   // Câu chủ gõ trong ô trò chuyện. Trả lời sau khi đã lưu bền ("đã nhớ" là đã nằm trên máy).
   // So chữ với kho (chủ 22/12): câu gốc không hiểu / chưa biết thì bỏ dấu so với tên trong kho.
   // ≥ 80% khớp: trả lời theo câu đã sửa; 50–79%: hỏi lại "Ý bạn là…". Không ra thì xử lý câu gốc như cũ (gửi thầy).
+  dieuTrongDap(chu, hoi) { return laKhach(kho) ? [] : dieuTrongDap(chu, hoi) },
+  async quen(cau) { return (await quenDieu('Quên: ' + cau)) || { chu: 'Không quên được.' } },
+  quenId(ids, chu) { return quenId(ids, chu) },
   async gui(cau) {
     { const q = await quenDieu(cau); if (q) return q }
     let ra = await API.gui1(cau)
@@ -1090,7 +1164,7 @@ export const API = {
       so: [['mệnh đề', md.filter((p) => p.tt !== 'bi_bac_bo').length], ['khái niệm', kho.khaiNiem().length], ['đã xác minh', md.filter((p) => p.tt === 'da_xac_minh').length],
         ['mâu thuẫn chờ', kho.tatCa('cx:').filter((x) => !x.xong).length], ['ý tưởng', kho.tatCa('yt:').length], ['tên khác', kho.tatCa('bd:').length], ['câu giao tiếp đã dạy', kho.tatCa('gt:').length], ['cách nói đã hiểu', kho.tatCa('dy:').length], ['dòng nhật ký', kho.nk.length]],
       benVung: await daBenVung(),
-      hoan: kho.nhomGanDay(10),
+      hoan: kho.nhomGanDay(40),
       dl: kho.tatCa('dl:').sort((a, b) => b.seq - a.seq).map((d) => ({ ten: d.ten, luc: d.luc })),
     }
   },

@@ -24,7 +24,7 @@
   .trang { display: none; padding: 12px; max-width: 720px; margin: 0 auto; }
   .trang.hien { display: block; }
   nav { display: flex; background: var(--the); border-top: 1px solid var(--vien); padding-bottom: env(safe-area-inset-bottom); }
-  nav button { flex: 1; border: 0; background: none; padding: 8px 2px 7px; font-size: 12px; color: var(--mo); position: relative; }
+  nav button { flex: 1; border: 0; background: none; font-family: inherit; padding: 8px 2px 7px; font-size: 12px; color: var(--mo); position: relative; }
   nav button span { display: block; font-size: 20px; line-height: 1.1; }
   nav button.hien { color: var(--chinh); font-weight: 600; }
   .cham { position: absolute; top: 3px; left: 55%; background: var(--xau); color: #fff; border-radius: 9px; font-size: 10px;
@@ -108,35 +108,77 @@
   .dn-dong { display: flex; align-items: center; gap: 6px; padding: 3px 0; border-bottom: 1px solid #8882; font-size: 14px }
   .dn-dong span { flex: 1 }
   .dn-dong button { border: 0; background: none; color: inherit; opacity: .6; font-size: 15px; padding: 2px 6px }
+  #chao { padding: 18px 4px 8px; display: flex; flex-direction: column; gap: 8px; margin-top: auto }
+  #chao .chao-dau { font-size: 20px }
+  .goi-y { display: flex; flex-wrap: wrap; gap: 6px }
+  .goi-y button { border: 1px solid #d4d6ee; background: #fff; color: inherit; border-radius: 16px; padding: 6px 11px; font-size: 14px; text-align: left }
+  .the-con { margin-top: 12px; padding-top: 10px; border-top: 1px solid #eceef6 }
+  .the-con h3 { font-size: 15px }
+  details.chi-tiet > summary { cursor: pointer; font-weight: 600 }
+  .sua { margin-top: 8px; border-top: 1px dashed #d4d6ee; padding-top: 6px; font-size: 14px }
+  .sua .dieu { display: flex; justify-content: space-between; align-items: center; gap: 6px; padding: 3px 0 }
+  .sua .dieu button { flex: none }
+  .sua .da-quen { text-decoration: line-through; opacity: .55 }
 </style>
 </head>
 <body>
 <header><b>NOVA</b><small id="trangThai">đang mở bộ não…</small><button id="nutHuan" class="nut-dau" hidden>🎓 Huấn luyện</button><button id="chepLink" title="Chép link NOVA để gửi cho người khác">📋 Chép</button></header>
 <main>
   <section class="trang hien" id="t-chat">
-    <div id="dong"></div>
+    <div id="dong"><div id="chao">
+      <div class="chao-dau">Chào bạn, mình là <b>NOVA</b> 👋</div>
+      <div class="mo">Mình là bộ não chạy ngay trên máy: biết con vật, đồ vật, nơi chốn…, biết so sánh, tìm mối liên quan và học thêm khi bạn dạy. Bấm thử một câu:</div>
+      <div class="goi-y" id="goiY">
+        <button data-hoi="Mèo ăn gì?">🐱 Mèo ăn gì?</button>
+        <button data-hoi="So sánh hổ và sư tử">🐯 So sánh hổ và sư tử</button>
+        <button data-hoi="Mưa với lúa liên quan thế nào?">🌧️ Mưa với lúa liên quan thế nào?</button>
+        <button data-hoi="Con gì ăn cá?">🐟 Con gì ăn cá?</button>
+        <button data-hoi="Kể hết về voi">🐘 Kể hết về voi</button>
+        <button data-hoi="Thủ đô của Nhật Bản là gì?">🗾 Thủ đô của Nhật Bản là gì?</button>
+        <button data-hoi="12 nhân 8 bằng mấy?">🔢 12 nhân 8 bằng mấy?</button>
+      </div>
+      <div class="mo chi-chu" id="chaoChu">Dạy mình: gõ câu như <b>Mèo có râu.</b> · Mình nói sai: bấm <b>✏️ Sửa</b> dưới câu trả lời.</div>
+    </div></div>
     <form id="o-go" autocomplete="off">
-      <textarea id="cau" rows="1" enterkeyhint="send" aria-label="Gõ câu"></textarea>
+      <textarea id="cau" rows="1" enterkeyhint="send" aria-label="Gõ câu" placeholder="Hỏi hoặc dạy NOVA…"></textarea>
       <button class="nut">Gửi</button>
     </form>
   </section>
 
-  <section class="trang" id="t-thac">
+
+  <section class="trang" id="t-day">
     <div class="the">
-      <h3>NOVA đang thắc mắc</h3>
+      <h3>✏️ Dạy NOVA</h3>
+      <div class="mo">Gõ câu kể ở ô trò chuyện là NOVA nhớ, ví dụ: <b>Mèo có râu.</b> · <b>Sư tử ăn thịt.</b> · <b>Thủ đô của Lào là Viêng Chăn.</b> · <b>Lợn còn gọi là heo.</b></div>
+      <div class="mo" style="margin-top:6px">NOVA nói sai thì bấm <b>✏️ Sửa</b> dưới câu trả lời, hoặc gõ điều sai vào đây:</div>
+      <div style="display:flex;gap:6px;margin-top:6px"><input id="quenCau" placeholder="Ví dụ: Hổ có cánh" autocomplete="off" style="flex:1;min-width:0"><button class="nut nho" id="quenNut">Quên</button></div>
+      <div class="mo" id="quenBao" style="margin-top:4px"></div>
+    </div>
+    <div class="the"><h3>↩️ Vừa dạy (hoàn tác được)</h3><div id="ds-hoan" class="ds-md"></div></div>
+    <div class="the">
+      <h3>❓ NOVA đang thắc mắc</h3>
       <div class="mo">NOVA tự nghĩ ra khi rảnh. Không bắt buộc trả lời; câu bạn trả lời được ghi như một lần dạy, hoàn tác được.</div>
       <div style="margin-top:8px">Tò mò: <span class="chon3" id="cheDo"><button data-v="bat">Bật</button><button data-v="sac">Chỉ khi sạc</button><button data-v="tat">Tắt</button></span></div>
       <div class="mo" id="ttNgam" style="margin-top:6px"></div>
     </div>
     <div id="ds-thac"></div>
     <details class="the"><summary>Kho ý tưởng của NOVA</summary><div id="ds-y" class="ds-md mo" style="margin-top:6px"></div></details>
+    <div class="the">
+      <h3>🔁 Từ đồng nghĩa</h3>
+      <div class="mo">Dạy NOVA các từ cùng nghĩa, lưu vào não chung: máy nào cũng hiểu. Mẫu: <b>xe hơi = ô tô, xe lửa = tàu hỏa</b>. Dán bao nhiêu cũng được, NOVA tự bỏ chữ thừa. Từ NOVA đã biết được chọn làm từ chuẩn.</div>
+      <div style="display:flex;gap:6px;align-items:center;margin-top:8px"><input id="dnTu" placeholder="xe hơi" autocomplete="off" style="flex:1;min-width:0"><span>=</span><input id="dnChuan" placeholder="ô tô" autocomplete="off" style="flex:1;min-width:0"><button class="nut nho" id="dnThem">Thêm</button></div>
+      <button class="nut nho" id="dnChep" style="margin-top:8px">📋 Chép yêu cầu cho AI khác</button>
+      <textarea id="dnDan" rows="5" style="width:100%;box-sizing:border-box;margin-top:6px" placeholder="Dán từ đồng nghĩa AI khác soạn vào đây" aria-label="Dán từ đồng nghĩa"></textarea>
+      <button class="nut nho" id="dnNap">📥 Thêm tất cả</button>
+      <div class="mo" id="dnBao" style="white-space:pre-wrap"></div>
+      <details style="margin-top:6px"><summary id="dnTom">Danh sách</summary><div id="dnDs" style="max-height:300px;overflow:auto"></div></details>
+    </div>
   </section>
 
   <section class="trang" id="t-kho">
-    <div class="the"><div class="so" id="soLieu"></div><div class="mo" id="benVung" style="margin-top:8px"></div></div>
     <div class="the">
-      <h3>Tìm trong kho</h3>
-      <input id="tim" placeholder="Gõ tên, ví dụ: chim" style="width:100%">
+      <h3>🔎 Tìm trong não</h3>
+      <input id="tim" placeholder="Gõ tên một thứ, ví dụ: chim" style="width:100%">
       <div id="kq-tim" class="ds-md" style="margin-top:6px"></div>
     </div>
     <div class="the">
@@ -148,13 +190,14 @@
       <div id="mangDs" class="ds-md"></div>
       <details style="margin-top:6px"><summary class="mo">Bảng tính chất quan hệ</summary><div id="mangBang" class="mo" style="margin-top:4px"></div></details>
     </div>
-    <div class="the"><h3>Hoàn tác</h3><div id="ds-hoan" class="ds-md"></div></div>
-    <div class="the">
+    <details class="the chi-tiet"><summary>⚙️ Chi tiết bộ não</summary>
+    <div class="the-con"><div class="so" id="soLieu"></div><div class="mo" id="benVung" style="margin-top:8px"></div></div>
+    <div class="the-con">
       <h3>Điểm lưu</h3>
       <div style="display:flex;gap:6px"><input id="tenDl" placeholder="Tên điểm lưu" style="flex:1"><button class="nut nho" id="datDl">Đặt</button></div>
       <div id="ds-dl" class="ds-md" style="margin-top:6px"></div>
     </div>
-    <div class="the">
+    <div class="the-con">
       <h3>Chuyển máy</h3>
       <div class="mo">Xuất bộ não ra tệp .nova rồi nhập ở máy khác.</div>
       <div class="hang-nut"><button class="nut nho" id="xuat">Xuất tệp .nova</button><button class="nut nho phu" id="nhapNut">Nhập tệp .nova</button></div>
@@ -162,7 +205,8 @@
       <div class="hang-nut"><button class="nut nho phu" id="taiMay">Tải não mới từ mây</button></div>
       <input type="file" id="nhap" accept=".nova,application/json" hidden>
     </div>
-    <details class="the"><summary>Các mẫu câu NOVA hiểu</summary><div id="ds-mau" class="mo" style="margin-top:6px"></div></details>
+    <details class="the-con"><summary>Các mẫu câu NOVA hiểu</summary><div id="ds-mau" class="mo" style="margin-top:6px"></div></details>
+    </details>
   </section>
 
   <section class="trang hoc" id="t-hoc">
@@ -172,42 +216,43 @@
       <div class="mo" id="hocThem" style="margin-top:8px"></div>
     </div>
     <div class="the">
-      <h3>🗣️ Cách nói NOVA học được</h3>
-      <div class="mo">Thầy AI dạy NOVA nhiều cách hỏi cho một ý, nhiều cách trả lời cho một câu hỏi, rồi đóng vai người dùng hỏi thử để đo NOVA hiểu được bao nhiêu.</div>
-      <div id="cachNoi" style="margin-top:6px"></div>
-    </div>
-    <div class="the">
-      <h3>🧠 Tai nơ-ron (chạy ngay trên máy)</h3>
-      <div class="mo">Mạng nơ-ron nhỏ tự học trong trình duyệt từ các cách hỏi NOVA biết, để nghe hiểu câu nói tự nhiên mà không cần mạng. Nó chỉ viết lại câu theo mẫu, không thêm điều NOVA không biết.</div>
-      <div id="taiNR" style="margin-top:6px"></div>
-    </div>
-    <div class="the">
-      <h3>🧪 Thầy kiểm tra</h3>
-      <div class="mo">Mỗi bài, thầy AI hỏi thử NOVA vài câu tự nhiên về điều vừa dạy rồi chấm: NOVA có hiểu câu hỏi không, trả lời có đúng không. Câu chưa hiểu được gửi lại để thầy dạy cách hiểu.</div>
-      <div id="kiemTra" style="margin-top:6px"></div>
-    </div>
-    <div class="the">
-      <h3>🏆 Bảng vinh danh: người góp AI</h3>
-      <div id="vinhDanh" class="mo">Đang tải…</div>
-      <a class="nut nho" href="gop.html" style="display:inline-block;margin-top:8px;text-decoration:none">🤝 Góp AI cho NOVA</a>
-    </div>
-    <div class="the">
       <h3>7 ngày qua</h3>
       <div class="bieu-do" id="bieuDo"></div>
       <div class="nhan-ngay" id="nhanNgay"></div>
       <div class="chu-giai"><span><i class="o-mau" style="background:var(--nguon-thay)"></i>Thầy AI</span><span><i class="o-mau" style="background:var(--nguon-chu)"></i>Bạn dạy</span><span><i class="o-mau" style="background:var(--nguon-nova)"></i>NOVA tự suy ra</span></div>
     </div>
     <div class="the">
-      <h3>Hạn mức AI hôm nay (miễn phí)</h3>
-      <div class="thanh"><i id="thanhHm" style="width:0"></i></div>
-      <div class="mo" id="chuHm" style="margin-top:4px"></div>
-    </div>
-    <div class="the">
       <h3 id="tdCau">Câu mới</h3>
       <div class="mo">Bấm vào cột của một ngày để xem câu của ngày đó.</div>
       <div id="dsCauHoc" class="ds-md" style="margin-top:6px"></div>
     </div>
-    <div class="the">
+    <details class="the chi-tiet"><summary>⚙️ Chi tiết: thầy AI, tai nơ-ron, cài đặt</summary>
+    <div class="the-con">
+      <h3>🗣️ Cách nói NOVA học được</h3>
+      <div class="mo">Thầy AI dạy NOVA nhiều cách hỏi cho một ý, nhiều cách trả lời cho một câu hỏi, rồi đóng vai người dùng hỏi thử để đo NOVA hiểu được bao nhiêu.</div>
+      <div id="cachNoi" style="margin-top:6px"></div>
+    </div>
+    <div class="the-con">
+      <h3>🧠 Tai nơ-ron (chạy ngay trên máy)</h3>
+      <div class="mo">Mạng nơ-ron nhỏ tự học trong trình duyệt từ các cách hỏi NOVA biết, để nghe hiểu câu nói tự nhiên mà không cần mạng. Nó chỉ viết lại câu theo mẫu, không thêm điều NOVA không biết.</div>
+      <div id="taiNR" style="margin-top:6px"></div>
+    </div>
+    <div class="the-con">
+      <h3>🧪 Thầy kiểm tra</h3>
+      <div class="mo">Mỗi bài, thầy AI hỏi thử NOVA vài câu tự nhiên về điều vừa dạy rồi chấm: NOVA có hiểu câu hỏi không, trả lời có đúng không. Câu chưa hiểu được gửi lại để thầy dạy cách hiểu.</div>
+      <div id="kiemTra" style="margin-top:6px"></div>
+    </div>
+    <div class="the-con">
+      <h3>🏆 Bảng vinh danh: người góp AI</h3>
+      <div id="vinhDanh" class="mo">Đang tải…</div>
+      <a class="nut nho" href="gop.html" style="display:inline-block;margin-top:8px;text-decoration:none">🤝 Góp AI cho NOVA</a>
+    </div>
+    <div class="the-con">
+      <h3>Hạn mức AI hôm nay (miễn phí)</h3>
+      <div class="thanh"><i id="thanhHm" style="width:0"></i></div>
+      <div class="mo" id="chuHm" style="margin-top:4px"></div>
+    </div>
+    <div class="the-con">
       <h3>Thầy AI</h3>
       <div class="mo">Thầy AI chỉ dạy NOVA, không trả lời bạn. Mỗi câu thầy dạy phải được hai AI cùng đồng ý. Kéo trang này xuống để học ngay.</div>
       <div class="hang-cd">Học từ thầy AI <span class="chon3" id="cdThay"><button data-v="1">Bật</button><button data-v="0">Tắt</button></span></div>
@@ -220,6 +265,15 @@
       <div class="mo" style="margin-top:4px">NOVA không hiểu câu bạn gõ thì đoán ý: trước hết so chữ ngay trên máy; chưa ra mới gửi riêng câu đó lên AI so nghĩa. Đoán xong luôn hỏi lại “Ý bạn là …?”, bạn bấm Đúng mới tính.</div>
       <div class="mo" id="lanHoc" style="margin-top:8px"></div>
     </div>
+    </details>
+    <details class="the chi-tiet"><summary>🧪 Lab: bài tự chấm</summary>
+    <div class="the-con">
+      <h3>NOVA Lab</h3>
+      <div class="mo">Bài thử tự chấm của giai đoạn 1–4, chạy ngay trên máy này với kho thử riêng (không đụng bộ não của bạn).</div>
+      <div class="hang-nut"><button class="nut" id="chayLab">Chạy bài thử</button></div>
+    </div>
+    <div id="kq-lab"></div>
+    </details>
   </section>
 
   <section class="trang" id="t-huan">
@@ -233,36 +287,17 @@
       <div id="hlKetQua" style="margin-top:8px;white-space:pre-wrap"></div>
     </div>
     <div class="the">
-      <h3>🔁 Từ đồng nghĩa</h3>
-      <div class="mo">Dạy NOVA các từ cùng nghĩa, lưu vào não chung: máy nào cũng hiểu. Mẫu: <b>xe hơi = ô tô, xe lửa = tàu hỏa</b>. Dán bao nhiêu cũng được, NOVA tự bỏ chữ thừa. Từ NOVA đã biết được chọn làm từ chuẩn.</div>
-      <div style="display:flex;gap:6px;align-items:center;margin-top:8px"><input id="dnTu" placeholder="xe hơi" autocomplete="off" style="flex:1;min-width:0"><span>=</span><input id="dnChuan" placeholder="ô tô" autocomplete="off" style="flex:1;min-width:0"><button class="nut nho" id="dnThem">Thêm</button></div>
-      <button class="nut nho" id="dnChep" style="margin-top:8px">📋 Chép yêu cầu cho AI khác</button>
-      <textarea id="dnDan" rows="5" style="width:100%;box-sizing:border-box;margin-top:6px" placeholder="Dán từ đồng nghĩa AI khác soạn vào đây" aria-label="Dán từ đồng nghĩa"></textarea>
-      <button class="nut nho" id="dnNap">📥 Thêm tất cả</button>
-      <div class="mo" id="dnBao" style="white-space:pre-wrap"></div>
-      <details style="margin-top:6px"><summary id="dnTom">Danh sách</summary><div id="dnDs" style="max-height:300px;overflow:auto"></div></details>
-    </div>
-    <div class="the">
       <h3>Hàng chờ của thầy AI</h3>
       <div id="hlHang" class="mo"></div>
     </div>
   </section>
 
-  <section class="trang" id="t-lab">
-    <div class="the">
-      <h3>NOVA Lab</h3>
-      <div class="mo">Bài thử tự chấm của giai đoạn 1–4, chạy ngay trên máy này với kho thử riêng (không đụng bộ não của bạn).</div>
-      <div class="hang-nut"><button class="nut" id="chayLab">Chạy bài thử</button></div>
-    </div>
-    <div id="kq-lab"></div>
-  </section>
 </main>
 <nav>
   <button data-t="t-chat" class="hien"><span>💬</span>Trò chuyện</button>
-  <button data-t="t-thac"><span>❓</span>Thắc mắc<i class="cham" id="chamThac"></i></button>
+  <button data-t="t-day" id="navDay"><span>✏️</span>Dạy<i class="cham" id="chamThac"></i></button>
+  <button data-t="t-kho"><span>🧠</span>Não</button>
   <button data-t="t-hoc"><span>📈</span>Học</button>
-  <button data-t="t-kho"><span>📚</span>Kho</button>
-  <button data-t="t-lab"><span>🧪</span>Lab</button>
 </nav>
 <script type="module" src="app.js"></script>
 <script>if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {})</script>
