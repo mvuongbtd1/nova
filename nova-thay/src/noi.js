@@ -2,7 +2,7 @@
 // Một "lô cách nói": gpt-oss soạn khuôn hỏi / khuôn đáp / câu trò chuyện nói khác + câu "phỏng vấn" NOVA →
 // kiểm tra bằng chính mã của NOVA (cach-noi.js) → gemma chấm cùng nghĩa → câu phỏng vấn đo tỉ lệ NOVA hiểu.
 // Khuôn đã học nằm trong KV 'khuon' (để đo và bỏ trùng); điện thoại nhận qua bài (bai.khuon_hoi, khuon_dap, gv).
-import { MAU_DICH, LOAI_DAP, khuonHoiHopLe, khuonDapHopLe, apKhuon, chuanKhuon } from '../../nova/public/loi/cach-noi.js'
+import { MAU_DICH_HET as MAU_DICH, LOAI_DAP, khuonHoiHopLe, khuonDapHopLe, apKhuon, chuanKhuon } from '../../nova/public/loi/cach-noi.js'
 import { phanTich } from '../../nova/public/loi/ngon-ngu.js'
 import { VI_DU, GIAO_TIEP_GOC, traLoiGiaoTiep, chuanGT } from '../../nova/public/loi/giao-tiep.js'
 

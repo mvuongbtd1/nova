@@ -18,6 +18,18 @@ export const MAU_DICH = [
   { loai: 'neu', y: 'nếu {X} thì sao', vd: { X: 'cây thiếu nước' } },
   { loai: 'cach', y: 'cách {Y} {X} là gì', vd: { X: 'cây xoài', Y: 'chăm sóc' } },
 ]
+// Mẫu đích mới (bộ máy quan hệ / hồ sơ, chủ 23/12). Để RIÊNG: tai nơ-ron lấy MAU_DICH làm lớp đầu ra, đổi MAU_DICH
+// thì mô hình tai đã học trên máy hỏng. Thầy soạn khuôn và tai AI viết lại câu được dùng cả hai danh sách.
+export const MAU_DICH_MOI = [
+  { loai: 'an_gi', y: '{X} ăn gì', vd: { X: 'mèo' } },
+  { loai: 'bi_an', y: 'con gì ăn {X}', vd: { X: 'chuột' } },
+  { loai: 'gay_ra', y: '{X} gây ra gì', vd: { X: 'bão' } },
+  { loai: 'do_dau', y: '{X} do đâu', vd: { X: 'lũ' } },
+  { loai: 'bo_phan', y: '{X} có những bộ phận gì', vd: { X: 'xe đạp' } },
+  { loai: 'can_gi', y: '{X} cần gì', vd: { X: 'lúa' } },
+  { loai: 'lien_quan', y: '{X} và {Y} liên quan thế nào', vd: { X: 'hổ', Y: 'mèo' } },
+]
+export const MAU_DICH_HET = [...MAU_DICH, ...MAU_DICH_MOI]
 // Loại câu trả lời có khuôn. {cau} = mệnh đề trả lời NOVA đã suy ra. rao: phải / không được có từ rào đón.
 export const RAO = /(?:^|\s)(?:có lẽ|chắc là|chắc(?!\s+chắn)|hình như|có thể|đoán|dường như|chắc có lẽ)(?=\s|$|[,.:!])/i
 export const CHAC = /(?:^|\s)(?:chắc chắn|đúng vậy|đúng rồi|tất nhiên|dĩ nhiên|nhất định|rõ ràng|chính xác|hẳn nhiên)(?=\s|$|[,.:!])/i
@@ -92,7 +104,7 @@ export function apKhuon(dsKhuon, cau, biet = () => false) {
 // Kiểm tra khuôn hỏi thầy soạn: đích là mẫu NOVA hiểu, cùng chỗ trống, có chữ cố định, áp thử ra đúng.
 export function khuonHoiHopLe(noi, y) {
   noi = chuan(noi).replace(/[?.!]+$/, '').trim(); y = chuanKhuon(String(y || '').replace(/\{([XY])\}/g, ' @$1@ ')).replace(/@([xy])@/g, (_, c) => '{' + c.toUpperCase() + '}')
-  const dich = MAU_DICH.find((m) => m.y === y)
+  const dich = MAU_DICH_HET.find((m) => m.y === y)
   if (!dich || !noi) return null
   const a = dsCho(noi), b = dsCho(y)
   if (a.length !== b.length || [...new Set(a)].length !== a.length || [...a].sort().join() !== [...b].sort().join()) return null

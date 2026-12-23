@@ -29,6 +29,7 @@ import { giaThiet } from './gia-thiet.js'
 import { conVat, traLoiConVat } from './con-vat.js'
 import { traHoSo, chuanSoDo, tachSoDo } from './ho-so.js'
 import { TrongSo, kichHoat, doanChoCau } from './truc-giac.js'
+import { rutKhuon, chuLa, khuonGan, doanQuanHe } from './hoc-hieu.js'
 import { traQuanHe, mangLuoi, BANG_QH, canh } from './quan-he.js'
 export { hocCau }
 
@@ -210,6 +211,7 @@ async function goiTM(duong, du) {
 function taiCauDung(c) {
   const p2 = phanTich(c, (t) => kho.biet(t))
   if (!['chua_hieu', 'thieu_dau', 'rong', 'day', 'ten_khac'].includes(p2.kieu)) return true
+  if (traQuanHe(kho, c) || traHoSo(kho, c)) return true
   if (p2.kieu !== 'chua_hieu') return false
   const kh = hoiKhung(kho, c)
   return !!kh && (!kh.chua_biet || !!kh.hieu)
@@ -218,7 +220,7 @@ function taiCauDung(c) {
 // AI nghe đúng (bộ não trả lời được) thì nhớ cách nói đó (dy:, tu 'tai_ai') để TAI NƠ-RON học, lần sau hiểu luôn không cần mạng.
 const batTaiAI = () => kho.cauHinh('tai_ai', true)
 async function thuTai(cau) {
-  if (!batTaiAI() || dangThi) return null
+  if (!batTaiAI() || dangThi || dangThuHieu) return null
   const d = await goiTM('/tai', { cau })
   const c = taiHopLe(cau, d && d.cau)
   if (!c) return null
@@ -227,6 +229,7 @@ async function thuTai(cau) {
   const traLoiDuoc = sau.tt && !['chua_biet', 'chua_hieu'].includes(sau.tt) && !sau.chua_biet
   if (traLoiDuoc && !laKhach(kho) && !kho.lay('ts:' + boDau(cau))) {
     kho.dat('dy:' + boDau(cau), { noi: cau, cau: c, luc: Date.now(), tu: 'tai_ai' }, 'tai AI dạy tai nơ-ron', `“${cau}” = “${c}”`, 'nova')
+    if (!khongDau(cau)) hocKhuon(cau, c, 'nova')
     setTimeout(hocTai, 1500)
   }
   return { ...sau, chu: `(Tai AI nghe là: “${c}”)\n` + sau.chu, tn: { goc: cau, cau: c, tu: 'ai', nho: traLoiDuoc } }
@@ -701,6 +704,60 @@ async function themDau(cau) {
     ly_do: ['Mình tự thêm dấu cho câu không dấu. Bấm Đúng thì mình nhớ, lần sau gõ y vậy là hiểu luôn.'] }
 }
 
+// ---------- tự học cách hiểu câu hỏi (hoc-hieu.js, chủ 23/12) – chạy SAU mọi cách hiểu cũ ----------
+const HONG_RE = /^(?:\(Hiểu là[^\n]*\n)?(?:Mình chưa hiểu|Mình chưa biết|Bạn gõ có dấu|Thành thật mà nói|Thì mình chưa biết)/
+const traLoiDuoc = (r) => !!r && !r.doan && r.tt !== 'chua_biet' && r.tt !== 'chua_hieu' && !r.chua_biet && !HONG_RE.test(String(r.chu || ''))
+// Thử một cách hiểu (im lặng: không gửi thầy, không ghi mạch).
+let dangThuHieu = false
+async function thuHieu(c) {
+  const im = imLang, dm = dangMach, dt = dangThuHieu
+  imLang = true; dangMach = true; dangThuHieu = true
+  try { return await API.gui0(c) } catch (e) { return null } finally { imLang = im; dangMach = dm; dangThuHieu = dt }
+}
+// Liên tưởng chữ → mẫu đã học ('lt:'): Map chữ → Map(mẫu → số lần).
+function docLt() { const m = new Map(); for (const x of kho.tatCa('lt:')) if (x) m.set(x.w, new Map(Object.entries(x.y || {}))); return m }
+// Một câu vừa được hiểu đúng (chủ bấm Đúng / tai AI nghe ra câu trả lời được): rút khuôn + học liên tưởng chữ lạ.
+function hocKhuon(goc, cau, ai = 'chu') {
+  if (laKhach(kho) || !goc || !cau) return null
+  const kh = rutKhuon(goc, cau, (t) => kho.biet(t))
+  if (!kh) return null
+  const k = 'kh:' + kh.khoa
+  if (!kho.lay(k)) kho.dat(k, { noi: kh.noi, y: kh.y, loai: 'tu_hoc', tu: 'tu_hoc', luc: kho.gio() }, 'tự học cách hỏi', `“${kh.noi}” = “${kh.y}”`, ai)
+  for (const w of chuLa(kh)) {
+    const cu = kho.lay('lt:' + w) || { w, y: {} }
+    const yy = { ...cu.y }; const mau = kh.y.replace(/\{Y\}/g, '{X}')
+    yy[mau] = (yy[mau] || 0) + 1
+    kho.dat('lt:' + w, { w, y: yy }, 'liên tưởng chữ', `“${w}” → “${mau}”`, ai)
+  }
+  return kh
+}
+// Cách hiểu mới cho câu mà mọi cách cũ chưa hiểu. chac: chỉ khuôn đã học (khớp đúng); không thì thêm khuôn gần + đoán quan hệ.
+async function hieuMoi(cau, chac) {
+  if (khongDau(cau) || dangThi || dangMach) return null
+  const biet = (t) => kho.biet(t), dsKh = kho.tatCa('kh:').filter(Boolean)
+  // 1. Khuôn đã học khớp đúng (cả khuôn thầy dạy mà thuKhuon cũ bỏ qua vì đích là kiểu hỏi mới).
+  for (const c of apKhuon(dsKh, cau, biet).slice(0, 3)) {
+    const r = await thuHieu(c)
+    if (traLoiDuoc(r)) return { ...r, chu: `(Hiểu là: “${c}”)\n` + r.chu, ly_do: [...(r.ly_do || []), 'Mình hiểu theo một cách hỏi đã học.'] }
+  }
+  if (chac) return null
+  // 2. Khuôn gần (cùng cụm ý) và 3. đoán quan hệ từ chữ lạ: chỉ đưa cách hiểu TRẢ LỜI ĐƯỢC, hỏi lại trước khi nhớ.
+  const ds = [], ly = []
+  for (const g of khuonGan(dsKh, cau, biet)) {
+    if (ds.length >= 2) break
+    if (traLoiDuoc(await thuHieu(g.cau))) { ds.push(g.cau); ly.push(`Giống cách hỏi “${g.kh.noi}” khoảng ${Math.round(g.diem * 100)}%.`) }
+  }
+  let tries = 0
+  for (const g of doanQuanHe(cau, biet, docLt())) {
+    if (ds.length >= 3 || tries++ >= 4) break
+    if (ds.includes(g.cau)) continue
+    if (traLoiDuoc(await thuHieu(g.cau))) { ds.push(g.cau); ly.push(`Chữ “${g.chu.join(', ')}” hay đi với kiểu hỏi “${g.y.replace('{X}', '…')}”.`) }
+  }
+  if (!ds.length) return null
+  return { chu: ds.length > 1 ? 'Ý bạn là câu nào?' : `Ý bạn là: “${ds[0]}”?`, doan: { goc: cau, cau: ds[0], ds, cach: 'hieu' },
+    ly_do: [...ly, 'Bấm chọn thì mình nhớ cách hỏi này cho mọi con vật / đồ vật, lần sau hiểu luôn.'] }
+}
+
 // ---------- trực giác (truc-giac.js, chủ 23/12) ----------
 let ts = new TrongSo(), tsHen = null
 function luuTsSau() { if (!ts.doi) return; clearTimeout(tsHen); tsHen = setTimeout(() => { ts.doi = false; luuTrongSo(ts.xuat()) }, 1500) }
@@ -814,7 +871,11 @@ export const API = {
     try { ra = await API.gui0(cau) } finally { imLang = false }
     // Đã hiểu câu (có "(Hiểu là …)") mà chỉ chưa biết đáp thì không so chữ đoán câu khác (chủ 23/12: "con meo co duoi khong").
     const hong = !ra.doan && !(/^\(Hiểu là/.test(String(ra.chu || '')) && ra.tt === 'chua_biet') && (ra.tt === 'chua_biet' || /^(?:\(Hiểu là[^\n]*\n)?(?:Mình chưa hiểu|Mình chưa biết|Bạn gõ có dấu)/.test(String(ra.chu || '')))
+    // Đã "hiểu là" một câu khác (sửa chữ) mà chưa biết đáp: cách mới thử thêm, tìm ra cách hiểu trả lời được thì hỏi lại.
+    if (!hong && ra.tt === 'chua_biet' && /^\(Hiểu là/.test(String(ra.chu || '')) && !ra.doan) { const m = await hieuMoi(cau, false); if (m) return m }
     if (!hong) return ra
+    // Cách mới (chắc): khuôn đã học khớp đúng.
+    { const m = await hieuMoi(cau, true); if (m) return m }
     let sk = soKho(kho, cau)
     // Chỉ sửa chữ gõ sai: mọi chữ bị đổi đều là chữ có nghĩa trong từ điển ("nơi" → "nồi", "ta" → "tạ") thì không phải gõ sai.
     if (sk && sk.cau !== cau) {
@@ -829,10 +890,14 @@ export const API = {
         if (!hong2) return { ...sau, chu: (/^\(Hiểu là/.test(sau.chu) ? '' : `(Hiểu là: “${sk.cau}”)\n`) + sau.chu }
       } else {
         SO_CHO.add(cau)
+        // Cách mới đoán ra câu trả lời được thì đưa lên trước, vẫn giữ các câu so chữ (cách cũ).
+        const m = await hieuMoi(cau, false)
+        if (m) { const ds = [...new Set([...m.doan.ds, ...sk.ds])].slice(0, 4); return { ...m, chu: 'Ý bạn là câu nào?', doan: { ...m.doan, ds } } }
         return { chu: sk.ds.length > 1 ? 'Ý bạn là câu nào?' : `Ý bạn là: “${sk.ds[0]}”?`, doan: { goc: cau, cau: sk.ds[0], ds: sk.ds, cach: 'so' },
           ly_do: [`Mình so chữ với kho: giống khoảng ${Math.round(sk.diem * 100)}% (dưới 80% nên hỏi lại). Bấm chọn thì lần sau gõ y vậy mình hiểu luôn.`] }
       }
     }
+    { const m = await hieuMoi(cau, false); if (m) return m }
     return API.gui0(cau)
   },
   async gui0(cau) {
@@ -914,7 +979,11 @@ export const API = {
   async xacNhanY(goc, cau) {
     kho.dat('dy:' + boDau(goc), { noi: goc, cau, luc: Date.now() }, 'đoán ý', `“${goc}” = “${cau}”`, 'chu')
     // Câu không dấu đã thêm dấu: đi đủ đường như câu gõ có dấu (phép tính, trò chuyện, dạy…).
-    const ra = khongDau(goc) || SO_CHO.has(goc) ? await API.gui0(cau) : await hieuCau(cau, false)
+    let ra = khongDau(goc) || SO_CHO.has(goc) ? await API.gui0(cau) : await hieuCau(cau, false)
+    if (!traLoiDuoc(ra)) { const r2 = await API.gui0(cau); if (traLoiDuoc(r2)) ra = r2 }
+    // Tự học: rút khuôn từ cặp chủ vừa xác nhận ("chuột sợ con gì" = "con gì ăn chuột" → "{X} sợ con gì").
+    const kh = !khongDau(goc) && hocKhuon(goc, cau, 'chu')
+    if (kh) ra = { ...ra, ly_do: [...(ra.ly_do || []), `Mình đã học cách hỏi “${kh.noi}” = “${kh.y}”, dùng được cho mọi vật.`] }
     await kho.choLuu()
     return ra
   },
@@ -922,6 +991,7 @@ export const API = {
   // bấm ✗ Sai → ghi ts: (tai không dùng cách nghe đó nữa, thành câu mẫu "không phải câu hỏi") rồi hiểu lại câu không có tai.
   async tnDung(goc, cau) {
     kho.dat('dy:' + boDau(goc), { noi: goc, cau, luc: Date.now(), tu: 'tai' }, 'tai nơ-ron nghe đúng', `“${goc}” = “${cau}”`, 'chu')
+    if (!khongDau(goc)) hocKhuon(goc, cau, 'chu')
     await kho.choLuu(); setTimeout(hocTai, 500)
     return { ok: true }
   },

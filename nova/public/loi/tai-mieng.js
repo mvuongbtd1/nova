@@ -5,7 +5,7 @@
 // • Miệng: câu trả lời của NOVA → AI nói lại cho tự nhiên. Chỉ nhận khi giữ đúng có / không, đúng mức chắc chắn
 //   và không có chữ nội dung nào mới (chỉ thêm được từ đệm). Không đạt thì dùng lời gốc của NOVA.
 // Tệp này chỉ có hàm kiểm tra (không gọi mạng), dùng chung cho điện thoại và bài thử.
-import { MAU_DICH, RAO, CHAC, LOAI_DAP } from './cach-noi.js'
+import { MAU_DICH_HET as MAU_DICH, RAO, CHAC, LOAI_DAP } from './cach-noi.js'
 import { chuan } from './ngon-ngu.js'
 
 const tach = (s) => chuan(s).toLowerCase().replace(/[^\p{L}\p{N}\s-]/gu, ' ').split(/\s+/).filter(Boolean)

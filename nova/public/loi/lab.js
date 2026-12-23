@@ -13,7 +13,7 @@ import { hocBai, baoCaoHoc, cauHoiChoThay, cauChuaHieuChoThay, daGuiChuaHieu, ch
 import { ghiCauChuaBiet } from './to-mo.js'
 import { doanYA, chonTheoNghia, boDau, giongChu } from './doan-y.js'
 import { tinhToan } from './tinh-toan.js'
-import { apKhuon, noiDap, dungMach, LOAI_DAP } from './cach-noi.js'
+import { apKhuon, noiDap, dungMach, LOAI_DAP, khuonHoiHopLe } from './cach-noi.js'
 import { taiHopLe, miengHopLe } from './tai-mieng.js'
 import { locGiaoAn, tachDong, yeuCauSoan } from './huan-luyen.js'
 import { TaiNoRon } from './tai-no-ron.js'
@@ -23,6 +23,7 @@ import { giaiDeBai, docDongNghia, apDongNghia, hocCau, gomCau } from './dong-co.
 import { traTuTrong, noiTuDien } from './tu-dien.js'
 import { traQuanHe, mangLuoi, BANG_QH } from './quan-he.js'
 import { TrongSo, kichHoat, doanChoCau } from './truc-giac.js'
+import { rutKhuon, chuLa, khuonGan, doanQuanHe } from './hoc-hieu.js'
 import { tachSoDo } from './ho-so.js'
 import { khongDau, themDauVoi, themDauTen, soKho, chuanKho, suaChuHoi, bienTheKhung } from './them-dau.js'
 import { giaiLoiVan } from './toan-loi-van.js'
@@ -870,6 +871,20 @@ export const BAI = [
       const d1 = doanChoCau(kT, ts, 'linh miêu ăn gì?', tachSoDo); ok(d1 && /đoán linh miêu ăn thịt/.test(d1.chu) && d1.tt === 'gia_thuyet', 'đoán theo hàng xóm: ' + d1?.chu)
       const d2 = doanChoCau(kT, ts, 'linh miêu có đuôi không?', tachSoDo); ok(d2 && /đoán có/.test(d2.chu), 'đoán có / không: ' + d2?.chu)
       ok(!doanChoCau(kT, ts, 'bò có cánh không?', tachSoDo), 'không đủ hàng xóm thì không đoán') }
+    // Tự học cách hiểu câu hỏi (chủ 23/12): rút khuôn, khuôn gần, đoán quan hệ từ chữ lạ, mẫu đích mới cho thầy.
+    { const bt = (t) => ['chuột', 'ếch', 'mèo', 'chó', 'lạc đà', 'bão', 'hậu quả'].includes(t)
+      const kh = rutKhuon('chuột sợ con gì?', 'Con gì ăn chuột?', bt)
+      ok(kh && kh.noi === '{X} sợ con gì' && kh.y === 'con gì ăn {X}' && chuLa(kh).includes('sợ'), 'rút khuôn: ' + JSON.stringify(kh))
+      ok(apKhuon([kh], 'ếch sợ con gì vậy?', bt)[0] === 'Con gì ăn ếch?', 'khuôn tự học dùng cho vật khác')
+      ok(!rutKhuon('mèo ăn gì?', 'Mèo ăn gì?', bt) && !rutKhuon('chuột sợ con gì?', 'Bão là gì?', bt), 'không rút khuôn rỗng / không cùng vật')
+      const kg = khuonGan([{ noi: '{X} thích ăn món gì', y: '{X} ăn gì' }], 'mèo thích ăn những món gì', bt)
+      ok(kg[0]?.cau === 'Mèo ăn gì?', 'khuôn gần: ' + JSON.stringify(kg[0]))
+      const dq = doanQuanHe('lạc đà trú chỗ nào', bt, new Map())
+      ok(dq[0]?.cau === 'Lạc đà ở đâu?', 'đoán quan hệ từ chữ lạ: ' + dq.map((x) => x.cau).join(' | '))
+      ok(doanQuanHe('bão gây hậu quả gì', bt, new Map())[0]?.cau === 'Bão gây ra gì?', 'vật đầu câu, tên khác coi như chữ')
+      const hoc = new Map([['khiếp', new Map([['con gì ăn {X}', 2]])]])
+      ok(doanQuanHe('chó khiếp con gì', bt, hoc)[0]?.cau === 'Con gì ăn chó?', 'liên tưởng chữ đã học')
+      ok(khuonHoiHopLe('{X} sợ con gì', 'con gì ăn {X}')?.loai === 'bi_an' && khuonHoiHopLe('{X} với {Y} dính dáng gì', '{X} và {Y} liên quan thế nào'), 'mẫu đích mới cho thầy') }
     ok(suaChuHoi('hổ may chân') === 'hổ mấy chân' && suaChuHoi('hổ có may chân') === 'hổ có mấy chân' && !suaChuHoi('Hôm nay trời đẹp'), 'sửa chữ hỏi sót dấu')
     { const kA = moi(); daySo(kA, ['Hổ là thú.', 'Hổ có lông.'])
       ok(bienTheKhung(kA, 'ho may chan').includes('Hổ mấy chân') && bienTheKhung(kA, 'con ho co long khong').includes('Con hổ có lông không'), 'khung hỏi không dấu: ' + bienTheKhung(kA, 'ho may chan').join(' | ')) }
