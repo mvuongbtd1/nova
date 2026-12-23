@@ -37,10 +37,14 @@ export const BANG_QH = {
   'làm bằng':    { nghich: 'dùng làm', xuoi: '{a} làm bằng {b}', nguoc: '{b} dùng làm {a}' },
   'chất liệu':   { nghich: 'dùng làm', xuoi: '{a} làm bằng {b}', nguoc: '{b} dùng làm {a}' },
   'màu':         { xuoi: '{a} màu {b}', nguoc: '{a} màu {b}' },
+  'cần':         { nghich: 'cần cho', xuoi: '{a} cần {b}', nguoc: '{b} cần cho {a}' },
+  'cung cấp':    { nghich: 'lấy từ', xuoi: '{a} cung cấp {b}', nguoc: '{b} lấy từ {a}' },
   'có':          { ke_thua: true, xuoi: '{a} có {b}', nguoc: '{b} có ở {a}' },
 }
 // Động từ ăn / bắt / săn đứng sau "có" ("Mèo có bắt chuột", "Bò có ăn cỏ") → quan hệ ăn – bị ăn.
 const DT_AN = /^(?:biết |hay |thường )?(ăn|bắt|săn|vồ|rỉa|mổ|gặm|hút máu)\s+(.+)$/
+// "Lúa có cần nước", "Mưa có cung cấp nước" → quan hệ cần / cung cấp tới nút "nước" (nối được mưa – lúa).
+const DT_DONG = /^(cần|cung cấp)\s+(.+)$/
 export function tinhChat(qh) { return BANG_QH[qh] || {} }
 const noi = (D, qh, a, b, chieu = 'xuoi') => {
   const m = tinhChat(qh)[chieu] || `{a} ${qh} {b}`
@@ -54,6 +58,8 @@ export function canh(D, k) {
     if (!dung(p) || p.dk?.length || p.loai === 'quy_luat') continue
     const m = String(ten(D, p.dt)).match(DT_AN)
     if (p.qh === 'có' && m && D.biet(m[2])) { ra.push({ qh: 'ăn', toi: khoa(D, m[2]), chieu: 'xuoi', p, cau: `${ten(D, k)} ${m[1]} ${m[2]}` }); continue }
+    const md = p.qh === 'có' && String(ten(D, p.dt)).match(DT_DONG)
+    if (md && D.biet(md[2])) { ra.push({ qh: md[1], toi: khoa(D, md[2]), chieu: 'xuoi', p, cau: `${ten(D, k)} ${md[1]} ${md[2]}` }); continue }
     ra.push({ qh: p.qh, toi: p.dt, chieu: 'xuoi', p, cau: noi(D, p.qh, k, p.dt, 'xuoi') })
   }
   for (const p of D.toi(k)) {
@@ -62,6 +68,7 @@ export function canh(D, k) {
   }
   // "X có ăn/bắt <k>": cạnh ngược của quan hệ ăn (đây là cạnh tới một nút tên ghép, không nằm trong D.toi(k)).
   for (const p of anCua(D, k)) ra.push({ qh: 'ăn', toi: p.ct, chieu: 'nguoc', p, cau: `${ten(D, p.ct)} ${p.dong} ${ten(D, k)}` })
+  for (const dg of ['cần', 'cung cấp']) for (const p of D.toi(khoa(D, `${dg} ${String(ten(D, k)).toLowerCase()}`))) if (p.qh === 'có' && dung(p) && !p.dk?.length) ra.push({ qh: dg, toi: p.ct, chieu: 'nguoc', p, cau: `${ten(D, p.ct)} ${dg} ${ten(D, k)}` })
   return ra
 }
 // Những điều "X có <động từ ăn> k" và "Thức ăn của X là k".
@@ -167,7 +174,8 @@ function duongNoi(D, a, b, sau = 3) {
           return ds
         }
         // Không đi xuyên qua nút quá chung (mọi thứ đều nối qua "động vật", "Việt Nam" → đường vô nghĩa).
-        if (!NUT_CHUNG.test(String(ten(D, e.toi)).toLowerCase())) moi.push(e.toi)
+        // ("nước" qua "cần / cung cấp" thì đi được: mưa cung cấp nước, lúa cần nước.)
+        if (!NUT_CHUNG.test(String(ten(D, e.toi)).toLowerCase()) || ['cần', 'cung cấp', 'ăn'].includes(e.qh)) moi.push(e.toi)
       }
     }
     tang = moi.slice(0, 400)

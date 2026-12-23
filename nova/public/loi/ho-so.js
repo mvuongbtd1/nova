@@ -19,7 +19,7 @@ const ten = (D, k) => (D.ten ? D.ten(k) : D.lay('kn:' + k)?.ten) || k
 export const COT = {
   loai: 'Là', ho: 'Họ', mau: 'Màu', vi: 'Vị', mui: 'Mùi', hinh: 'Hình dạng', so: 'Số lượng', bo_phan: 'Có', tap_tinh: 'Biết / tập tính',
   noi_song: 'Sống ở / ở', thuc_an: 'Ăn', cong_dung: 'Dùng để', chat_lieu: 'Làm bằng', gay_ra: 'Gây ra', giong: 'Giống',
-  mua: 'Mùa', tieng_keu: 'Tiếng kêu', khoi_luong: 'Khối lượng', chieu_dai: 'Chiều dài', chieu_cao: 'Chiều cao', tuoi_tho: 'Tuổi thọ', toc_do: 'Tốc độ', khac: 'Khác',
+  mua: 'Mùa', tieng_keu: 'Tiếng kêu', nhu_cau: 'Cần', cung_cap: 'Cung cấp', khoi_luong: 'Khối lượng', chieu_dai: 'Chiều dài', chieu_cao: 'Chiều cao', tuoi_tho: 'Tuổi thọ', toc_do: 'Tốc độ', khac: 'Khác',
 }
 const QH_COT = { 'họ': 'ho', 'màu': 'mau', 'ở': 'noi_song', 'dùng để': 'cong_dung', 'thức ăn': 'thuc_an', 'làm bằng': 'chat_lieu', 'làm từ': 'chat_lieu',
   'gây ra': 'gay_ra', 'giống': 'giong', 'khối lượng': 'khoi_luong', 'cân nặng': 'khoi_luong', 'chiều dài': 'chieu_dai', 'chiều cao': 'chieu_cao',
@@ -38,6 +38,8 @@ export function cotCua(p) {
   if (QH_COT[qh]) return [{ cot: QH_COT[qh], gt: dt }]
   if (qh === 'có') {
     let m
+    if ((m = dt.match(/^cần (.+)$/))) return [{ cot: 'nhu_cau', gt: m[1] }]
+    if ((m = dt.match(/^cung cấp (.+)$/))) return [{ cot: 'cung_cap', gt: m[1] }]
     if ((m = dt.match(/^thuộc (?:họ|loài họ) (.+)$/))) return [{ cot: 'ho', gt: m[1].replace(/^họ\s+/, '') }]
     if ((m = dt.match(/^vị (.+)$/))) return [{ cot: 'vi', gt: m[1] }]
     if ((m = dt.match(/^mùi (.+)$/))) return [{ cot: 'mui', gt: m[1] }]

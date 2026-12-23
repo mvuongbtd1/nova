@@ -319,5 +319,5 @@ export class Kho {
 
 // Quan hệ cho phép nhiều giá trị (không coi khác đối tượng là mâu thuẫn).
 export const QH_NHIEU = new Set(['là', 'là một', 'có', 'ở', 'gây ra', 'trước', 'sau', 'lớn hơn', 'nhỏ hơn', 'giống',
-  'trái với', 'dùng để', 'có bộ phận'])
+  'trái với', 'dùng để', 'có bộ phận', 'thức ăn', 'màu', 'chất liệu', 'làm bằng', 'làm từ'])
 export { kyVong }
