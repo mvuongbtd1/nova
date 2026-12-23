@@ -33,6 +33,13 @@ export function chuanHoi(cau) {
   s = s.replace(/^(.+?)\s+(?!có\s)(mấy\s+\p{L}+)$/iu, (m, a, b) => /\s(?:có|là|ở)$/i.test(a) ? m : `${a} có ${b}`)
   // Sống dưới nước (chủ 22/12): "sống dưới nước", "sống trong nước", "ở trong nước" → "ở dưới nước".
   s = s.replace(/(^|\s)(?:sống|ở|bơi)\s+(?:ở\s+)?(?:dưới|trong)\s+nước(?=\s|$)/gi, '$1ở dưới nước')
+  // Kiến thức đợt 2 (chủ 23/12): nơi làm việc, chất liệu, công cụ, đặc sản, họ hàng ("em gái của bố gọi là gì").
+  s = s.replace(/^(.+?)\s+làm\s+việc\s+(?:ở\s+)?(?:đâu|chỗ nào|nơi nào)$/i, 'nơi làm việc của $1 là gì')
+    .replace(/^(?!(?:cái|thứ|đồ|vật)\s+(?:gì|nào)\s)(.+?)\s+(?:được\s+)?làm\s+(?:bằng|từ)\s+(?:chất\s+liệu\s+)?(?:gì|cái gì|chất gì)$/i, 'chất liệu của $1 là gì')
+    .replace(/^(.+?)\s+(?:dùng|cần)\s+(?:công\s+cụ|dụng\s+cụ|đồ\s+nghề)\s+gì$/i, 'công cụ của $1 là gì')
+    .replace(/^(.+?)\s+(?:làm\s+(?:nghề|công\s+việc)\s+gì|làm\s+gì)$/i, (m, a) => /^(?:con|cái|chiếc)\s|dùng để$/i.test(a) ? m : `công việc của ${a} là gì`)
+    .replace(/^(.+?)\s+có\s+(?:món\s+)?đặc\s+sản\s+gì$/i, 'đặc sản của $1 là gì')
+    .replace(/^((?:anh|chị|em)\s+(?:trai|gái)\s+của\s+(?:bố|mẹ|ba|má))\s+(?:gọi\s+là|là)\s+(?:gì|ai)$/i, '$1 là gì')
   s = s.replace(/^(.+?)\s+(?:sống|mọc|nằm)\s+ở\s+đâu$/i, '$1 ở đâu')
   s = s.replace(/^(.+?)\s+có\s+(?:sống\s+|nằm\s+)?ở\s+(.+?)\s+(không|hông|ko)$/i, '$1 ở $2 không')
   // Chữ đệm "nó", "mà" (chủ 23/12): "bò nó có ăn cỏ hông" → "bò có ăn cỏ hông", "con gì mà có vây" → "con gì có vây".

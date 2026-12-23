@@ -2,7 +2,7 @@
 // Mỗi câu thầy dạy đã được HAI AI đồng ý (AI soạn + AI chấm) → ghi là hai nguồn độc lập 'thay:gpt' và 'thay:gemma'
 // (mỗi nguồn bằng chứng 2 → c = 0,8, hai nguồn → "đã xác minh").
 // Chế độ "Đang huấn luyện" (mặc định bật): thầy nói khác điều đã biết thì theo thầy. Tắt: theo điều chủ dạy.
-import { phanTich } from './ngon-ngu.js'
+import { phanTich, khoa } from './ngon-ngu.js'
 import { boDau } from './doan-y.js'
 import { hocCau } from './hoc.js'
 import { chuanKhuon, khuonHoiHopLe, khuonDapHopLe } from './cach-noi.js'
@@ -63,6 +63,20 @@ export function hocBai(kho, bai, huanLuyen = kho.cauHinh('huan_luyen', true)) {
     // Thầy rút lại câu sai đã dạy (bai.bo, chủ 23/12: "vòng hoa là hoa"): bác bỏ điều đó nếu chỉ thầy / từ điển dạy, chủ dạy thì giữ.
     for (const c of bai.bo || []) {
       const pt = phanTich(c, (t) => kho.biet(t))
+      // Rút lại câu tên khác ("Thành phố Đà Nẵng còn gọi là Hội An."): tách lại hai khái niệm.
+      if (pt.kieu === 'ten_khac') {
+        const ph = khoa(pt.phu), m = ph.match(/^(?:con|cái|chiếc|quả|trái|quyển|cuốn|tờ|tấm|bức) (.+)$/)
+        // "Quả dứa còn gọi là quả thơm": máy cũ đã gộp chữ "thơm" → tách "thơm", giữ tên đầy đủ "quả thơm".
+        if (m && !/\s/.test(m[1])) {
+          const dich = kho.khoaCua(pt.chinh)
+          if (kho.lay('bd:' + m[1]) && kho.khoaCua(m[1]) === dich) { kho.tachTen(m[1], { ai: 'thay' }); kq.bo = (kq.bo || 0) + 1 }
+          if (!kho.lay('bd:' + ph) && kho.biet(pt.chinh)) kho.dat('bd:' + ph, { k: ph, ve: kho.khoaCua(pt.chinh) }, 'tên khác', pt.phu + ' → ' + pt.chinh, 'thay')
+          continue
+        }
+        // Tên khác đó đang trỏ đâu cũng tách (chuỗi cũ có thể đã lệch: đường qua tâm → đường kính → đường cát).
+        if (kho.lay('bd:' + ph)) { kho.tachTen(ph, { ai: 'thay' }); kq.bo = (kq.bo || 0) + 1 }
+        continue
+      }
       if (pt.kieu !== 'day' || !kho.biet(pt.ve.ct)) continue
       const kc = kho.khoaCua(pt.ve.ct), kd = kho.khoaCua(pt.ve.dt)
       for (const p of kho.cua(kc)) {

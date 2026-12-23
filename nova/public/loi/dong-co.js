@@ -84,6 +84,7 @@ function dayChu(pt) {
   if (pt.kieu === 'ten_khac') {
     const r = hocCau(kho, pt, nguon)
     if (r.ket === 'da_biet') return { chu: 'Mình đã biết hai tên này là một.' }
+    if (r.ket === 'mo_ho') return { chu: `Mình không gộp “${pt.phu}” với “${pt.chinh}”: “${pt.phu}” ngắn quá, còn chỉ nhiều thứ khác.`, ly_do: ['Tên khác phải chỉ đúng một thứ. Ví dụ “quả chanh còn gọi là chanh” được, “anh trai còn gọi là anh” thì không (còn có nước Anh, anh họ…).'] }
     const T = tenFn(kho)
     const chu = r.ket === 'gop' ? `Đã gộp: “${T(r.phu)}” là tên khác của “${T(r.chinh)}”. Mọi điều mình biết về hai tên giờ là một.` : `Đã nhớ: “${pt.phu}” là tên khác của “${T(r.chinh)}”.`
     return { chu, hoanTac: kho.nk.at(-1).nhom }
@@ -810,6 +811,8 @@ export const API = {
       kho.datCauHinh('vai', opts.chu ? 'chu' : 'khach')
     } else if (opts.chu && laKhach(kho)) kho.datCauHinh('vai', 'chu')
     napGoi(kho)
+    // Tách tên khác đã lỡ gộp nhầm (anh trai / nước Anh, thơm / dứa, từ “…”, chủ 23/12).
+    if (kho.suaTenKhac()) await kho.choLuu()
     donHoiNham(kho)
     await kho.choLuu()
     saoLuuNgay(kho)

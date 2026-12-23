@@ -759,6 +759,30 @@ export const BAI = [
     ok(dnS === 'rành=biết,thạo=biết,xe hơi=ô tô,xe con=ô tô,heo=lợn,xe lửa=tàu hỏa', 'đọc từ đồng nghĩa: ' + dnS)
     ok(dn.ten.length === 1 && dn.ten[0] === 'Tàu hỏa còn gọi là xe lửa.', 'hai tên đã biết → câu gộp tên')
     ok(dn.bo.length === 2, 'bỏ tiêu đề và từ nhiều nghĩa')
+    // Tên cụt một chữ (chủ 23/12: "anh trai còn gọi là anh" gộp nước Anh vào anh trai).
+    { const kc = new Kho(); kc.day({ ct: 'Anh', qh: 'là', dt: 'quốc gia', ctDau: true }, { k: 'thay', cau: 'Anh là quốc gia.' })
+      kc.day({ ct: 'Anh trai', qh: 'là', dt: 'người con trai', ctDau: true }, { k: 'thay', cau: 'Anh trai là người con trai.' })
+      ok(kc.tenKhac('anh trai', 'anh').ket === 'mo_ho' && kc.khoaCua('anh') === 'anh', 'không nhận tên cụt một chữ')
+      ok(kc.tenKhac('quả chanh', 'chanh').ket !== 'mo_ho' && kc.tenKhac('thiên văn học', 'thiên văn').ket !== 'mo_ho', 'tên bỏ chữ loại / tên hai chữ vẫn nhận')
+      // Máy đã lỡ gộp: tách lại, điều nói bằng tên đầy đủ ở lại.
+      const kg = new Kho(); kg.day({ ct: 'Anh trai', qh: 'là', dt: 'người con trai', ctDau: true }, { k: 'thay', cau: 'Anh trai là người con trai.' })
+      kg.day({ ct: 'em gái', qh: 'nhỏ hơn', dt: 'anh trai' }, { k: 'thay', cau: 'Em gái nhỏ hơn anh trai.' })
+      kg.dat('bd:anh', { k: 'anh', ve: 'anh trai' }, 'thử', '', 'chu')
+      kg.day({ ct: 'Anh', qh: 'là', dt: 'quốc gia', ctDau: true }, { k: 'thay', cau: 'Anh là quốc gia.' })
+      ok(kg.suaTenKhac() === 1 && kg.cua('anh').some((p) => p.dt === 'quốc gia') && kg.cua('anh trai').every((p) => p.dt !== 'quốc gia') && kg.toi('anh trai').length === 1, 'tách tên cụt đã gộp')
+      const kq = new Kho(); kq.day({ ct: 'Dứa', qh: 'là', dt: 'trái cây', ctDau: true }, { k: 'thay', cau: 'Dứa là trái cây.' }); kq.day({ ct: 'Hoa nhài', qh: 'có', dt: 'thơm', ctDau: true }, { k: 'thay', cau: 'Hoa nhài có mùi thơm.' })
+      ok(kq.tenKhac('dứa', 'trái thơm').ket === 'ten_khac' && kq.khoaCua('trái thơm') === 'dứa' && kq.khoaCua('thơm') === 'thơm', 'tên khác một chữ giữ chữ loại (trái thơm ≠ thơm)')
+      ok(kq.tenKhac('từ “nhờ vào”', 'do').ket === 'mo_ho' && kq.tenKhac('Năm 2044, đảo X', 'Côn Sơn').ket === 'mo_ho', 'không gộp tên có ngoặc kép / dấu phẩy')
+      const kb = new Kho(); kb.day({ ct: 'Sao Thủy', qh: 'là', dt: 'hành tinh', ctDau: true }, { k: 'thay', cau: 'Sao Thủy là hành tinh.' })
+      kb.day({ ct: 'Thủy tinh', qh: 'dễ', dt: 'vỡ', ctDau: true }, { k: 'thay', cau: 'Thủy tinh dễ vỡ.' }); kb.tenKhac('Sao Thủy', 'thủy tinh')
+      const rb = hocBai(kb, { seq: 1, cau: [], bo: ['Sao Thủy còn gọi là thủy tinh.'] }, true)
+      ok(rb.bo === 1 && kb.khoaCua('thủy tinh') === 'thủy tinh' && kb.cua('thủy tinh').length === 1 && kb.cua('sao thủy').length === 1, 'thầy rút lại câu tên khác → tách lại')
+      { const kd = new Kho(); kd.day({ ct: 'Dứa', qh: 'có', dt: 'gai', ctDau: true }, { k: 'thay', cau: 'Dứa có gai.' }); kd.day({ ct: 'Quả dừa', qh: 'có', dt: 'nước', ctDau: true }, { k: 'thay', cau: 'Quả dừa có nước.' })
+        ok(chuanKho(kd, 'quả dứa có gai không?')?.cau !== 'quả dừa có gai không?', 'giữ “quả dứa” gõ đúng dấu, không đổi thành “quả dừa”') }
+      const kt = new Kho(); kt.day({ ct: 'Chai', qh: 'chất liệu', dt: 'thủy tinh' }, { k: 'thay', cau: 'Chất liệu của Chai là thủy tinh.' })
+      kt.day({ ct: 'chai', qh: 'màu', dt: 'xanh' }, { k: 'thay', cau: 'Màu của chai là xanh.' })
+      kt.day({ ct: 'Huế', qh: 'ở', dt: 'miền Trung' }, { k: 'thay', cau: 'Huế ở miền Trung.' }); kt.day({ ct: 'huế', qh: 'có', dt: 'sông Hương' }, { k: 'thay', cau: 'x' })
+      ok(kt.ten('chai') === 'chai' && kt.ten('huế') === 'Huế', 'tên lỡ viết hoa giữa câu đổi về thường, tên nơi giữ hoa: ' + kt.ten('chai') + ' ' + kt.ten('huế')) }
     // Nạp thêm (chủ 23/12): không gộp nhầm từ khác dấu, vế phải biết thì làm chuẩn.
     const bk2 = (t) => ['lợn', 'heo', 'lớn', 'quả dứa', 'quả dừa', 'trái dừa'].includes(t)
     const dn3 = docDongNghia('heo = lợn\nto lớn = lớn\ntrái thơm = quả dứa\ntrái dừa = quả dừa', bk2, bk2)

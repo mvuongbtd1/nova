@@ -23,7 +23,8 @@ export function hopLe(c) {
   const s = sua(c)
   if (s.length < 6 || s.length > 120 || /\?/.test(s) || RAO.test(s)) return null
   const pt = phanTich(s, () => false)
-  if (pt.kieu === 'ten_khac') return DO_DAI(pt.chinh) <= 6 && DO_DAI(pt.phu) <= 6 && khoa(pt.chinh) !== khoa(pt.phu) ? s : null
+  // Bỏ: tên cụt một chữ ("Anh trai còn gọi là anh"), tên có ngoặc kép / dấu phẩy / "Từ …" (từ ngữ pháp, để cho từ đồng nghĩa): làm mất chữ phân biệt, gộp nhầm (nước Anh → anh trai).
+  if (pt.kieu === 'ten_khac') return DO_DAI(pt.chinh) <= 6 && DO_DAI(pt.phu) <= 6 && khoa(pt.chinh) !== khoa(pt.phu) && !(DO_DAI(pt.phu) === 1 && khoa(pt.chinh).startsWith(khoa(pt.phu) + ' ')) && !/["“”,]/.test(pt.chinh + pt.phu) && !/^từ\s/i.test(pt.chinh) ? s : null
   if (pt.kieu !== 'day' || pt.loai === 'phuong_phap') return null
   if (!veHop(pt.ve) || !(pt.dk || []).every(veHop)) return null
   return s

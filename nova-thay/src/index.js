@@ -430,10 +430,11 @@ async function napThang(req, env) {
   const nguon = ['tu_dien'].includes(b.nguon) ? b.nguon : 'tu_dien'
   const chuDe = String(b.chu_de || '').replace(/\s+/g, ' ').trim().slice(0, 100) || 'từ điển'
   const cau = [...new Set((Array.isArray(b.cau) ? b.cau : []).map((c) => String(c || '').replace(/\s+/g, ' ').trim().slice(0, 200)).filter((c) => c.length > 3))].slice(0, NAP_GOI_TOI_DA)
+  // ep: nạp lại cả câu thầy coi là đã biết (vd sửa chữ hoa: "của Chai" → "của chai", cùng mã câu) (chủ 23/12).
   // bo: câu sai đã dạy, rút lại (NOVA bác bỏ nếu chủ không dạy câu đó) (chủ 23/12).
   const bo = [...new Set((Array.isArray(b.bo) ? b.bo : []).map((c) => String(c || '').replace(/\s+/g, ' ').trim().slice(0, 200)).filter((c) => c.length > 3))].slice(0, 200)
   if (!cau.length && !bo.length) return { vao_hang: 0 }
-  await env.KHO.put('thang:' + String(Date.now()).padStart(15, '0') + ':' + String(napDem++ % 1e6).padStart(6, '0'), JSON.stringify({ chu_de: chuDe, nguon, cau, bo }))
+  await env.KHO.put('thang:' + String(Date.now()).padStart(15, '0') + ':' + String(napDem++ % 1e6).padStart(6, '0'), JSON.stringify({ chu_de: chuDe, nguon, cau, bo, ...(b.ep ? { ep: true } : {}) }))
   return { vao_hang: cau.length, bo: bo.length }
 }
 async function xuLyThang(env, tt) {
@@ -444,7 +445,7 @@ async function xuLyThang(env, tt) {
   for (const { name } of keys.slice(0, 20)) {
     const g = await env.KHO.get(name, 'json')
     const moi = [], thay = new Set()
-    for (const c of g?.cau || []) { const s = hopLe(c); if (!s) continue; const m = maCau(s); if (biet.has(m) || thay.has(m)) continue; thay.add(m); moi.push({ cau: s, m }) }
+    for (const c of g?.cau || []) { const s = hopLe(c); if (!s) continue; const m = maCau(s); if ((!g.ep && biet.has(m)) || thay.has(m)) continue; thay.add(m); moi.push({ cau: s, m }) }
     const bo = Array.isArray(g?.bo) ? g.bo : []
     if (moi.length || bo.length) {
       tt.seq++

@@ -7,6 +7,12 @@
 import { W_NGUON, tuBangChung, kyVong } from './chan-tri.js'
 import { khoa, chuan } from './ngon-ngu.js'
 const TU_LOAI = /^(con|cái|chiếc|quả|trái|quyển|cuốn|tờ|tấm|bức) (\S.*)$/
+// Tên cụt (chủ 23/12): tên khác một chữ chỉ là phần ĐẦU của tên chính ("anh trai" → "anh", "xe đạp" → "xe", "cá voi" → "cá")
+// làm mất chữ phân biệt → không nhận làm tên khác. Bỏ chữ loại đầu ("quả chanh" → "chanh") vẫn nhận.
+// Chỉ chặn tên cụt MỘT chữ (anh, chị, xe, cá): "thiên văn" = "thiên văn học" vẫn nhận.
+// Tên không phải tên vật: có ngoặc kép, dấu phẩy, hay là "từ …" (từ ngữ pháp: từ “nhờ vào” = do → để cho từ đồng nghĩa lo).
+export const tenLa = (x) => /["“”,]/.test(String(x || '')) || /^từ\s/i.test(String(x || '').trim())
+export const tenCut = (chinh, phu) => !!chinh && !!phu && chinh !== phu && !/\s/.test(phu) && chinh.startsWith(phu + ' ')
 const LOAI_THEM = ['con', 'cái', 'chiếc']
 export const TU_GHEP = new Set(['con người', 'con trai', 'con gái', 'con cái', 'con số', 'con đường', 'con dấu', 'con cháu', 'con nít', 'con ngươi', 'con rối', 'con lắc', 'con chữ', 'con tim', 'con mồi', 'con giống', 'con nuôi', 'con ruột',
   'cái tôi', 'cái đẹp', 'cái ác', 'cái thiện', 'trái đất', 'trái tim', 'trái cây', 'trái phải', 'quả đất', 'quả tim', 'quả bóng', 'quả cầu', 'quả đấm', 'quả báo', 'tờ báo', 'tấm lòng', 'bức xạ', 'chiếc lá'])
@@ -138,6 +144,9 @@ export class Kho {
     const k = this.khoaCua(ten), cu = this.S.get('kn:' + k)
     const goc = chuan(ten).replace(/^một /i, '')
     if (!cu) this.dat('kn:' + k, { k, ten: goc, tenKhac: [], tuDau: !!dau, viNgu: !!viNgu, tao: this.gio() }, 'tạo khái niệm', ten)
+    // Tên lỡ viết hoa giữa câu ("Chất liệu của Chai…") rồi gặp lại viết thường giữa câu: là danh từ chung, đổi về chữ thường.
+    // Không đổi tên nơi chốn / cá thể (có "ở", "là một"): "Huế" giữ hoa (chủ 23/12).
+    else if (!dau && !cu.tuDau && cu.ten !== goc && /^\p{Lu}/u.test(cu.ten) && /^\p{Ll}/u.test(goc) && cu.ten.slice(1) === goc.slice(1) && !this.cua(k).some((p) => p.qh === 'là một' || p.qh === 'ở')) this.dat('kn:' + k, { ...cu, ten: goc }, 'sửa khái niệm', 'viết thường', 'thay')
     else if ((cu.tuDau && !dau) || (viNgu && !cu.viNgu)) this.dat('kn:' + k, { ...cu, ...(cu.tuDau && !dau ? { ten: goc, tuDau: false } : {}), ...(viNgu ? { viNgu: true } : {}) }, 'sửa khái niệm', ten)
     return k
   }
@@ -225,16 +234,58 @@ export class Kho {
   // Chủ nói "X còn gọi là Y": Y thành tên khác của X. Y đã là khái niệm riêng thì gộp hết mệnh đề của Y vào X.
   tenKhac(chinhTen, phuTen) {
     if (this.khoaCua(phuTen) === this.khoaCua(chinhTen)) return { ket: 'da_biet' }
+    if (tenCut(khoa(chinhTen), khoa(phuTen)) || tenLa(chinhTen) || tenLa(phuTen)) return { ket: 'mo_ho' }
     return this.giaoDich('tên khác: ' + chinhTen + ' = ' + phuTen, () => {
       // Chỉ Y đã biết, X chưa: vẫn lấy X làm tên chính như chủ nói.
       this.khaiNiemCua(chinhTen, true)
-      const phu = this.khoaCua(phuTen), chinh = this.khoaCua(chinhTen)
-      if (this.S.has('kn:' + phu)) { this.gopKhaiNiem(phuTen, chinhTen); return { ket: 'gop', chinh, phu } }
+      // Tên khác một chữ sau khi bỏ chữ loại ("trái thơm" → "thơm") giữ nguyên chữ loại: "thơm" còn là mùi thơm.
+      const ph0 = khoa(phuTen), phK = this.khoaCua(phuTen), m0 = ph0.match(TU_LOAI)
+      const phu = m0 && phK === m0[2] && !/\s/.test(phK) ? ph0 : phK, chinh = this.khoaCua(chinhTen)
+      if (phu === phK && this.S.has('kn:' + phu)) { this.gopKhaiNiem(phuTen, chinhTen); return { ket: 'gop', chinh, phu } }
       const kc = this.S.get('kn:' + chinh)
       this.dat('kn:' + chinh, { ...kc, tenKhac: [...new Set([...(kc.tenKhac || []), phuTen])] }, 'thêm tên khác', phuTen, 'chu')
       this.dat('bd:' + phu, { k: phu, ve: chinh }, 'tên khác', phuTen + ' → ' + kc.ten, 'chu')
       return { ket: 'ten_khac', chinh, phu }
     })
+  }
+  // Tách một tên khác đã gộp nhầm (chủ 23/12: "anh trai / nước Anh", "thủy tinh / Sao Thủy", "thơm / dứa"):
+  // bỏ 'bd:', tạo lại khái niệm riêng, trả về đó các điều KHÔNG có câu nào nhắc tên chính (hay tên khác còn giữ).
+  // Điều không có câu (gói gốc) chỉ trả về khi là tên cụt (cut). Trả về số điều đã chuyển, -1 nếu không có tên khác đó.
+  tachTen(k, { cut = false, ai = 'chu' } = {}) {
+    const b0 = this.S.get('bd:' + k); if (!b0) return -1
+    // Đi hết chuỗi tên khác (a → b → c): khái niệm đích là cuối chuỗi.
+    let cuoi = b0.ve; for (let i = 0; i < 5 && !this.S.has('kn:' + cuoi) && this.S.get('bd:' + cuoi); i++) cuoi = this.S.get('bd:' + cuoi).ve
+    const b = { ...b0, ve: cuoi }, kc = this.S.get('kn:' + cuoi)
+    if (!kc) { this.dat('bd:' + k, null, 'bỏ tên khác', k, ai); return 0 }
+    const giu = [kc.ten, ...(kc.tenKhac || [])].filter((x) => khoa(x) !== k)
+    const coTen = (cau) => { const c = ' ' + khoa(String(cau || '').replace(/[.,!?;:“”"()]/g, ' ')).replace(/\s+/g, ' ') + ' '; return giu.some((x) => c.includes(' ' + khoa(x) + ' ')) }
+    const ve = (p) => { const cc = (p.nguon || []).filter((n) => n.cau); return cc.length ? !cc.some((n) => coTen(n.cau)) : cut }
+    const doi = this.menhDe().filter((p) => (p.ct === b.ve || p.dt === b.ve) && ve(p))
+    const cau1 = doi.flatMap((p) => p.nguon || []).map((n) => n.cau).find((c) => c && khoa(c.slice(0, k.length)) === k)
+    const tenNgan = cau1 ? cau1.slice(0, k.length) : ((kc.tenKhac || []).find((x) => khoa(x) === k) || k)
+    return this.giaoDich('tách tên khác: ' + k, () => {
+      this.dat('bd:' + k, null, 'bỏ tên khác', k + ' ≠ ' + kc.ten, ai)
+      this.dat('kn:' + b.ve, { ...kc, tenKhac: (kc.tenKhac || []).filter((x) => khoa(x) !== k) }, 'bỏ tên khác', k, ai)
+      if (!this.S.has('kn:' + k)) this.dat('kn:' + k, { k, ten: tenNgan, tenKhac: [], tuDau: !!cau1, viNgu: false, tao: this.gio() }, 'tạo khái niệm', tenNgan, ai)
+      for (const p of doi) this.dat('md:' + p.id, { ...sao(p), ct: p.ct === b.ve ? k : p.ct, dt: p.dt === b.ve ? k : p.dt }, 'tách tên khác', k, ai)
+      return doi.length
+    })
+  }
+  // Sửa máy đã lỡ gộp: tên cụt một chữ, tên khác có ngoặc kép / dấu phẩy ("từ “nhờ vào”" = "do"),
+  // tên khác một chữ do bỏ chữ loại ("trái thơm" → "thơm" gộp chữ thơm vào dứa → giữ lại "trái thơm").
+  suaTenKhac() {
+    let n = 0
+    for (const b of this.tatCa('bd:')) {
+      if (!b || !this.S.has('bd:' + b.k)) continue
+      let ve = b.ve; for (let i = 0; i < 5 && !this.S.has('kn:' + ve) && this.S.get('bd:' + ve); i++) ve = this.S.get('bd:' + ve).ve
+      const kc = this.S.get('kn:' + ve); if (!kc) continue
+      b.ve = ve
+      if (tenCut(b.ve, b.k)) { this.tachTen(b.k, { cut: true }); n++; continue }
+      if (tenLa(b.k) || tenLa(b.ve)) { this.tachTen(b.k); n++; continue }
+      const du = !/\s/.test(b.k) && (kc.tenKhac || []).find((x) => { const m = khoa(x).match(TU_LOAI); return m && m[2] === b.k })
+      if (du) { this.tachTen(b.k); this.dat('bd:' + khoa(du), { k: khoa(du), ve: b.ve }, 'tên khác', du + ' → ' + kc.ten, 'chu'); n++ }
+    }
+    return n
   }
   gopKhaiNiem(phuTen, chinhTen) {
     const phu = this.khoaCua(phuTen), chinh = this.khoaCua(chinhTen)
