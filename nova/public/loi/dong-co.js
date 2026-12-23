@@ -27,6 +27,7 @@ import { chuanHoi, traLoiTuNhien } from './hoi-tu-nhien.js'
 import { suyDem } from './suy-dem.js'
 import { giaThiet } from './gia-thiet.js'
 import { conVat, traLoiConVat } from './con-vat.js'
+import { traHoSo, chuanSoDo } from './ho-so.js'
 export { hocCau }
 
 // ---------- dùng chung (cả bài thử) ----------
@@ -268,11 +269,13 @@ function ghiMach(cau, ra) {
   const hoi = hl ? hl[1] : String(cau).trim()
   const day = !laHoiMach(hoi) && !/\?\s*$/.test(hoi)
   const dong = chu.split('\n').filter((x) => !/^\((?:Hiểu là|Tai AI|Tai nơ-ron)/.test(x)).join(' ')
-  ghiLuot(so, { hoi, cts: vatCua(hoi), ds: ra.ds || [], ly: ra.ly_do || [], chu: dong, tt: ra.tt, day })
+  ghiLuot(so, { hoi, cts: ra.ho_so ? [String(ra.ho_so).toLowerCase()] : vatCua(hoi), ds: ra.ds || [], ly: ra.ly_do || [], chu: dong, tt: ra.tt, day })
   luuMach(so)
 }
 // Câu thiếu ý: tra sổ (đại từ, câu cụt, "còn …", danh sách, "tại sao", câu dạy có "nó").
 async function traMach(cau) {
+  // Câu tự đủ nghĩa theo cột ("có bao nhiêu loài chim", "kể hết về hổ") thì không ghép vật của câu trước.
+  { const h = traHoSo(kho, cau); if (h && !h.chua_biet) return null }
   if (dangMach || dangThi || !conHan(so)) return null
   const tm = theoMach(cau, so, { biet: (t) => kho.biet(t), coVat: coVatMach, laHoi: laHoiMach })
   if (!tm) return null
@@ -331,7 +334,7 @@ function taiCanHoc() { return batTNR() && !taiHoc && (!tai || tai.dau !== TaiNoR
 // Câu kết bằng từ hỏi ("… có râu hông", "… ko") là câu HỎI dù không có dấu "?": không bao giờ ghi nhớ như câu dạy.
 // Có từ hỏi ("gà mấy chân", "cá voi là con gì thế"): là câu hỏi, không bao giờ ghi nhớ như câu dạy.
 const HOI_TU = /(?:^|\s)(?:mấy|bao nhiêu|bao nhiu)\s|(?:^|\s)(?:gì|đâu|nào|sao)(?:\s+(?:vậy|thế|nhỉ|ta|hả|ạ|đó|đấy|nhở))?\s*[.!]*\s*$/i
-const HOI_CUOI = /(?:^|\s)(?:hông|hôn|hem|ko|kg|không|chưa|hả|hở|chăng)(?:\s+(?:dạ|vậy|ạ|nhỉ|ta|thế|nhở))?\s*[.!]*\s*$/i
+const HOI_CUOI = /(?:^|\s)(?:hông|hôn|hem|ko|kg(?<!\d\s?kg)|không|chưa|hả|hở|chăng)(?:\s+(?:dạ|vậy|ạ|nhỉ|ta|thế|nhở))?\s*[.!]*\s*$/i
 async function hieuCau(cau, choDoan = true) {
   let pt = phanTich(cau, (t) => kho.biet(t))
   // Rút gọn câu hỏi (chủ 22/12): bỏ chữ thừa, gom chữ cùng nghĩa ("có biết" = "biết", bỏ "không / chứ" cuối câu…).
@@ -790,19 +793,31 @@ export const API = {
       const cv = traLoiConVat(kho, await taiTuDien(), cau)
       if (cv) return cv
       // "Con lạc đà hai bướu là gì" = "lạc đà hai bướu là gì": bỏ "con" đầu câu khi sau nó là tên con vật.
+      const cau0 = cau
       const mc = String(cau).match(/^\s*con\s+(.+?)(\s+(?:là|có|ở|ăn|sống)\s.+)$/i)
       if (mc && !TU_GHEP.has('con ' + mc[1].toLowerCase()) && conVat(kho, await taiTuDien(), mc[1])) cau = mc[1].replace(/^\p{Ll}/u, (c) => c.toUpperCase()) + mc[2]
       const ch = chuanHoi(cau)
-      if (ch && ch !== String(cau).trim() && ch.replace(/[?.!]+$/, '').toLowerCase() !== String(cau).trim().replace(/[?.!]+$/, '').toLowerCase()) cau = ch
+      if (ch && !tinhToan(cau) && ch !== String(cau).trim() && ch.replace(/[?.!]+$/, '').toLowerCase() !== String(cau).trim().replace(/[?.!]+$/, '').toLowerCase()) cau = ch
+      // Hồ sơ / cột (chủ 23/12): số đo ("hổ nặng bao nhiêu kg"), "kể hết về hổ", họ, nhiều điều kiện, phủ định.
+      const sd = chuanSoDo(cau0); if (sd) cau = sd
+      const hs = (!sd && traHoSo(kho, cau0)) || traHoSo(kho, cau)
+      if (hs && hs.chua_biet) {
+        const da = hs.hoiThay && !dangThi && !imLang && ghiCauChuaBiet(kho, hs.hoiThay)
+        if (da) guiThaySau()
+        return { chu: hs.chu, tt: 'chua_biet', ly_do: [...(hs.ly_do || []), 'Mình đã gửi câu hỏi này cho thầy AI, thầy sẽ dạy mình câu trả lời.'] }
+      }
+      if (hs) return hs
       const tn = traLoiTuNhien(kho, cau)
       if (tn) return tn
       // Suy luận đếm: "4 con bò 2 con vịt có mấy chân", kiểm tra "3 mèo 2 gà có 10 chân", bài toán gà – chó.
-      const sd = suyDem(kho, cau)
-      if (sd) return sd
+      const sdm = suyDem(kho, cau)
+      if (sdm) return sdm
     }
     // Câu gõ không dấu (chủ 22/12): thêm dấu lại. Câu hỏi chắc chắn thì hiểu luôn; câu dạy hay chưa chắc thì hỏi lại.
-    if (khongDau(cau) && !tinhToan(cau)) { const r = await themDau(cau); if (r) return r }
-    else if (/\p{L}/u.test(cau)) {
+    const tinh0 = tinhToan(cau)
+    if (khongDau(cau) && !tinh0) { const r = await themDau(cau); if (r) return r }
+    // Phép tính / đổi đơn vị ("2 kg bằng bao nhiêu gam") không qua so chữ với kho ("kg" từng thành "kỹ năng").
+    else if (!tinh0 && /\p{L}/u.test(cau)) {
       // Câu có dấu (đủ, nửa, hay sai dấu): bỏ dấu tra kho, kho có một cách viết thì theo kho ("sóc trang" → Sóc Trăng).
       const ck = chuanKho(kho, cau, await taiTuDien())
       if (ck && ck.doi && ck.cau !== cau) { const sau = await API.gui0(ck.cau); return { ...sau, chu: (/^\(Hiểu là/.test(sau.chu) ? '' : `(Hiểu là: “${ck.cau}”)\n`) + sau.chu } }

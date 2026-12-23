@@ -42,7 +42,7 @@ const RE_THU = /(^|\s)(?:(?:con|cái|quả|trái|cây|thứ|món|loài|hoa|tên|
 const TRONG = /^(?:trong (?:đó|số đó|mấy (?:con|cái|quả|cây|thứ|loài) (?:đó|này|ấy)|những (?:con|cái|quả|cây|thứ|loài) (?:đó|này|ấy))|(?:mấy|những) (?:con|cái|quả|cây|thứ|loài) (?:đó|này|ấy)),?\s+(?:thì\s+)?(?:(con|cái|quả|trái|cây|thứ|loài)\s+)?(?:nào|gì)\s+(.+)$/i
 const HOI_LAI = /^(?:(?:vậy|thế|ủa|ơ)\s+)?(?:tại sao|vì sao|sao vậy|sao thế|sao|vì đâu|do đâu|lý do|lý do là gì|sao bạn biết|sao biết|làm sao bạn biết|bạn chắc không|bạn chắc chứ|chắc không|chắc chưa|chắc chứ|có chắc không|thật không|thật hả|thật à|thiệt hông|thiệt không|thật vậy hả|thật vậy sao|đúng không|nguồn đâu|ai nói vậy|ai dạy bạn)(?:\s+(?:vậy|thế|ta|bạn|nova|hả|à|ạ|chứ|nhỉ))*$/i
 // Câu cụt bắt đầu bằng điều hỏi (thiếu tên vật).
-const CUT = /^(?:(?:vậy|thế|còn|vậy còn|thế còn|vậy thì|thế thì|rồi)\s+)?(?:thì\s+)?((?:có|là|ở|sống|nằm|mấy|bao nhiêu|màu|vị|dùng|ăn|bay|biết|thuộc|giống|khác|lớn|nhỏ|nặng|cao|thích|cần|làm)(?:\s.*|$))$/i
+const CUT = /^(?:(?:vậy|thế|còn|vậy còn|thế còn|vậy thì|thế thì|rồi)\s+)?(?:thì\s+)?((?:có|là|ở|sống|nằm|mấy|bao nhiêu|màu|vị|dùng|ăn|bay|biết|thuộc|giống|khác|lớn|nhỏ|nặng|cao|dài|khoảng|chừng|cỡ|tầm|cân nặng|tuổi thọ|chiều dài|chiều cao|tốc độ|chạy|thích|cần|làm)(?:\s.*|$))$/i
 const CON = /^(?:còn|thế còn|vậy còn|với lại|rồi còn)\s+(.+?)(?:\s+thì sao|\s+thì thế nào|\s+thì sao nhỉ|\s+thì|\s+nữa|\s+thì có không)?$/i
 
 // Xem câu cau có cần tra sổ không. o = { biet(ten), coVat(ten): tên là vật có điều đã biết (có "là …"), laHoi(cau) }.

@@ -5,6 +5,8 @@
 import { CHUONG_TRINH } from './chuong-trinh.js'
 import { hopLe, maCau, traLoiCho } from './loc.js'
 import { motLoNoi, docKhuon } from './noi.js'
+import { motLoSoDo, conSoDo, SO_DO_TOI, LOAI_MOI_LO } from './so-do.js'
+import { DS_SO_DO } from './so-do-ds.js'
 import { HE_TAI, HE_MIENG } from '../../nova/public/loi/tai-mieng.js'
 
 export const AI_SOAN = '@cf/openai/gpt-oss-120b'
@@ -238,7 +240,25 @@ export async function chayCron(env, gioiHanLo = LO_MOI_LAN, f = fetch) {
     if (r.noi) { ng.noi = ng.noi || { lo: 0, soan: 0, nhan: 0, kh: 0, kd: 0, gv: 0, pv_hoi: 0, pv_hieu: 0 }; ng.noi.lo++; for (const k of ['soan', 'nhan', 'kh', 'kd', 'gv', 'pv_hoi', 'pv_hieu']) ng.noi[k] += r.noi[k] }
   }
   const conHoi = () => hoiCho.filter((h) => !tt.da_hoi.includes(maCau(h.cau)))
-  for (let i = 0; !thayHet && i < gioiHanLo && tt.q_neuron + dem.neuron < DUNG_TOI; i++) {
+  // Số đo các loài (chủ 23/12): chạy trước bài thường, tối đa SO_DO_TOI (~60%) hạn mức mỗi ngày, 2 lô mỗi lần cron.
+  let aiBan = false
+  if (tt.sd_ngay !== hom) { tt.sd_ngay = hom; tt.sd_neuron = 0 }
+  for (let i = 0; !thayHet && i < 2 && conSoDo(tt) && tt.sd_neuron < SO_DO_TOI && tt.q_neuron + dem.neuron < DUNG_TOI; i++) {
+    const truoc = dem.neuron
+    try {
+      const r = await motLoSoDo(env, tt, dem, { goiAI, docJSON, hopLe, maCau, cham, AI_SOAN })
+      if (r && r.qua_loc) { cong(r); ng.so_do = (ng.so_do || 0) + r.nhan }
+    } catch (e) {
+      tt.sd_i = Math.max(0, (tt.sd_i || 0) - LOAI_MOI_LO) // lô hỏng: lần sau làm lại
+      ng.loi++; kq.push({ so_do: true, loi: String(e?.message || e).slice(0, 200) })
+      if (laHetNgay(String(e?.message || e))) { tt.het = hom; tt.het_luc = Date.now() }
+      if (/capacity|limit|429|3040|overload|timeout/i.test(String(e?.message || e))) aiBan = true
+      tt.sd_neuron += dem.neuron - truoc
+      break
+    }
+    tt.sd_neuron += dem.neuron - truoc
+  }
+  for (let i = 0; !thayHet && !aiBan && !hetNay(tt, hom) && i < gioiHanLo && tt.q_neuron + dem.neuron < DUNG_TOI; i++) {
     const truoc = dem.neuron
     const laNoi = (tt.dem_lo = (tt.dem_lo || 0) + 1) % NOI_MOI === 0
     try { cong(laNoi ? await motLoNoi(env, tt, dem, env.AI, { goiAI, docJSON, AI_SOAN, AI_CHAM }) : await motLo(env, tt, conHoi(), dem)) } catch (e) {
@@ -481,7 +501,7 @@ async function baoCao(env, demHang = false) {
   const daHoi = new Set(tt.da_hoi)
   const cho = ((await env.KHO.get('hoi', 'json')) || []).filter((h) => !daHoi.has(maCau(h.cau))).length
   const K = await docKhuon(env)
-  return { giao_an: { cho: tt.nap_cho || 0, loai: (tt.nap_loai || []).slice(0, 30) }, cach_noi: { hoi: K.hoi.length, dap: K.dap.length, gv: K.gv.length, chua_hieu: (tt.pv_chua || []).slice(0, 5), nguoi_cho: ((await env.KHO.get('chua', 'json')) || []).length, nguoi_sua: tt.nguoi_sua || 0 }, ngay, han_muc: { dung: Math.round(tt.q_ngay === hom ? tt.q_neuron : 0), gioi_han: GIOI_HAN_NEURON, het: hetNay(tt, hom) }, so_bai: tt.seq, chu_de_ke: CHUONG_TRINH[tt.chu_de % CHUONG_TRINH.length].join(': '), hoi_cho: cho, tong_cau: tt.biet.length }
+  return { giao_an: { cho: tt.nap_cho || 0, loai: (tt.nap_loai || []).slice(0, 30) }, cach_noi: { hoi: K.hoi.length, dap: K.dap.length, gv: K.gv.length, chua_hieu: (tt.pv_chua || []).slice(0, 5), nguoi_cho: ((await env.KHO.get('chua', 'json')) || []).length, nguoi_sua: tt.nguoi_sua || 0 }, ngay, han_muc: { dung: Math.round(tt.q_ngay === hom ? tt.q_neuron : 0), gioi_han: GIOI_HAN_NEURON, het: hetNay(tt, hom) }, so_do: { xong: Math.min(tt.sd_i || 0, DS_SO_DO.length), tong: DS_SO_DO.length, neuron_hom_nay: Math.round(tt.sd_ngay === hom ? tt.sd_neuron || 0 : 0), toi_da: SO_DO_TOI }, so_bai: tt.seq, chu_de_ke: CHUONG_TRINH[tt.chu_de % CHUONG_TRINH.length].join(': '), hoi_cho: cho, tong_cau: tt.biet.length }
 }
 
 export default {

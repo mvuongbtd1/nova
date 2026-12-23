@@ -18,6 +18,7 @@ import { taiHopLe, miengHopLe } from './tai-mieng.js'
 import { locGiaoAn, tachDong, yeuCauSoan } from './huan-luyen.js'
 import { TaiNoRon } from './tai-no-ron.js'
 import { soMoi, ghiLuot, theoMach, traLy } from './mach-chuyen.js'
+import { traHoSo, chuanSoDo, hoSo } from './ho-so.js'
 import { giaiDeBai, docDongNghia, apDongNghia, hocCau, gomCau } from './dong-co.js'
 import { traTuTrong, noiTuDien } from './tu-dien.js'
 import { khongDau, themDauVoi, themDauTen, soKho, chuanKho } from './them-dau.js'
@@ -820,6 +821,26 @@ export const BAI = [
       ok(t('con kia có mào không?')?.cau === 'Vịt có mào không?', 'con kia: ' + JSON.stringify(t('con kia có mào không?')))
       so.luc = Date.now() - 31 * 60000; ok(!t('nó có mào không?'), 'quá 30 phút mà chưa quên')
       ok(chuanKho(k7, 'Cá có vây không?').cau.toLowerCase() === 'cá có vây không?', 'chữ “có” bị nhập vào tên cá cờ: ' + chuanKho(k7, 'Cá có vây không?').cau) }
+    // Hồ sơ theo cột (chủ 23/12): số đo, đổi đơn vị, kể hết, họ, nhiều điều kiện, phủ định; "kg" không phải "không".
+    { const k8 = moi(); daySo(k8, ['Thú là động vật.', 'Thú có lông mao.', 'Hổ là thú.', 'Báo là thú.', 'Mèo là thú.', 'Bò là thú.', 'Trâu là thú.', 'Khối lượng của hổ là 100–300 kg.',
+        'Họ của hổ là họ mèo.', 'Họ của báo là họ mèo.', 'Họ của mèo là họ mèo.', 'Bò ăn cỏ.', 'Trâu ăn cỏ.', 'Trâu có sừng.', 'Hổ có lông màu vàng.'])
+      const h = (c) => traHoSo(k8, c)?.chu || ''
+      ok(h('hổ nặng bao nhiêu kg?') === 'Hổ nặng khoảng 100–300 kg.', 'số đo: ' + h('hổ nặng bao nhiêu kg?'))
+      ok(/0,1–0,3 tấn \(100–300 kg\)/.test(h('Hổ khoảng mấy tấn?')), 'đổi đơn vị: ' + h('Hổ khoảng mấy tấn?'))
+      ok(traHoSo(k8, 'báo nặng bao nhiêu?')?.hoiThay === 'Khối lượng của báo là gì?', 'chưa biết số đo mà không hỏi thầy')
+      ok(!traHoSo(k8, 'Hổ nặng 200 kg.') && chuanSoDo('Hổ nặng khoảng 100-300 kg.') === 'Khối lượng của hổ là 100–300 kg.', 'câu dạy số đo')
+      ok(/Họ: mèo/.test(h('kể hết về hổ')) && /lông màu vàng/.test(h('kể hết về hổ')) && /lông mao \(vì là thú\)/.test(h('kể hết về hổ')), 'hồ sơ: ' + h('kể hết về hổ').replace(/\n/g, ' / '))
+      ok(hoSo(k8, 'hổ').thieu.includes('tuoi_tho') && !hoSo(k8, 'hổ').thieu.includes('khoi_luong'), 'hồ sơ không biết mình thiếu gì')
+      ok(/hổ/.test(h('loài nào thuộc họ mèo?')) && /báo/.test(h('loài nào thuộc họ mèo?')) && /mèo/.test(h('loài nào thuộc họ mèo?')), 'họ: ' + h('loài nào thuộc họ mèo?'))
+      ok(/^Mình biết 3 loài/.test(h('có bao nhiêu loài họ mèo?')), 'đếm họ: ' + h('có bao nhiêu loài họ mèo?'))
+      ok(h('hổ thuộc họ gì?') === 'Hổ thuộc họ mèo.', 'thuộc họ gì: ' + h('hổ thuộc họ gì?'))
+      ok(/^Trâu vừa ăn cỏ vừa có sừng/.test(h('con gì vừa ăn cỏ vừa có sừng?')), 'hai điều kiện: ' + h('con gì vừa ăn cỏ vừa có sừng?'))
+      ok(rutGon('Khối lượng của hổ là 100–300 kg.').hoi === false, '“kg” bị hiểu là “không”')
+      day(k8, 'Khối lượng của báo là 30–90 kg.'); day(k8, 'Khối lượng của mèo là 3–5 kg.')
+      ok(h('con nào nặng hơn, hổ hay báo?') === 'Hổ nặng hơn báo.', 'so nặng: ' + h('con nào nặng hơn, hổ hay báo?'))
+      ok(h('mèo nặng hơn báo không?') === 'Báo nặng hơn mèo.', 'so nặng 2: ' + h('mèo nặng hơn báo không?'))
+      ok(/mèo nhẹ nhất/.test(h('con gì nhẹ nhất?')), 'nhẹ nhất: ' + h('con gì nhẹ nhất?'))
+      ok(traHoSo(k8, 'con nào nặng hơn, hổ hay trâu?')?.hoiThay === 'Khối lượng của trâu là gì?', 'so khi thiếu số đo') }
     return 'đúng / không đúng theo điều đã biết; gì / con gì / ai trả lời từ mọi quan hệ, mượn của loài; chấm bài kiểm tra; có biết … không; rút gọn câu hỏi; câu hỏi thiếu dấu ? không bị ghi nhớ; từ đồng nghĩa; tra từ điển; câu không dấu; hỏi một cái tên'
   } },
   { gd: 'thêm', so: 28, ten: 'Con vật: “hổ” = “con hổ” với mọi loài, “con vật” = động vật', chay() {

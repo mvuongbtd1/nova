@@ -23,13 +23,15 @@ export function tuCoNghia(w) {
   return di(0, 0)
 }
 // Câu dạy: chữ vô nghĩa đầu tiên trong các tên (bỏ qua tên đã biết), không có thì null.
+// Ký hiệu đơn vị ("300 kg", "110 km/h") có nghĩa dù không phải chữ tiếng Việt (chủ 23/12).
+const DON_VI_KH = /^(?:kg|g|mg|km|m|cm|mm|dm|ml|l|ha|km\/h|m\/s|°c|kw|w|v|m2|m²|km²|km2)$/i
 export function chuVoNghia(pt, biet = () => false) {
   const ten = []
   const them = (v) => { if (v) { ten.push(v.ct, typeof v.dt === 'string' ? v.dt : ''); if (v.qh && !QH_CHUAN.has(v.qh) && !/^cách /.test(v.qh)) ten.push(v.qh) } }
   them(pt.ve); (pt.dk || []).forEach(them); ten.push(pt.chinh || '', pt.phu || '')
   for (const t of ten) {
     if (!t || biet(t)) continue
-    for (const w of String(t).split(/[\s\-‐]+/)) if (w && !tuCoNghia(w)) return w.replace(/[.,!?]+$/, '')
+    for (const w of String(t).split(/[\s\-‐]+/)) if (w && !tuCoNghia(w) && !DON_VI_KH.test(w.replace(/[.,!?]+$/, ''))) return w.replace(/[.,!?]+$/, '')
   }
   return null
 }

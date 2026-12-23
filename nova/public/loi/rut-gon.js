@@ -28,7 +28,10 @@ export function rutGon(cau) {
   let s = chuan(cau)
   const dauHoi = /\?\s*$/.test(s)
   s = s.replace(/[?!.…]+\s*$/, '').trim()
+  // "300 kg", "5 k" là đơn vị, không phải "không" viết tắt (chủ 23/12: "Hổ nặng 100–300 kg").
+  s = s.replace(/(\d)\s*(kg|k)(?=\s|$|[,?!.])/giu, '$1 \u0001$2')
   for (const [re, thay] of RE_TAT) s = s.replace(re, thay)
+  s = s.replace(/\u0001/g, '')
   // "chi" = "gì" chỉ khi đứng sau chữ khác ("làm chi"); "chi là gì" là hỏi chữ "chi" (chủ 23/12).
   s = s.replace(/(\S)\s+chi(?=\s|$|[,?!.])/giu, '$1 gì')
   for (let i = 0; i < 3; i++) { const t = s.replace(DAU, ''); if (t === s) break; s = t }

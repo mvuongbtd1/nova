@@ -36,6 +36,7 @@ let lanSoan = 0
 const AI_CAU = []
 const AI = {
   async run(m, x) {
+    if (m.includes('gpt') && /nhà sinh học/.test(x.messages[0].content)) return { usage: { neurons: 0 }, choices: [{ message: { content: '{"ds":[]}' } }] }
     if (m.includes('gpt')) {
       lanSoan++
       const hoi = [...x.messages[1].content.matchAll(/^- (.+\?)$/gm)].map((a) => a[1])
@@ -264,5 +265,39 @@ await t('/nap-thang: cần mã chủ, cron biến thành bài không qua AI ch�
   assert.equal(goiAI, 0)
   assert.ok(![...kv6.keys()].some((k) => k.startsWith('thang:')))
   assert.ok(!('_biet' in JSON.parse(kv6.get('tt'))))
+})
+await t('thầy điền số đo: chuẩn hóa số, lọc, chấm, dừng ở ~60% hạn mức', async () => {
+  const { chuanSo, SO_DO_TOI } = await import('../src/so-do.js')
+  const { DS_SO_DO } = await import('../src/so-do-ds.js')
+  assert.equal(chuanSo('100-300 kg', /^(?:kg|g|tấn)$/), '100–300 kg')
+  assert.equal(chuanSo('0.5 kg', /^(?:kg|g|tấn)$/), '0,5 kg')
+  assert.equal(chuanSo('300–100 kg', /^kg$/), null)
+  assert.equal(chuanSo('khoảng 2 m', /^m$/), null)
+  assert.equal(chuanSo('2 kg', /^m$/), null)
+  const kv7 = new Map(), KHO7 = { async get(k, kieu) { const v = kv7.get(k); return v == null ? null : kieu === 'json' ? JSON.parse(v) : v }, async put(k, v) { kv7.set(k, v) }, async list() { return { keys: [] } } }
+  let soan = 0
+  const AI7 = { async run(m, x) {
+    if (m.includes('gpt')) {
+      soan++
+      if (!/nhà sinh học/.test(x.messages[0].content)) return { usage: { neurons: 10 }, choices: [{ message: { content: '{"cau":[]}' } }] }
+      const ds = x.messages[1].content.replace(/^Các loài: /, '').split('; ')
+      return { usage: { neurons: 1000 }, choices: [{ message: { content: JSON.stringify({ ds: ds.map((t, i) => ({ ten: t, khoi_luong: i % 2 ? '1-2 kg' : 'nặng lắm', chieu_dai: '10–5 m', tuoi_tho: '3 năm', toc_do: null })) }) } }] }
+    }
+    const ds = [...x.messages[0].content.matchAll(/^\d+\. (.+)$/gm)].map((a) => a[1])
+    return { usage: { neurons: 100 }, choices: [{ message: { content: JSON.stringify(ds.map(() => 'Đ')) } }] }
+  } }
+  const env7 = { KHO: KHO7, AI: AI7 }
+  await chayCron(env7, 0)
+  let tt = JSON.parse(kv7.get('tt'))
+  assert.equal(tt.sd_i, 20)
+  const b = JSON.parse(kv7.get('bai:000000001'))
+  assert.ok(b.cau.includes(`Khối lượng của ${DS_SO_DO[1]} là 1–2 kg.`), b.cau.join(' | '))
+  assert.ok(b.cau.includes(`Tuổi thọ của ${DS_SO_DO[0]} là 3 năm.`))
+  assert.ok(!b.cau.some((c) => /nặng lắm|10–5/.test(c)))
+  for (let i = 0; i < 6; i++) await chayCron(env7, 0)
+  tt = JSON.parse(kv7.get('tt'))
+  assert.ok(tt.sd_neuron >= SO_DO_TOI && tt.sd_neuron < SO_DO_TOI + 2500, 'số đo vượt ~60% hạn mức: ' + tt.sd_neuron)
+  const bc = await (await W.fetch(new Request('https://x/bao-cao'), env7)).json()
+  assert.equal(bc.so_do.xong, tt.sd_i); assert.equal(bc.so_do.tong, DS_SO_DO.length)
 })
 console.log(`Xong: ${ok} bài đạt`)
