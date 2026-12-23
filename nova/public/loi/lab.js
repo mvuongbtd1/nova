@@ -21,6 +21,7 @@ import { soMoi, ghiLuot, theoMach, traLy } from './mach-chuyen.js'
 import { traHoSo, chuanSoDo, hoSo, hoSoChu } from './ho-so.js'
 import { giaiDeBai, docDongNghia, apDongNghia, hocCau, gomCau } from './dong-co.js'
 import { traTuTrong, noiTuDien } from './tu-dien.js'
+import { traQuanHe, mangLuoi, BANG_QH } from './quan-he.js'
 import { khongDau, themDauVoi, themDauTen, soKho, chuanKho, suaChuHoi, bienTheKhung } from './them-dau.js'
 import { giaiLoiVan } from './toan-loi-van.js'
 import { timKhoangTrong, capNhatThacMac, thacMacDangHien, traLoiThacMac, ketHop, thuNghiem, loaiSuy, loaiSuyQuanHe, chuyenPhuongPhap, GIOI_HAN, donKhoYTuong } from './to-mo.js'
@@ -848,6 +849,16 @@ export const BAI = [
       ok(!con('vòng hoa') && con('quốc hoa'), 'rút lại câu sai: ' + con('vòng hoa') + ' / ' + con('quốc hoa'))
       ok(/Mùa: hoa: mùa xuân/.test(hoSoChu(hoSo((daySo(k9, ['Hoa đào là hoa.', 'Mùa hoa của hoa đào là mùa xuân.']), k9), 'hoa đào')).chu), 'cột mùa') }
       // Chữ hỏi sót dấu / câu không dấu theo khung hỏi (chủ 23/12: "hổ may chân" bị ghi nhớ, "ho may chan" không hiểu).
+    // Bộ máy quan hệ (chủ 23/12): hỏi ngược, bộ phận hai chiều, chuỗi nhân quả, liên quan, mạng lưới.
+    { const kQ = moi(); daySo(kQ, ['Mèo là thú.', 'Hổ là thú.', 'Hổ thuộc họ mèo.', 'Mèo thuộc họ mèo.', 'Mèo có bắt chuột.', 'Chuột là thú.', 'Xe đạp có bánh xe.', 'Xe đạp có bàn đạp.', 'Bão gây ra lũ lụt.', 'Lũ lụt gây ra ngập úng.', 'Mưa lớn gây ra lũ.'])
+      const q = (c) => traQuanHe(kQ, c)?.chu || ''
+      ok(/mèo/.test(q('chuột bị con gì bắt?')), 'hỏi ngược ăn – bị ăn: ' + q('chuột bị con gì bắt?'))
+      ok(/xe đạp/.test(q('bánh xe là bộ phận của cái gì?')) && /bánh xe.*bàn đạp|bàn đạp.*bánh xe/.test(q('xe đạp có những bộ phận gì?')), 'bộ phận hai chiều: ' + q('xe đạp có những bộ phận gì?'))
+      ok(/lũ lụt → .*ngập úng/i.test(q('vì sao bão gây ngập?')) && /ngập úng/.test(q('bão dẫn đến gì?')), 'chuỗi nhân quả: ' + q('vì sao bão gây ngập?'))
+      ok(/bão|mưa lớn/.test(q('lũ do đâu')), 'nguyên nhân: ' + q('lũ do đâu'))
+      ok(/cùng họ mèo/.test(q('hổ và mèo liên quan thế nào?')) && /đều là thú/.test(q('hổ và mèo liên quan thế nào?')), 'liên quan: ' + q('hổ và mèo liên quan thế nào?'))
+      const ml = mangLuoi(kQ, 'mèo'); ok(ml && ml.nut.some((n) => n.ten === 'chuột' && n.qh === 'ăn') && ml.nut.some((n) => n.ten === 'thú'), 'mạng lưới mèo')
+      ok(BANG_QH['lớn hơn'].bac_cau && BANG_QH['lớn hơn'].nghich === 'nhỏ hơn' && BANG_QH['giống'].doi_xung, 'bảng tính chất quan hệ') }
     ok(suaChuHoi('hổ may chân') === 'hổ mấy chân' && suaChuHoi('hổ có may chân') === 'hổ có mấy chân' && !suaChuHoi('Hôm nay trời đẹp'), 'sửa chữ hỏi sót dấu')
     { const kA = moi(); daySo(kA, ['Hổ là thú.', 'Hổ có lông.'])
       ok(bienTheKhung(kA, 'ho may chan').includes('Hổ mấy chân') && bienTheKhung(kA, 'con ho co long khong').includes('Con hổ có lông không'), 'khung hỏi không dấu: ' + bienTheKhung(kA, 'ho may chan').join(' | ')) }

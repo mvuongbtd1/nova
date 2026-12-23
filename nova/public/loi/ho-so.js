@@ -38,6 +38,7 @@ export function cotCua(p) {
   if (QH_COT[qh]) return [{ cot: QH_COT[qh], gt: dt }]
   if (qh === 'có') {
     let m
+    if ((m = dt.match(/^thuộc (?:họ|loài họ) (.+)$/))) return [{ cot: 'ho', gt: m[1].replace(/^họ\s+/, '') }]
     if ((m = dt.match(/^vị (.+)$/))) return [{ cot: 'vi', gt: m[1] }]
     if ((m = dt.match(/^mùi (.+)$/))) return [{ cot: 'mui', gt: m[1] }]
     if ((m = dt.match(/^(?:(hoa|lá|quả|thân|rễ|vỏ) )?(?:hương )?(thơm|thơm ngát|thơm nhẹ|hắc|nồng|hôi)$/))) return [{ cot: 'mui', gt: m[2] + (m[1] ? ` (${m[1]})` : '') }]
@@ -52,7 +53,7 @@ export function cotCua(p) {
 }
 
 // Các loại cha (theo "là"), gần trước.
-function chaCua(D, k, sau = 4) {
+export function chaCua(D, k, sau = 4) {
   const ra = [], thay = new Set([k])
   let tang = [k]
   for (let i = 0; i < sau && tang.length; i++) {

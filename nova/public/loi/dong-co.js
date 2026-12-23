@@ -28,6 +28,7 @@ import { suyDem } from './suy-dem.js'
 import { giaThiet } from './gia-thiet.js'
 import { conVat, traLoiConVat } from './con-vat.js'
 import { traHoSo, chuanSoDo } from './ho-so.js'
+import { traQuanHe, mangLuoi, BANG_QH } from './quan-he.js'
 export { hocCau }
 
 // ---------- dùng chung (cả bài thử) ----------
@@ -278,7 +279,7 @@ function ghiMach(cau, ra) {
 // Câu thiếu ý: tra sổ (đại từ, câu cụt, "còn …", danh sách, "tại sao", câu dạy có "nó").
 async function traMach(cau) {
   // Câu tự đủ nghĩa theo cột ("có bao nhiêu loài chim", "kể hết về hổ") thì không ghép vật của câu trước.
-  { const h = traHoSo(kho, cau); if (h && !h.chua_biet) return null }
+  { const h = traHoSo(kho, cau) || traQuanHe(kho, cau); if (h && !h.chua_biet) return null }
   if (dangMach || dangThi || !conHan(so)) return null
   const tm = theoMach(cau, so, { biet: (t) => kho.biet(t), coVat: coVatMach, laHoi: laHoiMach })
   if (!tm) return null
@@ -812,11 +813,12 @@ export const API = {
       if (ch && !tinhToan(cau) && ch !== String(cau).trim() && ch.replace(/[?.!]+$/, '').toLowerCase() !== String(cau).trim().replace(/[?.!]+$/, '').toLowerCase()) cau = ch
       // Hồ sơ / cột (chủ 23/12): số đo ("hổ nặng bao nhiêu kg"), "kể hết về hổ", họ, nhiều điều kiện, phủ định.
       const sd = chuanSoDo(cau0); if (sd) cau = sd
-      const hs = (!sd && traHoSo(kho, cau0)) || traHoSo(kho, cau)
+      // Bộ máy quan hệ (quan-he.js, chủ 23/12): hỏi ngược, bộ phận, chuỗi nhân quả, hai thứ liên quan thế nào.
+      const hs = (!sd && (traQuanHe(kho, cau0) || traHoSo(kho, cau0))) || traQuanHe(kho, cau) || traHoSo(kho, cau)
       if (hs && hs.chua_biet) {
         const da = hs.hoiThay && !dangThi && !imLang && ghiCauChuaBiet(kho, hs.hoiThay)
         if (da) guiThaySau()
-        return { chu: hs.chu, tt: 'chua_biet', ly_do: [...(hs.ly_do || []), 'Mình đã gửi câu hỏi này cho thầy AI, thầy sẽ dạy mình câu trả lời.'] }
+        return { chu: hs.chu, tt: 'chua_biet', ly_do: [...(hs.ly_do || []), ...(da ? ['Mình đã gửi câu hỏi này cho thầy AI, thầy sẽ dạy mình câu trả lời.'] : [])] }
       }
       if (hs && hs.thieu?.length && NHOM_UT[hs.nhom] && !dangThi && !imLang && kho.cauHinh('thay_bat', true) && !utCho.some((x) => x.ten === String(hs.ho_so).toLowerCase())) {
         utCho.push({ ten: String(hs.ho_so).toLowerCase(), nhom: NHOM_UT[hs.nhom] }); guiThaySau()
@@ -954,6 +956,9 @@ export const API = {
       dl: kho.tatCa('dl:').sort((a, b) => b.seq - a.seq).map((d) => ({ ten: d.ten, luc: d.luc })),
     }
   },
+  // Mạng lưới quan hệ quanh một vật (trang Kho → Mạng lưới).
+  mangLuoi(ten) { return mangLuoi(kho, ten) },
+  bangQuanHe() { return Object.entries(BANG_QH).map(([qh, t]) => ({ qh, bac_cau: !!t.bac_cau, doi_xung: !!t.doi_xung, nghich: t.nghich || '', ke_thua: !!t.ke_thua })) },
   tim(q) {
     q = String(q || '').trim().toLowerCase()
     const T = tenFn(kho)

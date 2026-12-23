@@ -367,6 +367,45 @@ async function veTim() {
   $('kq-tim').innerHTML = ds.map((p) => `<div>${thoat(p.chu)}${p.dk ? ' <span class="mo">(khi: ' + thoat(p.dk) + ')</span>' : ''}${p.tg != null ? ' <span class="mo">(năm ' + p.tg + ')</span>' : ''}<br><span class="mo tt-${p.tt}">${p.ten_tt}</span> <span class="mo">· c = ${p.c.toFixed(2)} · ${thoat(p.nguon)}</span></div>`).join('') || '<div class="mo">Không thấy.</div>'
 }
 $('tim').addEventListener('input', veTim)
+// ---------- mạng lưới quan hệ ----------
+const MAU_QH = { 'là': '#3949ab', 'là một': '#3949ab', 'họ': '#8e24aa', 'ăn': '#e53935', 'thức ăn': '#e53935', 'ở': '#00897b', 'có bộ phận': '#f4511e', 'có': '#6d4c41', 'gây ra': '#d81b60', 'giống': '#43a047', 'lớn hơn': '#757575', 'nhỏ hơn': '#757575' }
+let mangLs = []
+async function veMang(ten) {
+  ten = String(ten || '').trim(); if (!ten) return
+  const m = await goi('mangLuoi', ten)
+  const svg = $('mangHinh')
+  if (!m) { svg.innerHTML = ''; $('mangDs').innerHTML = '<div class="mo">Mình chưa biết “' + thoat(ten) + '”.</div>'; return }
+  if (mangLs[mangLs.length - 1] !== m.tam) mangLs.push(m.tam)
+  if (mangLs.length > 6) mangLs = mangLs.slice(-6)
+  $('mangTen').value = m.tam
+  $('mangLoi').innerHTML = mangLs.map((t, i) => i < mangLs.length - 1 ? `<button class="lien" data-mang="${thoat(t)}" data-lui="${i}">${thoat(t)}</button>` : `<b>${thoat(t)}</b>`).join(' → ')
+  const n = m.nut.length, R = 130
+  let h = ''
+  m.nut.forEach((x, i) => {
+    const g = (2 * Math.PI * i) / Math.max(n, 1) - Math.PI / 2, px = R * Math.cos(g), py = R * Math.sin(g), mau = MAU_QH[x.qh] || '#9e9e9e'
+    h += `<line x1="0" y1="0" x2="${px.toFixed(1)}" y2="${py.toFixed(1)}" stroke="${mau}" stroke-width="1.4" opacity=".55"${x.chieu === 'nguoc' ? ' stroke-dasharray="4 3"' : ''}/>`
+  })
+  m.nut.forEach((x, i) => {
+    const g = (2 * Math.PI * i) / Math.max(n, 1) - Math.PI / 2, px = R * Math.cos(g), py = R * Math.sin(g), mau = MAU_QH[x.qh] || '#9e9e9e'
+    const nhan = x.ten.length > 14 ? x.ten.slice(0, 13) + '…' : x.ten
+    h += `<g data-mang="${thoat(x.ten)}" style="cursor:pointer"><circle cx="${px.toFixed(1)}" cy="${py.toFixed(1)}" r="${x.biet > 3 ? 7 : 5}" fill="${mau}"/><text x="${px.toFixed(1)}" y="${(py + (py < 0 ? -10 : 17)).toFixed(1)}" font-size="10" text-anchor="middle" fill="currentColor">${thoat(nhan)}</text></g>`
+  })
+  h += `<circle cx="0" cy="0" r="22" fill="#3949ab"/><text x="0" y="4" font-size="11" text-anchor="middle" fill="#fff" font-weight="600">${thoat(m.tam.length > 9 ? m.tam.slice(0, 8) + '…' : m.tam)}</text>`
+  svg.innerHTML = h
+  $('mangDs').innerHTML = m.nut.map((x) => `<div><span style="color:${MAU_QH[x.qh] || '#9e9e9e'}">●</span> ${thoat(x.cau)} <button class="lien" data-mang="${thoat(x.ten)}">→</button></div>`).join('') +
+    `<div class="mo">${m.tong} mối nối${m.tong > n ? ', hiện ' + n : ''}. Nét đứt: thứ khác nối tới ${thoat(m.tam)}.${m.thieu.length ? ' Hồ sơ còn thiếu: ' + m.thieu.length + ' mục.' : ''}</div>`
+}
+for (const id of ['mangHinh', 'mangDs', 'mangLoi']) $(id).addEventListener('click', (e) => {
+  const g = e.target.closest('[data-mang]'); if (!g) return
+  if (g.dataset.lui != null) mangLs = mangLs.slice(0, +g.dataset.lui)
+  veMang(g.dataset.mang)
+})
+$('mangXem').addEventListener('click', () => { mangLs = []; veMang($('mangTen').value) })
+$('mangTen').addEventListener('keydown', (e) => { if (e.key === 'Enter') { mangLs = []; veMang($('mangTen').value) } })
+$('mangBang').parentElement.addEventListener('toggle', async () => {
+  const b = await goi('bangQuanHe')
+  $('mangBang').innerHTML = '<table><tr><th>Quan hệ</th><th>Bắc cầu</th><th>Hai chiều</th><th>Chiều ngược</th></tr>' + b.map((x) => `<tr><td>${thoat(x.qh)}</td><td>${x.bac_cau ? '✓' : ''}</td><td>${x.doi_xung ? '✓' : ''}</td><td>${thoat(x.nghich)}</td></tr>`).join('') + '</table>'
+}, { once: true })
 $('ds-hoan').addEventListener('click', async (e) => { const n = e.target.dataset.h; if (n && confirm('Hoàn tác việc này?')) { await goi('hoanTacNhom', n); ve() } })
 $('ds-dl').addEventListener('click', async (e) => { const n = e.target.dataset.dl; if (n && confirm('Quay về điểm lưu “' + n + '”? Mọi thay đổi sau đó sẽ được hoàn tác (vẫn hoàn tác lại được).')) { await goi('quayVe', n); ve() } })
 $('datDl').addEventListener('click', async () => { const t = $('tenDl').value.trim() || new Date().toLocaleString('vi-VN'); await goi('datDiemLuu', t); $('tenDl').value = ''; ve() })
