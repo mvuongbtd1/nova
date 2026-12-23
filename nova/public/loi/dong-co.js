@@ -27,7 +27,7 @@ import { chuanHoi, traLoiTuNhien } from './hoi-tu-nhien.js'
 import { suyDem } from './suy-dem.js'
 import { giaThiet } from './gia-thiet.js'
 import { conVat, traLoiConVat } from './con-vat.js'
-import { traHoSo, chuanSoDo, tachSoDo } from './ho-so.js'
+import { traHoSo, chuanSoDo, tachSoDo, chaCua } from './ho-so.js'
 import { TrongSo, kichHoat, doanChoCau } from './truc-giac.js'
 import { rutKhuon, chuLa, khuonGan, doanQuanHe, timVat } from './hoc-hieu.js'
 import { traQuanHe, mangLuoi, BANG_QH, canh } from './quan-he.js'
@@ -727,7 +727,7 @@ function coDieu(c, long) {
   if (!long) {
     const pt = phanTich(c, biet)
     if (pt.kieu !== 'day' || !pt.ve || !biet(pt.ve.ct)) return null
-    const kd = khoa(pt.ve.dt), dung = kho.cua(kho.khoaCua(pt.ve.ct)).filter((p) => p.tt !== 'bi_bac_bo' && p.qh === pt.ve.qh && (p.dt === kho.khoaCua(pt.ve.dt) || khoa(p.dt) === kd) && !!p.phu === !!pt.ve.phu)
+    const kd = khoa(pt.ve.dt), dung = kho.cua(kho.khoaCua(pt.ve.ct)).filter((p) => p.tt !== 'bi_bac_bo' && p.qh === pt.ve.qh && (p.dt === kho.khoaCua(pt.ve.dt) || khoa(p.dt) === kd) && (tv(p).f > 0.5) === !pt.ve.phu)
     return dung.length ? dung : null
   }
   const v = timVat(c, biet)
@@ -736,7 +736,7 @@ function coDieu(c, long) {
   if (!con) return null
   const ds = kho.cua(kho.khoaCua(ct)).filter((p) => p.tt !== 'bi_bac_bo')
   // Lời nói khác cách lưu ("Mèo ăn thịt" ↔ thức ăn: thịt): khớp phần đuôi câu với đối tượng của điều có trong kho.
-  const duoi = ds.filter((p) => { const d = khoa(String(p.dt)); return d && !p.phu && (con === d || con.endsWith(' ' + d)) && con.split(' ').length - d.split(' ').length <= 3 })
+  const duoi = ds.filter((p) => { const d = khoa(String(p.dt)); return d && tv(p).f > 0.5 && (con === d || con.endsWith(' ' + d)) && con.split(' ').length - d.split(' ').length <= 3 })
   const dai = Math.max(0, ...duoi.map((p) => khoa(String(p.dt)).length))
   const tot = duoi.filter((p) => khoa(String(p.dt)).length === dai)
   return tot.length && tot.length <= 2 ? tot : null
@@ -751,18 +751,35 @@ function dieuTrongDap(chu, hoi) {
     da.add(id); ra.push({ chu: hoa(c), id: ds.map((p) => p.id) }); return true
   }
   const vatHoi = timVat(String(hoi || ''), biet).map((v) => v.t).filter((t) => kho.cua(kho.khoaCua(t)).length)
+  // Điều lấy từ loại cha ("voi có lông" vì thú có lông, chủ 23/12): ghi cả điều của loại cha và câu "không" để dạy riêng.
+  const T = tenFn(kho)
+  const themKe = (c) => {
+    c = c.replace(/\s+/g, ' ').trim()
+    const v = timVat(c, biet); if (!v.length || v[0].i !== 0) return false
+    const w = c.split(' '), x = kho.khoaCua(w.slice(0, v[0].n).join(' ')), du = w.slice(v[0].n).join(' ')
+    if (!du) return false
+    for (const cha of chaCua(kho, x, 2)) {
+      const c2 = `${T(cha)} ${du}`, ds = coDieu(c2) || coDieu(c2, true)
+      if (!ds) continue
+      const id = 'ke:' + ds.map((p) => p.id).sort().join(','); if (da.has(id)) return true
+      da.add(id)
+      ra.push({ chu: hoa(c), id: ds.map((p) => p.id), cha: T(cha), ten: T(x), khong: hoa(cauCua({ ...ds[0], ct: x, phu: true }, T)) + '.' })
+      return true
+    }
+    return false
+  }
   const dau = (s) => { const v = timVat(s, biet); return v.length && v[0].i === 0 ? s.split(/\s+/).slice(0, v[0].n).join(' ') : null }
   const NHAN = { 'là': 'là', 'có': 'có', 'số lượng': 'có', 'sống ở / ở': 'ở', 'ở': 'ở', 'ăn': 'ăn', 'biết / tập tính': '', 'khác': '' }
   for (let dong of String(chu || '').split('\n')) {
     dong = dong.replace(/^\s*[•\-*]\s*/, '').replace(/\([^)]*\)/g, ' ').replace(/^(?:Suy ra thêm|Kéo theo|Hiểu là|Đường nối)[^:]*:\s*/i, '').trim()
     if (!dong || /^(?:Liên quan gần|Tất cả điều)/i.test(dong)) continue
     let m = dong.match(/^Giống nhau:\s*(?:cả hai\s+)?(?:đều\s+)?(.+)$/i)
-    if (m) { for (const v of vatHoi) for (const cl of m[1].replace(/[.]$/, '').split(/,\s*/)) them(`${v} ${cl}`); continue }
+    if (m) { for (const v of vatHoi) for (const cl of m[1].replace(/[.]$/, '').split(/,\s*/)) them(`${v} ${cl}`) || themKe(`${v} ${cl}`); continue }
     if (/^Khác nhau:?$/i.test(dong)) continue
     m = dong.match(/^([^:,]{1,20}):\s*(.+)$/)
     if (m && vatHoi.length) {
       const nh = NHAN[m[1].toLowerCase().trim()]
-      if (nh !== undefined) { for (const it of m[2].split(/,\s*/)) them(`${vatHoi[0]} ${nh ? nh + ' ' : ''}${it.replace(/[.]$/, '').trim()}`); continue }
+      if (nh !== undefined) { for (const it of m[2].split(/,\s*/)) { const c = `${vatHoi[0]} ${nh ? nh + ' ' : ''}${it.replace(/[.]$/, '').trim()}`; them(c) || them(c, true) || themKe(c) } continue }
     }
     for (let cau of dong.split(/(?<=[.!?])\s+|\s*→\s*/)) {
       cau = cau.replace(/[.!?…]+$/, '').replace(/^(?:có thể nói là|có thể nói|có lẽ là|có lẽ|hình như là|hình như|chắc là|đúng vậy|đúng|có|không|vâng)[,\s]+(?=\S)/i, '').replace(/\s+(?:chăng|đấy|nhé|nhỉ|đó|à|ạ)$/i, '').trim(); if (!cau) continue
@@ -773,7 +790,7 @@ function dieuTrongDap(chu, hoi) {
       const tu0 = c0.split(/\s+/), dong0 = chu0 ? tu0.slice(0, chu0.split(/\s+/).length + 1).join(' ') : null
       for (const [i, v] of cl.entries()) {
         const thu = i === 0 ? [c0] : [dau(v) ? v : null, chu0 && `${chu0} ${v}`, dong0 && `${dong0} ${v}`].filter(Boolean)
-        if (!thu.some((x) => them(x))) [thu[0], ...thu.slice(1).reverse()].some((x) => them(x, true))
+        if (!thu.some((x) => them(x)) && ![thu[0], ...thu.slice(1).reverse()].some((x) => them(x, true))) thu.some((x) => themKe(x))
       }
       // "Ó cá, mèo, gấu ăn cá": các tên trơn phía trước dùng chung vị ngữ của vế cuối.
       const cuoi = cl.at(-1), lv = cl.length > 1 && dau(cuoi)
@@ -798,7 +815,7 @@ async function quenDieu(cau) {
   const pt = phanTich(m[1], (t) => kho.biet(t))
   if (pt.kieu !== 'day' || !kho.biet(pt.ve.ct)) return { chu: `Mình không tìm thấy điều “${m[1]}” để quên.`, ly_do: ['Gõ đúng câu như lúc dạy, ví dụ: Quên: Hổ có râu.'] }
   const kd = khoa(pt.ve.dt)
-  const ds = kho.cua(kho.khoaCua(pt.ve.ct)).filter((p) => p.qh === pt.ve.qh && (p.dt === kho.khoaCua(pt.ve.dt) || p.dt === kd) && p.tt !== 'bi_bac_bo' && !!p.phu === !!pt.ve.phu)
+  const ds = kho.cua(kho.khoaCua(pt.ve.ct)).filter((p) => p.qh === pt.ve.qh && (p.dt === kho.khoaCua(pt.ve.dt) || p.dt === kd) && p.tt !== 'bi_bac_bo' && (tv(p).f > 0.5) === !pt.ve.phu)
   if (!ds.length) return { chu: `Mình không tìm thấy điều “${m[1]}” để quên.`, ly_do: ['Gõ đúng câu như lúc dạy, ví dụ: Quên: Hổ có râu.'] }
   kho.giaoDich('quên: ' + m[1], () => { for (const p of ds) kho.dat('md:' + p.id, { ...p, tt: 'bi_bac_bo' }, 'chủ bảo quên', m[1], 'chu') })
   const nhom = kho.nk.at(-1)?.nhom

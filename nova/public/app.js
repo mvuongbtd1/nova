@@ -304,11 +304,25 @@ function traLoi(r) {
 }
 function moSua(d, ds) {
   const o = document.createElement('div'); o.className = 'sua'
-  o.innerHTML = '<div class="mo">Điều nào sai thì bấm ✗ để NOVA quên:</div>' + ds.map((c, i) => `<div class="dieu"><span>${thoat(c.chu)}</span><button class="lien" data-i="${i}">✗ Quên</button></div>`).join('') +
+  o.innerHTML = '<div class="mo">Điều nào sai thì bấm ✗ để NOVA quên:</div>' + ds.map((c, i) => c.cha
+    ? `<div class="dieu ke"><span>${thoat(c.chu)} <i class="mo">(vì là ${thoat(c.cha)})</i></span><span class="hai-nut"><button class="lien" data-r="${i}">Sai riêng ${thoat(c.ten)}</button><button class="lien" data-c="${i}">Sai với cả ${thoat(c.cha)}</button></span></div>`
+    : `<div class="dieu"><span>${thoat(c.chu)}</span><button class="lien" data-i="${i}">✗ Quên</button></div>`).join('') +
     '<div style="display:flex;gap:6px;margin-top:6px"><input placeholder="Dạy câu đúng, ví dụ: Hổ có râu." style="flex:1;min-width:0"><button class="nut nho">Dạy</button></div>'
   o.addEventListener('click', async (e) => {
     const b = e.target.closest('button'); if (!b) return
     e.stopPropagation()
+    // Điều lấy từ loại cha: "Sai riêng voi" dạy câu "Voi không có lông."; "Sai với cả thú" quên điều của thú.
+    if (b.dataset.r !== undefined || b.dataset.c !== undefined) {
+      const c = ds[+(b.dataset.r ?? b.dataset.c)], dong = b.closest('.dieu'), o2 = dong.querySelector('.hai-nut')
+      if (b.dataset.nhom) { await goi('hoanTac', b.dataset.nhom); dong.firstChild.classList.remove('da-quen'); o2.innerHTML = '<span class="mo">Đã hoàn tác.</span>'; ve(); return }
+      const kq = b.dataset.r !== undefined ? await goi('gui', c.khong) : await goi('quenId', c.id, `${c.cha} ${c.chu.split(' ').slice(c.ten.split(' ').length).join(' ')}`)
+      if (kq.hoanTac) {
+        dong.firstChild.classList.add('da-quen')
+        o2.innerHTML = `<span class="mo">${b.dataset.r !== undefined ? 'Đã dạy: ' + thoat(c.khong) : 'Đã quên với cả ' + thoat(c.cha)}</span> <button class="lien" data-${b.dataset.r !== undefined ? 'r' : 'c'}="${b.dataset.r ?? b.dataset.c}" data-nhom="${kq.hoanTac}">Hoàn tác</button>`
+        ve()
+      } else o2.innerHTML = `<span class="mo">${thoat(kq.chu || 'Không sửa được.')}</span>`
+      return
+    }
     if (b.dataset.i !== undefined) {
       const dong = b.parentNode, nhom = b.dataset.nhom
       if (nhom) { await goi('hoanTac', nhom); dong.firstChild.classList.remove('da-quen'); b.textContent = '✗ Quên'; delete b.dataset.nhom; ve(); return }

@@ -868,7 +868,7 @@ export const BAI = [
       ok(/0,1–0,3 tấn \(100–300 kg\)/.test(h('Hổ khoảng mấy tấn?')), 'đổi đơn vị: ' + h('Hổ khoảng mấy tấn?'))
       ok(traHoSo(k8, 'báo nặng bao nhiêu?')?.hoiThay === 'Khối lượng của báo là gì?', 'chưa biết số đo mà không hỏi thầy')
       ok(!traHoSo(k8, 'Hổ nặng 200 kg.') && chuanSoDo('Hổ nặng khoảng 100-300 kg.') === 'Khối lượng của hổ là 100–300 kg.', 'câu dạy số đo')
-      ok(/Họ: mèo/.test(h('kể hết về hổ')) && /lông màu vàng/.test(h('kể hết về hổ')) && /lông mao \(vì là thú\)/.test(h('kể hết về hổ')), 'hồ sơ: ' + h('kể hết về hổ').replace(/\n/g, ' / '))
+      ok(/Họ: mèo/.test(h('kể hết về hổ')) && /lông màu vàng/.test(h('kể hết về hổ')) && /Có: lông mao/.test(h('kể hết về hổ')) && !/vì là/.test(h('kể hết về hổ')) && /Vì hổ là thú/.test((traHoSo(k8, 'kể hết về hổ')?.ly_do || []).join(' ')), 'hồ sơ: ' + h('kể hết về hổ').replace(/\n/g, ' / '))
       ok(hoSo(k8, 'hổ').thieu.includes('tuoi_tho') && !hoSo(k8, 'hổ').thieu.includes('khoi_luong'), 'hồ sơ không biết mình thiếu gì')
       ok(/hổ/.test(h('loài nào thuộc họ mèo?')) && /báo/.test(h('loài nào thuộc họ mèo?')) && /mèo/.test(h('loài nào thuộc họ mèo?')), 'họ: ' + h('loài nào thuộc họ mèo?'))
       ok(/^Mình biết 3 loài/.test(h('có bao nhiêu loài họ mèo?')), 'đếm họ: ' + h('có bao nhiêu loài họ mèo?'))

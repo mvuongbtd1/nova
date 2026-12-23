@@ -123,7 +123,7 @@ export function hoSo(D, tenGo) {
   const thieu = KHUNG[nhom].filter((c) => !o.has(c))
   return { k, ten: ten(D, k), nhom, o, thieu }
 }
-const gtChu = (x) => (x.bp ? `${x.bp} màu ${x.gt}` : x.cot === 'mua' && /^mùa (?:hoa|quả)$/.test(x.p?.qh) ? `${x.p.qh.slice(4)}: ${x.gt}` : x.gt) + (x.suy ? ` (vì là ${x.suy})` : '')
+const gtChu = (x) => (x.bp ? `${x.bp} màu ${x.gt}` : x.cot === 'mua' && /^mùa (?:hoa|quả)$/.test(x.p?.qh) ? `${x.p.qh.slice(4)}: ${x.gt}` : x.gt) 
 export function hoSoChu(hs) {
   const dong = []
   for (const cot of Object.keys(COT)) {
@@ -132,7 +132,11 @@ export function hoSoChu(hs) {
     dong.push(`• ${COT[cot]}: ${ds.slice(0, 12).map(gtChu).join(', ')}${ds.length > 12 ? '…' : ''}`)
   }
   const tong = KHUNG[hs.nhom].length, co = tong - hs.thieu.length
-  return { chu: `Tất cả điều mình biết về ${hs.ten}:\n` + dong.join('\n'), ly_do: [`Mình biết ${co}/${tong} mục chính về ${hs.ten}.` + (hs.thieu.length ? ` Còn thiếu: ${hs.thieu.map((c) => COT[c].toLowerCase()).join(', ')}.` : '')] }
+  // Điều lấy từ loại cha không ghi "(vì là thú)" trong câu (chủ 23/12: "bỏ vì là thú"); chạm vào khung mới thấy.
+  const ke = new Map()
+  for (const ds of hs.o.values()) for (const x of ds) if (x.suy) ke.set(x.suy, [...(ke.get(x.suy) || []), gtChu(x)])
+  const lyKe = [...ke].map(([cha, ds]) => `Vì ${hs.ten} là ${cha} nên mình nghĩ ${hs.ten} cũng: ${ds.join(', ')}. Sai thì bấm ✏️ Sửa.`)
+  return { chu: `Tất cả điều mình biết về ${hs.ten}:\n` + dong.join('\n'), ly_do: [...lyKe, `Mình biết ${co}/${tong} mục chính về ${hs.ten}.` + (hs.thieu.length ? ` Còn thiếu: ${hs.thieu.map((c) => COT[c].toLowerCase()).join(', ')}.` : '')] }
 }
 
 // ---------- số đo ----------
