@@ -17,6 +17,7 @@ import { apKhuon, noiDap, dungMach, LOAI_DAP } from './cach-noi.js'
 import { taiHopLe, miengHopLe } from './tai-mieng.js'
 import { locGiaoAn, tachDong, yeuCauSoan } from './huan-luyen.js'
 import { TaiNoRon } from './tai-no-ron.js'
+import { soMoi, ghiLuot, theoMach, traLy } from './mach-chuyen.js'
 import { giaiDeBai, docDongNghia, apDongNghia, hocCau, gomCau } from './dong-co.js'
 import { traTuTrong, noiTuDien } from './tu-dien.js'
 import { khongDau, themDauVoi, themDauTen, soKho, chuanKho } from './them-dau.js'
@@ -798,6 +799,27 @@ export const BAI = [
       ok(d6 >= 4, `tai hỏi chung nghe đúng ${d6}/${CAP6.length}: ${lai.join('; ')}`)
       const r7 = t6.nghe('quả nào có vị chua vậy ta', biet6, 0.7, so6); if (r7) ok(/sấu|bưởi/i.test(hoiKhung(k6, r7.cau)?.chu || ''), 'quả gì chua: ' + hoiKhung(k6, r7.cau)?.chu)
       for (const c of ['mít có vị ngọt', 'cảm ơn nha']) { const r = t6.nghe(c, biet6, 0.7, so6); ok(!r || r.loai === 'khac', `“${c}” không phải câu hỏi mà tai nghe thành “${r && r.cau}”`) } }
+    // Sổ mạch chuyện (chủ 23/12): đại từ, câu cụt, "còn …", danh sách, "tại sao", câu dạy có "nó"; chữ khung không bị nhập vào tên.
+    { const k7 = moi(); daySo(k7, ['Gà là chim.', 'Vịt là chim.', 'Gà có 2 chân.', 'Cá cờ là cá.', 'Cá có vây.'])
+      const o = { biet: (t) => k7.biet(t), coVat: (x) => k7.biet(x) && k7.cua(k7.khoaCua(x)).some((p) => p.qh === 'là'), laHoi: (c) => /\?$/.test(c) || /(?:^|\s)(?:gì|mấy|không|nào|đâu|sao)(?:\s|$)/.test(c) }
+      const so = soMoi(); ghiLuot(so, { hoi: 'Gà có mấy chân?', cts: ['gà'], chu: 'Gà có 2 chân.', ly: ['• gà có 2 chân: chủ dạy'], tt: 'da_xac_minh' })
+      const t = (c) => theoMach(c, so, o)
+      ok(t('vậy nó có bay không?')?.cau === 'Gà có bay không?', 'nó: ' + JSON.stringify(t('vậy nó có bay không?')))
+      ok(t('còn cánh?')?.cau === 'Gà có mấy cánh?', 'còn cánh: ' + JSON.stringify(t('còn cánh?')))
+      ok(t('còn vịt thì sao?')?.cau === 'Vịt có mấy chân?', 'còn vịt: ' + JSON.stringify(t('còn vịt thì sao?')))
+      ok(t('vậy mấy cánh?')?.cau === 'Gà mấy cánh?', 'câu cụt: ' + JSON.stringify(t('vậy mấy cánh?')))
+      ok(t('tại sao?')?.ly && /chủ dạy/.test(traLy(t('tại sao?').ly).chu), 'tại sao: ' + JSON.stringify(t('tại sao?')))
+      ok(t('Nó 3 tuổi.')?.day === 'Gà 3 tuổi.', 'câu dạy có nó: ' + JSON.stringify(t('Nó 3 tuổi.')))
+      ok(!t('Cá có vây không?') && !t('cảm ơn'), 'câu đủ ý mà vẫn tra sổ: ' + JSON.stringify(t('Cá có vây không?')))
+      ghiLuot(so, { hoi: 'Quả gì có vị chua?', cts: [], ds: ['quả sấu', 'bưởi', 'mận'], chu: 'Quả sấu, bưởi, mận có vị chua.' })
+      ok(t('quả thứ hai vị gì?')?.cau === 'Bưởi vị gì?', 'thứ hai: ' + JSON.stringify(t('quả thứ hai vị gì?')))
+      ok(t('trong đó quả nào có múi?')?.loc?.vi_ngu === 'có múi', 'trong đó: ' + JSON.stringify(t('trong đó quả nào có múi?')))
+      ghiLuot(so, { hoi: 'So sánh gà và vịt', cts: ['gà', 'vịt'], chu: 'Giống nhau…' })
+      ok(t('nó có mào không?')?.hoiLai?.length === 2, 'hai vật mà không hỏi lại: ' + JSON.stringify(t('nó có mào không?')))
+      ok(t('cả hai có bay không?')?.nhieu?.join('|') === 'Gà có bay không?|Vịt có bay không?', 'cả hai: ' + JSON.stringify(t('cả hai có bay không?')))
+      ok(t('con kia có mào không?')?.cau === 'Vịt có mào không?', 'con kia: ' + JSON.stringify(t('con kia có mào không?')))
+      so.luc = Date.now() - 31 * 60000; ok(!t('nó có mào không?'), 'quá 30 phút mà chưa quên')
+      ok(chuanKho(k7, 'Cá có vây không?').cau.toLowerCase() === 'cá có vây không?', 'chữ “có” bị nhập vào tên cá cờ: ' + chuanKho(k7, 'Cá có vây không?').cau) }
     return 'đúng / không đúng theo điều đã biết; gì / con gì / ai trả lời từ mọi quan hệ, mượn của loài; chấm bài kiểm tra; có biết … không; rút gọn câu hỏi; câu hỏi thiếu dấu ? không bị ghi nhớ; từ đồng nghĩa; tra từ điển; câu không dấu; hỏi một cái tên'
   } },
   { gd: 'thêm', so: 28, ten: 'Con vật: “hổ” = “con hổ” với mọi loài, “con vật” = động vật', chay() {

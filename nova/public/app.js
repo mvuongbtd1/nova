@@ -244,9 +244,16 @@ function traLoi(r) {
   if (r.doan) {
     const c = document.createElement('div'); c.className = 'hang-nut'
     const nut = (chu, phu, lam) => { const b = document.createElement('button'); b.className = 'nut nho' + (phu ? ' phu' : ''); b.textContent = chu; b.onclick = async () => { c.remove(); try { traLoi(await lam()) } catch (e) { traLoi({ chu: 'Lỗi: ' + e.message }) } ve() }; c.appendChild(b) }
+    if (r.doan.cach === 'mach') {
+      // Theo mạch chuyện: chọn thì làm theo câu đó, không nhớ cách nói; "Không phải" thì nhờ nói rõ tên.
+      if (r.doan.ds.length > 1) for (const c2 of r.doan.ds) nut(c2, false, () => goi('xacNhanMach', c2))
+      else nut('Đúng', false, () => goi('xacNhanMach', r.doan.cau))
+      nut('Không phải', true, async () => ({ chu: 'Bạn nói rõ tên giúp mình nhé.' }))
+    } else {
     if (r.doan.ds.length > 1) for (const c2 of r.doan.ds) nut(c2, false, () => goi('xacNhanY', r.doan.goc, c2))
     else nut('Đúng', false, () => goi('xacNhanY', r.doan.goc, r.doan.cau))
     nut('Không phải', true, () => goi('khongPhaiY', r.doan.goc, r.doan.cau))
+    }
     d.appendChild(c)
   }
   // Tai nơ-ron nghe câu nói tự nhiên: chủ chấm ✓ / ✗ để nó học (chủ 20/12).

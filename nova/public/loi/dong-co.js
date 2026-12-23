@@ -1,6 +1,7 @@
 // NOVA – động cơ: mọi việc đọc / ghi bộ não, trả về dữ liệu thuần (chữ, số) cho giao diện.
 // Chạy trong Web Worker (worker.js) để suy luận không làm giật màn hình; máy không có Worker module thì chạy ngay trên trang.
-import { moKho, saoLuuNgay, daBenVung, docTai, luuTai } from './luu.js'
+import { moKho, saoLuuNgay, daBenVung, docTai, luuTai, docMach, luuMach } from './luu.js'
+import { soMoi, conHan, ghiLuot, theoMach, traLy } from './mach-chuyen.js'
 import { TaiNoRon } from './tai-no-ron.js'
 import { Kho, tv, TU_GHEP } from './kho.js'
 import { phanTich, goiY, cauCua, hoa, tenFn, chuVoNghia } from './ngon-ngu.js'
@@ -236,6 +237,72 @@ async function noiLai(cau, ra) {
 }
 // Mạch chuyện: câu hỏi vừa trả lời (để hiểu "nó", "còn X thì sao?"). Chỉ trong bộ nhớ, tắt app là quên.
 let mach = null
+// Sổ mạch chuyện (chủ 23/12, mach-chuyen.js): vài lượt gần nhất, lưu riêng (không vào nhật ký), quá 30 phút thì quên.
+let so = soMoi(), dangMach = false
+const laHoiMach = (c) => /\?\s*$/.test(c) || HOI_TU.test(c) || HOI_CUOI.test(c) || !!rutGon(c).hoi
+const coVatMach = (x) => kho.biet(x) && kho.cua(kho.khoaCua(x)).some((p) => (p.qh === 'là' || p.qh === 'là một') && p.tt !== 'bi_bac_bo')
+// Vật được hỏi trong câu đã hiểu: chủ ngữ của câu hỏi; câu khung chung thì tên đã biết đứng đầu; "A và B" thì cả hai.
+function vatCua(c) {
+  const s = String(c || '').replace(/^\(Hiểu là: “|”\)$/g, '').replace(/[?.!]+\s*$/, '').trim()
+  const hai = s.match(/^(?:so sánh\s+)?(.+?)\s+(?:và|với|hay)\s+(.+?)(?:\s+(?:khác|giống|có|là|ai|con nào|cái nào|thì).*)?$/i)
+  if (hai) { const a = hai[1].replace(/^(?:con|cái|quả|trái)\s+/i, ''), b = hai[2].replace(/^(?:con|cái|quả|trái)\s+/i, ''); if (kho.biet(a) && kho.biet(b)) return [a, b] }
+  const pt = phanTich(s + (/[?]$/.test(c) ? '?' : ''), (t) => kho.biet(t))
+  const ct = pt.ve?.ct || pt.ct
+  if (ct && typeof ct === 'string' && kho.biet(ct)) return [ct]
+  const w = s.split(/\s+/)
+  for (let n = Math.min(4, w.length); n >= 1; n--) { const x = w.slice(0, n).join(' '); if (kho.biet(x) && !/^(?:con|cái|quả|gì|nào|ai|những)$/i.test(x)) return [x.replace(/^(?:con|cái|quả|trái)\s+/i, '')] }
+  return []
+}
+function ghiMach(cau, ra) {
+  if (!ra || ra.khongMach || dangThi || !kho) return
+  const chu = String(ra.chu || '')
+  if (/^(?:\(Hiểu là[^\n]*\n)?(?:Mình chưa hiểu|Bạn gõ có dấu)/.test(chu)) return
+  if (ra.doan && ra.doan.cach !== 'mach') {
+    // NOVA đang hỏi lại ý: vẫn nhớ vật được hỏi (để "màu gì?" sau đó hiểu đúng vật), không nhớ câu trả lời.
+    const hl0 = chu.match(/^\(Hiểu là: “(.+?)”\)/), v0 = vatCua(hl0 ? hl0[1] : String(cau))
+    if (v0.length) { ghiLuot(so, { hoi: hl0 ? hl0[1] : String(cau).trim(), cts: v0, chu: '', day: true }); luuMach(so) }
+    return
+  }
+  if (ra.doan) return
+  const hl = chu.match(/^\(Hiểu là: “(.+?)”\)/)
+  const hoi = hl ? hl[1] : String(cau).trim()
+  const day = !laHoiMach(hoi) && !/\?\s*$/.test(hoi)
+  const dong = chu.split('\n').filter((x) => !/^\((?:Hiểu là|Tai AI|Tai nơ-ron)/.test(x)).join(' ')
+  ghiLuot(so, { hoi, cts: vatCua(hoi), ds: ra.ds || [], ly: ra.ly_do || [], chu: dong, tt: ra.tt, day })
+  luuMach(so)
+}
+// Câu thiếu ý: tra sổ (đại từ, câu cụt, "còn …", danh sách, "tại sao", câu dạy có "nó").
+async function traMach(cau) {
+  if (dangMach || dangThi || !conHan(so)) return null
+  const tm = theoMach(cau, so, { biet: (t) => kho.biet(t), coVat: coVatMach, laHoi: laHoiMach })
+  if (!tm) return null
+  const chay = async (c) => { dangMach = true; try { return await API.gui0(c) } finally { dangMach = false } }
+  if (tm.ly) return { ...traLy(tm.ly), khongMach: true }
+  if (tm.hoiLai) return { chu: 'Bạn hỏi về cái nào?', doan: { goc: cau, cau: tm.hoiLai[0], ds: tm.hoiLai, cach: 'mach' } }
+  if (tm.day) return { chu: `Ý bạn là: “${tm.day}”?`, doan: { goc: cau, cau: tm.day, ds: [tm.day], cach: 'mach' }, ly_do: ['Mình hiểu “nó” theo câu vừa nói. Bấm Đúng thì mình mới nhớ.'] }
+  if (tm.cau) {
+    const sau = await chay(tm.cau)
+    if (/^(?:\(Hiểu là[^\n]*\n)?Mình chưa hiểu/.test(String(sau.chu || ''))) return null
+    return { ...sau, chu: (/^\(Hiểu là/.test(sau.chu) ? '' : `(Hiểu là: “${tm.cau}”)\n`) + sau.chu, ly_do: [...(sau.ly_do || []), `Theo mạch chuyện: ${tm.cach}.`] }
+  }
+  if (tm.nhieu) {
+    const dong = [], ly = []
+    for (const c of tm.nhieu) { const r = await chay(c); dong.push('• ' + String(r.chu || '').split('\n').filter((x) => !/^\(/.test(x)).join(' ')); ly.push(...(r.ly_do || []).slice(0, 2)) }
+    return { chu: dong.join('\n'), tt: 'tra_cuu', ly_do: [...ly, `Theo mạch chuyện: ${tm.cach}.`], khongMach: true }
+  }
+  if (tm.loc) {
+    // "Trong đó quả nào ngọt": hỏi "quả gì có vị ngọt" trên cả kho rồi giữ những tên trong danh sách vừa trả lời.
+    const q = chuanHoi(`${tm.loc.loai || 'cái'} gì ${tm.loc.vi_ngu}?`)
+    const kh = hoiKhung(kho, q)
+    if (!kh || (kh.chua_biet && !kh.hieu)) return null
+    const K = (x) => kho.khoaCua(String(x).toLowerCase())
+    const trong = new Set(tm.loc.ds.map(K)), co = (kh.ds || []).filter((x) => trong.has(K(x)))
+    const phai = q.replace(/^\S+\s+gì\s+/i, '').replace(/[?]$/, '')
+    return { chu: co.length ? `Trong đó, ${co.join(', ')} ${phai}.` : `Trong ${tm.loc.ds.slice(0, 5).join(', ')}${tm.loc.ds.length > 5 ? '…' : ''}, mình chưa biết cái nào ${phai}.`,
+      tt: co.length ? 'tra_cuu' : 'chua_biet', ds: co, ly_do: [...(kh.ly_do || []).filter((x) => co.some((c) => x.toLowerCase().includes(c.toLowerCase()))), `Theo mạch chuyện: “trong đó” là ${tm.loc.ds.slice(0, 10).join(', ')}.`] }
+  }
+  return null
+}
 // Tai nơ-ron trên máy (cấu hình 'tai_no_ron', mặc định BẬT, không cần mạng). Học lại khi có khuôn / cách nói mới.
 let tai = null, taiHoc = null
 const batTNR = () => kho.cauHinh('tai_no_ron', true)
@@ -288,7 +355,7 @@ async function hieuCau(cau, choDoan = true) {
     if (pt.kieu === 'chua_hieu') { const t = await hoiTen(cau); if (t) return t }
     // Khung hỏi chung: "Cây trắc dùng để làm gì?", "Con gì ăn chuột?" (chủ 21/12).
     const kh = pt.kieu === 'chua_hieu' ? (hoiKhung(kho, rg.hoi ? rg.gon : cau) || hoiKhung(kho, cau)) : null
-    if (kh && !kh.chua_biet) return { chu: kh.chu, tt: kh.tt, ly_do: kh.ly_do }
+    if (kh && !kh.chua_biet) return { chu: kh.chu, tt: kh.tt, ly_do: kh.ly_do, ds: kh.ds }
     if (choDoan && pt.kieu === 'chua_hieu') { const k = await thuKhuon(cau); if (k) return k }
     if (choDoan && pt.kieu === 'chua_hieu') { const k = await thuTaiNR(cau); if (k) return k }
     if (choDoan && pt.kieu === 'chua_hieu') { const k = await thuTai(cau); if (k) return k }
@@ -636,6 +703,7 @@ export const API = {
     await kho.choLuu()
     saoLuuNgay(kho)
     const o = await docTai(); if (o) { try { tai = TaiNoRon.nap(o) } catch (e) { tai = null } }
+    { const m = await docMach(); if (m && conHan(m)) so = m }
     setTimeout(hocTai, 3000)
     taiDongNghia()
     return tomTat()
@@ -658,6 +726,18 @@ export const API = {
   // So chữ với kho (chủ 22/12): câu gốc không hiểu / chưa biết thì bỏ dấu so với tên trong kho.
   // ≥ 80% khớp: trả lời theo câu đã sửa; 50–79%: hỏi lại "Ý bạn là…". Không ra thì xử lý câu gốc như cũ (gửi thầy).
   async gui(cau) {
+    const ra = await API.gui1(cau)
+    try { ghiMach(cau, ra) } catch (e) { console.error('Mạch chuyện lỗi', e) }
+    return ra
+  },
+  // Chủ bấm chọn câu NOVA hiểu theo mạch chuyện ("Bạn hỏi về gà hay vịt?", "Ý bạn là: Mi-lu 3 tuổi?"): làm theo câu đó, KHÔNG nhớ cách nói.
+  async xacNhanMach(cau) {
+    dangMach = true
+    let ra; try { ra = await API.gui0(cau) } finally { dangMach = false }
+    try { ghiMach(cau, ra) } catch (e) {}
+    await kho.choLuu(); return ra
+  },
+  async gui1(cau) {
     const nho = !khongDau(cau) && kho.lay('dy:' + boDau(cau))
     if (nho && SO_CHO.has(cau)) return API.gui0(nho.cau)
     // Gõ trơn một cái tên, không dấu "?" ("cần tho", "soc trang"): bỏ dấu so với tên trong kho TRƯỚC khi hiểu thành câu dạy
@@ -699,6 +779,7 @@ export const API = {
   },
   async gui0(cau) {
     cau = apDongNghia(kho, cau)
+    { const m = await traMach(cau); if (m) return m }
     // Câu hỏi nói tự nhiên (chủ 22/12): rút về khuôn chuẩn ("nằm chỗ nào" → "ở đâu", "kể tên vài loài chim" → "Những gì là chim?"),
     // rồi các kiểu hỏi mới (so sánh hai vật, nhiều / ít … nhất).
     if (!khongDau(cau)) {

@@ -674,7 +674,7 @@ export function hoiKhung(D, cau, nsTuy) {
   const ly = tim.slice(0, 10).map((o) => `• ${cauCua({ ...o.p, phu: false }, T)}: ${nguonChu(o.p)}`)
   if (!k.trai) {
     const ten = [...new Set(tim.map((o) => o.o))]
-    return { chu: `${hoa(ten.slice(0, 10).join(', '))}${ten.length > 10 ? '…' : ''} ${k.phai}.`, tt: 'tra_cuu', ly_do: ly, khung: true }
+    return { chu: `${hoa(ten.slice(0, 10).join(', '))}${ten.length > 10 ? '…' : ''} ${k.phai}.`, tt: 'tra_cuu', ly_do: ly, khung: true, ds: ten }
   }
   if (tim[0].ke) {
     const o = tim[0]

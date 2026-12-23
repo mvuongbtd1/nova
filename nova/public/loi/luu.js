@@ -70,6 +70,13 @@ function moDbTai() {
 export async function docTai() {
   try { const db = await moDbTai(); return await new Promise((ok) => { const r = db.transaction('tn').objectStore('tn').get('mo_hinh'); r.onsuccess = () => ok(r.result || null); r.onerror = () => ok(null) }) } catch (e) { return null }
 }
+// Sổ mạch chuyện (mach-chuyen.js): cùng cơ sở dữ liệu riêng, không vào nhật ký bộ não.
+export async function docMach() {
+  try { const db = await moDbTai(); return await new Promise((ok) => { const r = db.transaction('tn').objectStore('tn').get('mach'); r.onsuccess = () => ok(r.result || null); r.onerror = () => ok(null) }) } catch (e) { return null }
+}
+export async function luuMach(o) {
+  try { const db = await moDbTai(); const tx = db.transaction('tn', 'readwrite'); tx.objectStore('tn').put(o, 'mach'); await xong(tx); return true } catch (e) { return false }
+}
 export async function luuTai(o) {
   try { const db = await moDbTai(); const tx = db.transaction('tn', 'readwrite'); tx.objectStore('tn').put(o, 'mo_hinh'); await xong(tx); return true } catch (e) { return false }
 }
