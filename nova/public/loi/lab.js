@@ -779,6 +779,7 @@ export const BAI = [
       ok(rb.bo === 1 && kb.khoaCua('thủy tinh') === 'thủy tinh' && kb.cua('thủy tinh').length === 1 && kb.cua('sao thủy').length === 1, 'thầy rút lại câu tên khác → tách lại')
       { const kd = new Kho(); kd.day({ ct: 'Dứa', qh: 'có', dt: 'gai', ctDau: true }, { k: 'thay', cau: 'Dứa có gai.' }); kd.day({ ct: 'Quả dừa', qh: 'có', dt: 'nước', ctDau: true }, { k: 'thay', cau: 'Quả dừa có nước.' })
         ok(chuanKho(kd, 'quả dứa có gai không?')?.cau !== 'quả dừa có gai không?', 'giữ “quả dứa” gõ đúng dấu, không đổi thành “quả dừa”') }
+      ok(/^\s*(?:quên|xóa điều)/i.test('Quên: hổ may chân') && !/\?\s*$/.test('Quên: hổ may chân'), 'lệnh quên')
       const kt = new Kho(); kt.day({ ct: 'Chai', qh: 'chất liệu', dt: 'thủy tinh' }, { k: 'thay', cau: 'Chất liệu của Chai là thủy tinh.' })
       kt.day({ ct: 'chai', qh: 'màu', dt: 'xanh' }, { k: 'thay', cau: 'Màu của chai là xanh.' })
       kt.day({ ct: 'Huế', qh: 'ở', dt: 'miền Trung' }, { k: 'thay', cau: 'Huế ở miền Trung.' }); kt.day({ ct: 'huế', qh: 'có', dt: 'sông Hương' }, { k: 'thay', cau: 'x' })

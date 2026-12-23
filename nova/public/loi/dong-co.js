@@ -4,7 +4,7 @@ import { moKho, saoLuuNgay, daBenVung, docTai, luuTai, docMach, luuMach, docTron
 import { soMoi, conHan, ghiLuot, theoMach, traLy } from './mach-chuyen.js'
 import { TaiNoRon } from './tai-no-ron.js'
 import { Kho, tv, TU_GHEP } from './kho.js'
-import { phanTich, goiY, cauCua, hoa, tenFn, chuVoNghia } from './ngon-ngu.js'
+import { phanTich, goiY, cauCua, hoa, tenFn, chuVoNghia, khoa } from './ngon-ngu.js'
 import { hoi, hoiKhung, bietVe, tachKhung, nguonChu, LopTam } from './suy-luan.js'
 import { TEN_TT } from './chan-tri.js'
 import { GOI_GOC } from './goi-goc.js'
@@ -709,6 +709,24 @@ async function themDau(cau) {
     ly_do: ['Mình tự thêm dấu cho câu không dấu. Bấm Đúng thì mình nhớ, lần sau gõ y vậy là hiểu luôn.'] }
 }
 
+// ---------- quên một điều sai (chủ 23/12: "muốn dạy lại chỗ … nhưng không biết cách") ----------
+// "Quên: hổ may chân" / "xóa điều: Hổ có râu" → bác bỏ điều đó (cả điều chủ tự dạy), bấm Hoàn tác được.
+const QUEN_RE = /^\s*(?:quên|xóa điều|xoá điều|xóa câu|xoá câu|bỏ điều)\s*(?:điều|câu|đi)?\s*[:：]?\s*[“"']?(.+?)[”"']?\s*[.!]?\s*$/i
+async function quenDieu(cau) {
+  const m = String(cau || '').match(QUEN_RE)
+  // Câu hỏi về chữ "quên" ("Quên là gì?", "quên có nghĩa gì") không phải lệnh.
+  if (!m || laKhach(kho) || /\?\s*$/.test(cau) || /^(?:là|có|nghĩa|mất|đi)(?:\s|$)/i.test(m[1])) return null
+  const pt = phanTich(m[1], (t) => kho.biet(t))
+  if (pt.kieu !== 'day' || !kho.biet(pt.ve.ct)) return { chu: `Mình không tìm thấy điều “${m[1]}” để quên.`, ly_do: ['Gõ đúng câu như lúc dạy, ví dụ: Quên: Hổ có râu.'] }
+  const kd = khoa(pt.ve.dt)
+  const ds = kho.cua(kho.khoaCua(pt.ve.ct)).filter((p) => p.qh === pt.ve.qh && (p.dt === kho.khoaCua(pt.ve.dt) || p.dt === kd) && p.tt !== 'bi_bac_bo' && !!p.phu === !!pt.ve.phu)
+  if (!ds.length) return { chu: `Mình không tìm thấy điều “${m[1]}” để quên.`, ly_do: ['Gõ đúng câu như lúc dạy, ví dụ: Quên: Hổ có râu.'] }
+  kho.giaoDich('quên: ' + m[1], () => { for (const p of ds) kho.dat('md:' + p.id, { ...p, tt: 'bi_bac_bo' }, 'chủ bảo quên', m[1], 'chu') })
+  const nhom = kho.nk.at(-1)?.nhom
+  await kho.choLuu()
+  return { chu: `Đã quên: ${m[1].replace(/^\p{Ll}/u, (c) => c.toUpperCase())}.`, hoanTac: nhom, ly_do: ['Bấm Hoàn tác nếu quên nhầm. Muốn dạy lại thì gõ câu đúng, ví dụ: Sư tử có râu.'] }
+}
+
 // ---------- tự học cách hiểu câu hỏi (hoc-hieu.js, chủ 23/12) – chạy SAU mọi cách hiểu cũ ----------
 const HONG_RE = /^(?:\(Hiểu là[^\n]*\n)?(?:Mình chưa hiểu|Mình chưa biết|Bạn gõ có dấu|Thành thật mà nói|Thì mình chưa biết)/
 const traLoiDuoc = (r) => !!r && !r.doan && r.tt !== 'chua_biet' && r.tt !== 'chua_hieu' && !r.chua_biet && !HONG_RE.test(String(r.chu || ''))
@@ -841,6 +859,7 @@ export const API = {
   // So chữ với kho (chủ 22/12): câu gốc không hiểu / chưa biết thì bỏ dấu so với tên trong kho.
   // ≥ 80% khớp: trả lời theo câu đã sửa; 50–79%: hỏi lại "Ý bạn là…". Không ra thì xử lý câu gốc như cũ (gửi thầy).
   async gui(cau) {
+    { const q = await quenDieu(cau); if (q) return q }
     let ra = await API.gui1(cau)
     try { ra = trucGiac(cau, ra) } catch (e) { console.error('Trực giác lỗi', e) }
     try { ghiMach(cau, ra) } catch (e) { console.error('Mạch chuyện lỗi', e) }
