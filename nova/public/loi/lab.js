@@ -756,9 +756,13 @@ export const BAI = [
     const bk = (t) => ['ô tô', 'lợn', 'biết', 'tàu hỏa', 'xe lửa'].includes(t)
     const dn = docDongNghia('Đây là danh sách:\n1. **Rành** = biết\n- xe hơi = ô tô, xe con\nlợn = heo , xe lửa = tàu hỏa\nba = bố\nthạo => biết (kỹ năng)', bk, bk)
     const dnS = dn.cap.map((c) => c.tu + '=' + c.chuan).join(',')
-    ok(dnS === 'rành=biết,thạo=biết,xe hơi=ô tô,xe con=ô tô,heo=lợn,tàu hỏa=xe lửa', 'đọc từ đồng nghĩa: ' + dnS)
-    ok(dn.ten.length === 1 && dn.ten[0] === 'Xe lửa còn gọi là tàu hỏa.', 'hai tên đã biết → câu gộp tên')
+    ok(dnS === 'rành=biết,thạo=biết,xe hơi=ô tô,xe con=ô tô,heo=lợn,xe lửa=tàu hỏa', 'đọc từ đồng nghĩa: ' + dnS)
+    ok(dn.ten.length === 1 && dn.ten[0] === 'Tàu hỏa còn gọi là xe lửa.', 'hai tên đã biết → câu gộp tên')
     ok(dn.bo.length === 2, 'bỏ tiêu đề và từ nhiều nghĩa')
+    // Nạp thêm (chủ 23/12): không gộp nhầm từ khác dấu, vế phải biết thì làm chuẩn.
+    const bk2 = (t) => ['lợn', 'heo', 'lớn', 'quả dứa', 'quả dừa', 'trái dừa'].includes(t)
+    const dn3 = docDongNghia('heo = lợn\nto lớn = lớn\ntrái thơm = quả dứa\ntrái dừa = quả dừa', bk2, bk2)
+    ok(dn3.cap.map((c) => c.tu + '=' + c.chuan).join(',') === 'heo=lợn,to lớn=lớn,trái thơm=quả dứa,trái dừa=quả dừa', 'không gộp lợn/lớn, dứa/dừa: ' + JSON.stringify(dn3.cap))
     const kdn = { tatCa: () => [{ tu: 'rành', chuan: 'biết' }, { tu: 'biết', chuan: 'hiểu' }, { tu: 'xe hơi', chuan: 'ô tô' }] }
     ok(apDongNghia(kdn, 'Bạn rành xe hơi không?') === 'Bạn hiểu ô tô không?' && apDongNghia(kdn, 'Xe hơi chạy.') === 'Ô tô chạy.', 'đổi từ theo chuỗi, giữ hoa đầu câu')
     const dn2 = docDongNghia('Đẹp là tính từ.\nĐẹp có nét chung.\nĐẹp giống xinh.\nVui đồng nghĩa với mừng\nđẹp, xinh, tươi')

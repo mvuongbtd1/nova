@@ -1,0 +1,137 @@
+// Từ đồng nghĩa nạp vào não chung (chủ 23/12: "nạp thêm từ đồng nghĩa").
+// NOVA ĐỔI từ ngay khi đọc câu (apDongNghia), nên chỉ chọn cặp AN TOÀN:
+//   - từ địa phương / tên gọi khác của cùng một thứ: "heo = lợn", "xe hơi = ô tô";
+//   - KHÔNG lấy từ một chữ nhiều nghĩa hoặc nằm trong từ ghép khác ("bắp" (bắp tay), "nón" (nón lá), "dù" (dù sao), "thơm",
+//     "chén", "ly", "mỹ" (mỹ thuật), "nhật" (nhật ký), "ngò" (ngò gai)…) – viết dạng hai chữ ("trái bắp", "nước Mỹ") cho chắc;
+//   - KHÔNG đổi nghĩa ("tủ đá" ≠ "tủ lạnh", "rau thơm" ≠ "rau mùi") và không đổi cụm đang dùng trong kiến thức ("môi trường sống").
+// Vế PHẢI là từ chuẩn: từ NOVA biết nhiều điều nhất (kiểm bằng não trên mây lúc soạn).
+// Dùng: node cong-cu/dong-nghia.mjs → in ra chữ dán được vào ô "Từ đồng nghĩa" (thẻ Học) hoặc gửi POST /dong-nghia.
+export const DONG_NGHIA = `
+heo = lợn
+heo rừng = lợn rừng
+heo con = lợn con
+con heo = con lợn
+xe hơi = ô tô
+xe ô tô = ô tô
+xe lửa = tàu hỏa
+tàu lửa = tàu hỏa
+phi cơ = máy bay
+tàu bay = máy bay
+xe gắn máy = xe máy
+xe hai bánh = xe máy
+máy vi tính = máy tính
+máy điện toán = máy tính
+muỗng = thìa
+muỗng canh = thìa canh
+hạt lạc = đậu phộng
+cái ly = cái cốc
+trái bắp = bắp ngô
+bắp ngô = ngô
+lạc rang = đậu phộng rang
+củ lạc = đậu phộng
+trái thơm = quả dứa
+trái khóm = quả dứa
+quả thơm = quả dứa
+trái mãng cầu ta = quả na
+cái nón = cái mũ
+nón bảo hiểm = mũ bảo hiểm
+cái dù = cái ô
+cây dù = cái ô
+mắt kiếng = mắt kính
+cái mồm = cái miệng
+vịt xiêm = ngan
+bò cạp = bọ cạp
+cá kình = cá voi
+kăng-gu-ru = chuột túi
+nước Mỹ = Hoa Kỳ
+Sài Gòn = Thành phố Hồ Chí Minh
+TP HCM = Thành phố Hồ Chí Minh
+thành phố Sài Gòn = Thành phố Hồ Chí Minh
+Trung Hoa = Trung Quốc
+nước Nhật = Nhật Bản
+tivi = ti vi
+vô tuyến truyền hình = ti vi
+dưa đỏ = dưa hấu
+khoai mì = sắn
+củ mì = sắn
+bông cải = súp lơ
+bông cải xanh = súp lơ xanh
+đậu hũ = đậu phụ
+tàu hũ = đậu phụ
+xì dầu = nước tương
+bột ngọt = mì chính
+da ua = sữa chua
+mòng biển = hải âu
+cá ông = cá voi
+con cọp = con hổ
+ông ba mươi = hổ
+chúa sơn lâm = hổ
+vua sơn lâm = hổ
+xe đò = xe khách
+ghe = thuyền
+cái bóp = cái ví
+bao thư = phong bì
+viết chì = bút chì
+cây viết = cây bút
+viết bi = bút bi
+tập vở = vở
+cuốn tập = quyển vở
+cái chảo chiên = cái chảo
+hột gà = trứng gà
+hột vịt = trứng vịt
+mè = vừng
+hạt mè = hạt vừng
+dầu mè = dầu vừng
+ngò rí = rau mùi
+trái ớt = quả ớt
+trái chuối = quả chuối
+trái cam = quả cam
+trái xoài = quả xoài
+trái dừa = quả dừa
+trái táo = quả táo
+trái nho = quả nho
+trái đu đủ = quả đu đủ
+trái dưa hấu = quả dưa hấu
+trái chanh = quả chanh
+trái bưởi = quả bưởi
+trái mít = quả mít
+trái ổi = quả ổi
+trái vải = quả vải
+trái nhãn = quả nhãn
+trái lê = quả lê
+trái đào = quả đào
+trái mận = quả mận
+trái chôm chôm = quả chôm chôm
+trái sầu riêng = quả sầu riêng
+trái măng cụt = quả măng cụt
+trái thanh long = quả thanh long
+trái cà chua = quả cà chua
+trái bơ = quả bơ
+trái me = quả me
+trái khế = quả khế
+trái hồng = quả hồng
+trái lựu = quả lựu
+trái dâu = quả dâu
+trái kiwi = quả kiwi
+sinh sống = sống
+cư trú = sống
+trú ngụ = sống
+chạy lẹ = chạy nhanh
+mau lẹ = nhanh
+nhanh nhẹn = nhanh
+chậm chạp = chậm
+xinh đẹp = đẹp
+xinh xắn = đẹp
+to lớn = lớn
+nhỏ bé = nhỏ
+thức ăn chính = thức ăn
+đồ ăn = thức ăn
+kẻ thù tự nhiên = thiên địch
+nơi ở = nơi sống
+chỗ ở = nơi sống
+tuổi thọ trung bình = tuổi thọ
+cân nặng trung bình = cân nặng
+`
+
+// ---------- in ra / gửi ----------
+if (import.meta.url === `file://${process.argv[1]}`) console.log(DONG_NGHIA.trim())
