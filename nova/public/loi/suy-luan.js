@@ -506,7 +506,11 @@ export function hoi(D, pt, nsTuy) {
   }
   if (pt.kieu === 'thuoc_tinh' || pt.kieu === 'o_dau') {
     const x = K(pt.ct), qh = pt.kieu === 'o_dau' ? 'ở' : pt.qh
+    // "màu đỏ" và "đỏ" là một (chủ 23/12: "Màu của máu là gì?" báo hai nguồn nói khác nhau): bỏ chữ "màu" đầu rồi gộp.
+    const giong = new Set()
     const ds = D.cua(x).filter((p) => p.qh === qh && dung(p) && !p.dk.length)
+      .sort((a, b) => (b.tt === 'da_xac_minh') - (a.tt === 'da_xac_minh'))
+      .filter((p) => { const g = khoa(T(p.dt)).replace(qh === 'màu' ? /^màu\s+/ : /^$/, ''); if (giong.has(g)) return false; giong.add(g); return true })
     const ch = qh === 'ở' ? `${pt.ct} ở đâu` : `${pt.qh} của ${pt.ct} là gì`
     // "Cá chép ở đâu?": chưa nói thẳng thì theo loài gần nhất (cá ở dưới nước) – có lẽ (chủ 22/12).
     if (!ds.length && qh === 'ở') {
@@ -638,7 +642,10 @@ export function hoiKhung(D, cau, nsTuy) {
   let x = null
   const tw = k.trai.split(' ').filter(Boolean)
   let goiX = ''
-  for (let n = tw.length; n >= 1 && !x; n--) { const c = K(tw.slice(0, n).join(' ')); if (D.cua(c).length) { x = c; goiX = tw.slice(0, n).join(' ').toLowerCase() } }
+  // Quan hệ hai chiều ("A trái với B", "A giống B"): B cũng có điều đó với A (chủ 23/12: "lạnh trái với gì").
+  const HAI_CHIEU = new Set(['trái với', 'giống'])
+  const nguoc = (c) => (D.toi ? D.toi(c).filter((p) => HAI_CHIEU.has(p.qh) && p.ct !== c) : [])
+  for (let n = tw.length; n >= 1 && !x; n--) { const c = K(tw.slice(0, n).join(' ')); if (D.cua(c).length || nguoc(c).length) { x = c; goiX = tw.slice(0, n).join(' ').toLowerCase() } }
   // Tên chủ gõ khác tên trong kho ("sấu" / "trái sấu" = "quả sấu"): so khuôn với câu đã thay bằng tên chủ gõ.
   const tenX = x ? String(T(x)).toLowerCase() : ''
   const cau1 = (p, ct) => {
@@ -654,6 +661,7 @@ export function hoiKhung(D, cau, nsTuy) {
   }
   if (x) {
     for (const p of D.cua(x)) xet(p, x, null)
+    for (const p of nguoc(x)) xet({ ...p, ct: x, dt: p.ct }, x, null)
     if (!tim.length) {
       const phu = new Set(D.cua(x).filter((p) => !dung(p)).map((p) => p.qh + '|' + p.dt))
       for (const a of toTien(D, x, ns).slice(0, 6)) for (const p of D.cua(a.n)) if (!phu.has(p.qh + '|' + p.dt)) xet(p, x, a)

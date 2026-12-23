@@ -398,7 +398,15 @@ async function hieuCau(cau, choDoan = true) {
   const ctMach = pt.ve?.ct || pt.ct
   if (ctMach && pt.kieu !== 'phan_thuc') mach = { ct: String(ctMach), cau: pt.cau }
   // "X là gì?" mà NOVA chưa có điều nào về X: tra từ điển mở (chủ 22/12).
-  if (r.chua_biet && pt.kieu === 'la_gi') { const td = await traTu(pt.ct); if (td) return noiTuDien(td) }
+  // Gặp từ lạ (chủ 23/12 "nova còn yếu từ vựng"): vẫn đọc nghĩa từ điển, và gửi "X là gì?" cho thầy dạy thành điều NOVA biết.
+  if (r.chua_biet && pt.kieu === 'la_gi') {
+    const td = await traTu(pt.ct)
+    if (td) {
+      const o = noiTuDien(td)
+      if (!dangThi && !imLang && ghiCauChuaBiet(kho, `${hoa(String(pt.ct))} là gì?`)) { guiThaySau(); o.ly_do = [...(o.ly_do || []), 'Mình đã gửi từ này cho thầy AI, thầy sẽ dạy mình thêm.'] }
+      return o
+    }
+  }
   if (r.chua_biet) {
     // Hỏi về tên NOVA chưa biết mà gần giống tên đã biết ("Tokyo" – "Tô-ky-ô"): hỏi lại ý.
     const d = choDoan ? await thuDoan(cau, true) : null
@@ -833,6 +841,15 @@ async function hieuMoi(cau, chac) {
   for (const c of apKhuon(dsKh, cau, biet).slice(0, 3)) {
     const r = await thuHieu(c)
     if (traLoiDuoc(r)) return { ...r, chu: `(Hiểu là: “${c}”)\n` + r.chu, ly_do: [...(r.ly_do || []), 'Mình hiểu theo một cách hỏi đã học.'] }
+  }
+  // 1b. Cách hỏi về từ (chủ 23/12 "nova còn yếu từ vựng"): "vì sao vui" → "Cái gì gây ra vui?", "đói thì sao" → "Đói gây ra gì?".
+  {
+    const t = String(cau).replace(/[?!.\s]+$/, '').trim(), ds = []
+    let m = t.match(/^(?:vì sao|tại sao|sao)\s+(?:lại\s+|bị\s+|thấy\s+|mình\s+|người ta\s+)?(.{1,30})$/i)
+    if (m && biet(m[1])) ds.push(`Cái gì gây ra ${m[1]}?`)
+    m = t.match(/^(?:khi\s+|nếu\s+|lúc\s+)?(.{1,30}?)\s+(?:thì\s+sao|thì\s+thế\s+nào|dẫn\s+đến\s+gì|thì\s+bị\s+gì)$/i)
+    if (m && biet(m[1])) ds.push(`${m[1].replace(/^\p{Ll}/u, (c) => c.toUpperCase())} gây ra gì?`)
+    for (const c of ds) { const r = await thuHieu(c); if (traLoiDuoc(r)) return { ...r, chu: `(Hiểu là: “${c}”)\n` + r.chu } }
   }
   if (chac) return null
   // 2. Khuôn gần (cùng cụm ý) và 3. đoán quan hệ từ chữ lạ: chỉ đưa cách hiểu TRẢ LỜI ĐƯỢC, hỏi lại trước khi nhớ.

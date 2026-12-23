@@ -779,6 +779,12 @@ export const BAI = [
       ok(rb.bo === 1 && kb.khoaCua('thủy tinh') === 'thủy tinh' && kb.cua('thủy tinh').length === 1 && kb.cua('sao thủy').length === 1, 'thầy rút lại câu tên khác → tách lại')
       { const kd = new Kho(); kd.day({ ct: 'Dứa', qh: 'có', dt: 'gai', ctDau: true }, { k: 'thay', cau: 'Dứa có gai.' }); kd.day({ ct: 'Quả dừa', qh: 'có', dt: 'nước', ctDau: true }, { k: 'thay', cau: 'Quả dừa có nước.' })
         ok(chuanKho(kd, 'quả dứa có gai không?')?.cau !== 'quả dừa có gai không?', 'giữ “quả dứa” gõ đúng dấu, không đổi thành “quả dừa”') }
+      // Từ vựng (chủ 23/12): chữ gõ đủ dấu giữ nguyên; "trái nghĩa của"; quan hệ hai chiều; mạch không ghép vào "Chạy là gì".
+      { const kv = new Kho(); kv.day({ ct: 'Nông trại', qh: 'có', dt: 'bò', ctDau: true }, { k: 'thay', cau: 'Nông trại có bò.' }); kv.day({ ct: 'Mét', qh: 'là', dt: 'đơn vị', ctDau: true }, { k: 'thay', cau: 'Mét là đơn vị.' })
+        kv.day({ ct: 'Sóc Trăng', qh: 'ở', dt: 'Việt Nam', ctDau: true }, { k: 'thay', cau: 'Sóc Trăng ở Việt Nam.' })
+        ok(chuanKho(kv, 'Nóng trái với lạnh.')?.cau === 'Nóng trái với lạnh.' && chuanKho(kv, 'Đói gây ra mệt.')?.cau === 'Đói gây ra mệt.' && chuanKho(kv, 'sóc trang ở đâu?')?.cau === 'Sóc Trăng ở đâu?', 'chữ đủ dấu giữ nguyên, thiếu dấu theo kho: ' + chuanKho(kv, 'Nóng trái với lạnh.')?.cau + ' / ' + chuanKho(kv, 'sóc trang ở đâu?')?.cau)
+        kv.day({ ct: 'Nóng', qh: 'trái với', dt: 'lạnh', ctDau: true }, { k: 'thay', cau: 'Nóng trái với lạnh.' })
+        ok(/nóng/i.test(hoiKhung(kv, 'Lạnh trái với gì?')?.chu || '') && chuanHoi('trái nghĩa của nóng là gì?') === 'Nóng trái với gì?' && chuanHoi('từ trái nghĩa với cao?') === 'Cao trái với gì?', 'trái nghĩa hai chiều: ' + hoiKhung(kv, 'Lạnh trái với gì?')?.chu) }
       ok(/^\s*(?:quên|xóa điều)/i.test('Quên: hổ may chân') && !/\?\s*$/.test('Quên: hổ may chân'), 'lệnh quên')
       const kt = new Kho(); kt.day({ ct: 'Chai', qh: 'chất liệu', dt: 'thủy tinh' }, { k: 'thay', cau: 'Chất liệu của Chai là thủy tinh.' })
       kt.day({ ct: 'chai', qh: 'màu', dt: 'xanh' }, { k: 'thay', cau: 'Màu của chai là xanh.' })

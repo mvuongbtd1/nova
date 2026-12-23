@@ -12,7 +12,8 @@ export function sua(c) {
 function veHop(v) {
   if (!v || !v.ct || !v.dt) return false
   if (DO_DAI(v.ct) > 4 || DO_DAI(v.dt) > 5) return false
-  if (DONG_TU_CT.test(v.ct)) return false
+  // Chủ ngữ là chính động từ một chữ ("Chạy là di chuyển nhanh", "Ăn trái với nhịn") thì được; "Cá sống", "Chim bay" thì không.
+  if (DO_DAI(v.ct) > 1 && DONG_TU_CT.test(v.ct)) return false
   // "Bò sát bò.": tính chất chỉ là chữ lặp trong tên.
   if (v.xp && v.ct.toLowerCase().split(' ').includes(v.dt.toLowerCase())) return false
   if (/[,;:"“”()]/.test(v.ct + v.dt) && !v.qh.startsWith('cách ')) return false

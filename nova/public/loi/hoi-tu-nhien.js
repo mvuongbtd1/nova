@@ -40,6 +40,10 @@ export function chuanHoi(cau) {
     .replace(/^(.+?)\s+(?:làm\s+(?:nghề|công\s+việc)\s+gì|làm\s+gì)$/i, (m, a) => /^(?:con|cái|chiếc)\s|dùng để$/i.test(a) ? m : `công việc của ${a} là gì`)
     .replace(/^(.+?)\s+có\s+(?:món\s+)?đặc\s+sản\s+gì$/i, 'đặc sản của $1 là gì')
     .replace(/^((?:anh|chị|em)\s+(?:trai|gái)\s+của\s+(?:bố|mẹ|ba|má))\s+(?:gọi\s+là|là)\s+(?:gì|ai)$/i, '$1 là gì')
+  // Từ vựng (chủ 23/12 "nova còn yếu từ vựng"): "trái nghĩa của nóng (là gì)", "từ trái nghĩa với nóng", "nóng trái nghĩa với gì" → "nóng trái với gì".
+  s = s.replace(/^(?:từ\s+)?trái\s+nghĩa\s+(?:của|với)\s+(?:từ\s+)?(.+?)(?:\s+là\s+(?:gì|từ\s+gì|chữ\s+gì))?$/i, '$1 trái với gì')
+    .replace(/^(?:từ\s+)?(.+?)\s+trái\s+nghĩa\s+(?:với|là)\s+(?:gì|từ\s+gì|chữ\s+gì)$/i, '$1 trái với gì')
+    .replace(/^(?:ngược\s+lại|ngược)\s+(?:của|với)\s+(.+?)(?:\s+là\s+gì)?$/i, '$1 trái với gì')
   s = s.replace(/^(.+?)\s+(?:sống|mọc|nằm)\s+ở\s+đâu$/i, '$1 ở đâu')
   s = s.replace(/^(.+?)\s+có\s+(?:sống\s+|nằm\s+)?ở\s+(.+?)\s+(không|hông|ko)$/i, '$1 ở $2 không')
   // Chữ đệm "nó", "mà" (chủ 23/12): "bò nó có ăn cỏ hông" → "bò có ăn cỏ hông", "con gì mà có vây" → "con gì có vây".

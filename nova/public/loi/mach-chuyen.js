@@ -122,6 +122,11 @@ export function theoMach(cau, so, o) {
   if (k) {
     const dau = k[1].split(' ')[0]
     // Câu đã có tên vật ở đầu thì thôi ("ăn gì" thì không, "có" + tên đã biết thì không).
+    // "Chạy là gì", "Nóng trái với gì": chữ đầu là tên đã biết và theo sau là chữ khung → câu đủ ý (chủ 23/12).
+    const tu = k[1].split(' ')
+    if (o.biet(tu[0]) && /^(?:là|trái|gây|dùng|giống|khác)$/i.test(tu[1] || '') && !/^(?:có|là|ở|mấy|bao|màu|vị|dùng)$/i.test(dau)) return null
+    // "Màu của máu là gì?": đã có "của <tên đã biết>" thì câu đủ ý, không ghép vật của câu trước (chủ 23/12: "chợ màu của máu").
+    { const cu = k[1].match(/\scủa\s+(.+?)(?:\s+(?:là|có|ở)\s.*)?$/i); if (cu && (o.biet(cu[1]) || o.biet(cu[1].split(' ').slice(0, 2).join(' ')) || o.biet(cu[1].split(' ')[0]))) return null }
     if (!o.biet(k[1].split(' ').slice(0, 2).join(' ')) || /^(?:có|là|ở|mấy|bao|màu|vị|dùng)$/i.test(dau)) {
       if (v.cts.length > 1) return { hoiLai: v.cts.map((x) => hoaDau(`${x} ${k[1]}`) + '?') }
       return { cau: hoaDau(`${ct} ${k[1]}`) + '?', cach: `hỏi tiếp về ${ct}` }

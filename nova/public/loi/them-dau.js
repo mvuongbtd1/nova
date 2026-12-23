@@ -265,6 +265,10 @@ export function chuanKho(kho, cau, td) {
       // "con dơi" ≠ "con đội", "quả dứa" ≠ "quả dừa", "con cò" ≠ "Cồn Cỏ", "khỉ không" ≠ "khí khổng" (chủ 23/12): phần tên gõ đúng dấu và kho đã biết thì giữ.
       if (n > 1 && chon.toLowerCase() !== goc.toLowerCase() && ((/^(?:con|quả|trái|cái|chiếc|cây|hoa|bông|củ)$/i.test(ws[0]) && CO_DAU.test(goc) && kho.biet(ws.slice(1).join(' '))) ||
         (/^(?:không|hông)$/i.test(ws[n - 1]) && kho.biet(ws.slice(0, -1).join(' '))))) continue
+      // Chữ gõ ĐỦ dấu (mỗi chữ có dấu ở nguồn cũng có dấu khi gõ): người gõ cố ý, giữ nguyên (chủ 23/12):
+      // "Nóng trái với lạnh" ≠ "Nông trại", "mệt" ≠ "mét" (từ điển thiếu cả "mệt", "lạnh" nên không dựa vào từ điển).
+      // "sóc trang" (chữ "trang" thiếu dấu) vẫn theo kho → Sóc Trăng.
+      if (chon.toLowerCase() !== goc.toLowerCase() && CO_DAU.test(goc) && chon.split(' ').every((w, j) => !CO_DAU.test(w) || CO_DAU.test(ws[j]))) continue
       // Chữ khung câu gõ đúng dấu ("có", "là", "ở"…) không bao giờ bị nhập vào một tên: "Cá có vây" ≠ "cá cờ vây" (chủ 23/12).
       if (n > 1 && chon.toLowerCase() !== goc.toLowerCase() && ws.some((w) => /^(?:có|là|ở|của|không|và|với|gì|mấy|nào|đâu|được|thì|cũng|đều|bao|ai|sao)$/i.test(w))) continue
       if (chon !== goc) {
