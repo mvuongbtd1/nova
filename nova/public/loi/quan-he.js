@@ -150,7 +150,7 @@ function chuoiNhanQua(D, a, c, sau = 4) {
 }
 
 // ---------- 3. đường nối hai thứ ----------
-const NUT_CHUNG = /^(?:động vật|sinh vật|vật|thực vật|vật thể|đồ vật|đồ dùng|dụng cụ|thú|chim|cá|người|nơi|việt nam|thế giới|trái đất|nước|thành phố|tỉnh|loài|con|cây)$/
+export const NUT_CHUNG = /^(?:động vật|sinh vật|vật|thực vật|vật thể|đồ vật|đồ dùng|dụng cụ|thú|chim|cá|người|nơi|việt nam|thế giới|trái đất|nước|thành phố|tỉnh|loài|con|cây)$/
 function duongNoi(D, a, b, sau = 3) {
   if (a === b) return null
   const truoc = new Map([[a, null]])

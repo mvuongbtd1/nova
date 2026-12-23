@@ -77,6 +77,13 @@ export async function docMach() {
 export async function luuMach(o) {
   try { const db = await moDbTai(); const tx = db.transaction('tn', 'readwrite'); tx.objectStore('tn').put(o, 'mach'); await xong(tx); return true } catch (e) { return false }
 }
+// Trọng số học kiểu Hebb (truc-giac.js): lưu riêng, không ghi vào Kho.
+export async function docTrongSo() {
+  try { const db = await moDbTai(); return await new Promise((ok) => { const r = db.transaction('tn').objectStore('tn').get('trong_so'); r.onsuccess = () => ok(r.result || null); r.onerror = () => ok(null) }) } catch (e) { return null }
+}
+export async function luuTrongSo(o) {
+  try { const db = await moDbTai(); const tx = db.transaction('tn', 'readwrite'); tx.objectStore('tn').put(o, 'trong_so'); await xong(tx); return true } catch (e) { return false }
+}
 export async function luuTai(o) {
   try { const db = await moDbTai(); const tx = db.transaction('tn', 'readwrite'); tx.objectStore('tn').put(o, 'mo_hinh'); await xong(tx); return true } catch (e) { return false }
 }

@@ -175,7 +175,7 @@ const chuSo = (sd) => `${ghi(sd.a)}${sd.b != null ? '–' + ghi(sd.b) : ''}${sd.
 
 // Tìm tên vật trong câu hỏi số đo. Trả về { x, loai, dvHoi } hoặc null.
 const LA_HOI_SO = /(?:^|\s)(?:bao nhiêu|bao nhiu|mấy|bao lâu|cỡ nào|gì|không|nhiêu)(?:\s|$|\?)|\?\s*$/
-function tachSoDo(D, cau) {
+export function tachSoDo(D, cau) {
   if (!LA_HOI_SO.test(String(cau))) return null
   const s = String(cau).toLowerCase().replace(/[?!.]+\s*$/, '').replace(DAU_THUA, '').trim()
   for (const L of SO_DO) {

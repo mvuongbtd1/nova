@@ -275,6 +275,16 @@ function traLoi(r) {
     }
     d.appendChild(c)
   }
+  // 👍 / 👎: mối nối giữa các vật trong câu mạnh lên / yếu đi (trực giác, chủ 23/12).
+  if (r.cap?.length) {
+    const c = document.createElement('span'); c.className = 'cham-dap'
+    for (const [nhan, tot] of [['👍', true], ['👎', false]]) {
+      const b = document.createElement('button'); b.className = 'lien'; b.textContent = nhan
+      b.onclick = async () => { await goi('chamDap', r.cap, tot); c.innerHTML = `<span class="mo">${tot ? '👍 Mối nối này mạnh lên.' : '👎 Mối nối này yếu đi.'}</span>` }
+      c.appendChild(b)
+    }
+    hang.appendChild(c)
+  }
   if (hang.childNodes.length) d.appendChild(hang)
 }
 
@@ -383,7 +393,7 @@ async function veMang(ten) {
   let h = ''
   m.nut.forEach((x, i) => {
     const g = (2 * Math.PI * i) / Math.max(n, 1) - Math.PI / 2, px = R * Math.cos(g), py = R * Math.sin(g), mau = MAU_QH[x.qh] || '#9e9e9e'
-    h += `<line x1="0" y1="0" x2="${px.toFixed(1)}" y2="${py.toFixed(1)}" stroke="${mau}" stroke-width="1.4" opacity=".55"${x.chieu === 'nguoc' ? ' stroke-dasharray="4 3"' : ''}/>`
+    h += `<line x1="0" y1="0" x2="${px.toFixed(1)}" y2="${py.toFixed(1)}" stroke="${mau}" stroke-width="${(1.4 * Math.min(2.5, x.w || 1)).toFixed(1)}" opacity="${x.w > 1.05 ? '.9' : '.55'}"${x.chieu === 'nguoc' ? ' stroke-dasharray="4 3"' : ''}/>`
   })
   m.nut.forEach((x, i) => {
     const g = (2 * Math.PI * i) / Math.max(n, 1) - Math.PI / 2, px = R * Math.cos(g), py = R * Math.sin(g), mau = MAU_QH[x.qh] || '#9e9e9e'
@@ -393,7 +403,8 @@ async function veMang(ten) {
   h += `<circle cx="0" cy="0" r="22" fill="#3949ab"/><text x="0" y="4" font-size="11" text-anchor="middle" fill="#fff" font-weight="600">${thoat(m.tam.length > 9 ? m.tam.slice(0, 8) + '…' : m.tam)}</text>`
   svg.innerHTML = h
   $('mangDs').innerHTML = m.nut.map((x) => `<div><span style="color:${MAU_QH[x.qh] || '#9e9e9e'}">●</span> ${thoat(x.cau)} <button class="lien" data-mang="${thoat(x.ten)}">→</button></div>`).join('') +
-    `<div class="mo">${m.tong} mối nối${m.tong > n ? ', hiện ' + n : ''}. Nét đứt: thứ khác nối tới ${thoat(m.tam)}.${m.thieu.length ? ' Hồ sơ còn thiếu: ' + m.thieu.length + ' mục.' : ''}</div>`
+    (m.goiY?.length ? `<div>✨ Sáng lên khi nghĩ tới ${thoat(m.tam)}: ${m.goiY.map((g) => `<button class="lien" data-mang="${thoat(g.ten)}" style="opacity:${(0.45 + 0.55 * g.sang).toFixed(2)}">${thoat(g.ten)}</button>`).join(', ')}</div>` : '') +
+    `<div class="mo">${m.tong} mối nối${m.tong > n ? ', hiện ' + n : ''}. Nét đứt: thứ khác nối tới ${thoat(m.tam)}. Nét đậm: mối nối đã mạnh lên nhờ học (đã học ${m.hoc || 0} mối).${m.thieu.length ? ' Hồ sơ còn thiếu: ' + m.thieu.length + ' mục.' : ''}</div>`
 }
 for (const id of ['mangHinh', 'mangDs', 'mangLoi']) $(id).addEventListener('click', (e) => {
   const g = e.target.closest('[data-mang]'); if (!g) return

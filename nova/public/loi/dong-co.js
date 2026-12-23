@@ -1,6 +1,6 @@
 // NOVA – động cơ: mọi việc đọc / ghi bộ não, trả về dữ liệu thuần (chữ, số) cho giao diện.
 // Chạy trong Web Worker (worker.js) để suy luận không làm giật màn hình; máy không có Worker module thì chạy ngay trên trang.
-import { moKho, saoLuuNgay, daBenVung, docTai, luuTai, docMach, luuMach } from './luu.js'
+import { moKho, saoLuuNgay, daBenVung, docTai, luuTai, docMach, luuMach, docTrongSo, luuTrongSo } from './luu.js'
 import { soMoi, conHan, ghiLuot, theoMach, traLy } from './mach-chuyen.js'
 import { TaiNoRon } from './tai-no-ron.js'
 import { Kho, tv, TU_GHEP } from './kho.js'
@@ -27,8 +27,9 @@ import { chuanHoi, traLoiTuNhien } from './hoi-tu-nhien.js'
 import { suyDem } from './suy-dem.js'
 import { giaThiet } from './gia-thiet.js'
 import { conVat, traLoiConVat } from './con-vat.js'
-import { traHoSo, chuanSoDo } from './ho-so.js'
-import { traQuanHe, mangLuoi, BANG_QH } from './quan-he.js'
+import { traHoSo, chuanSoDo, tachSoDo } from './ho-so.js'
+import { TrongSo, kichHoat, doanChoCau } from './truc-giac.js'
+import { traQuanHe, mangLuoi, BANG_QH, canh } from './quan-he.js'
 export { hocCau }
 
 // ---------- dùng chung (cả bài thử) ----------
@@ -700,6 +701,40 @@ async function themDau(cau) {
     ly_do: ['Mình tự thêm dấu cho câu không dấu. Bấm Đúng thì mình nhớ, lần sau gõ y vậy là hiểu luôn.'] }
 }
 
+// ---------- trực giác (truc-giac.js, chủ 23/12) ----------
+let ts = new TrongSo(), tsHen = null
+function luuTsSau() { if (!ts.doi) return; clearTimeout(tsHen); tsHen = setTimeout(() => { ts.doi = false; luuTrongSo(ts.xuat()) }, 1500) }
+const CHUA_BIET_RE = /^(?:\(Hiểu là[^\n]*\n)?(?:Mình chưa biết|Thành thật mà nói, mình không biết|Thì mình chưa biết)/
+function trucGiac(cau, ra) {
+  if (!ra || ra.doan || dangThi) return ra
+  const hl = String(ra.chu || '').match(/^\(Hiểu là: “(.+?)”\)/)
+  const hoi = hl ? hl[1] : String(cau)
+  // 3. Chưa biết → đoán theo hàng xóm (vẫn để câu đã gửi thầy).
+  if (ra.tt === 'chua_biet' || CHUA_BIET_RE.test(String(ra.chu || ''))) {
+    const dg = doanChoCau(kho, ts, hoi, tachSoDo)
+    if (dg) ra = { ...dg, chu: (hl ? hl[0] + '\n' : '') + dg.chu, ly_do: [...dg.ly_do, ...(ra.ly_do || []).filter((x) => /thầy/.test(x))] }
+    else return ra
+  }
+  // 2. Hebb: vật trong câu hỏi và vật trong câu đáp cùng sáng → nối mạnh thêm một chút.
+  let vh = []; try { vh = vatCua(hoi).filter((t) => kho.biet(t)) } catch (e) {}
+  if (!ra.cap && vh.length) {
+    const chu = String(ra.chu || '').toLowerCase(), cap = []
+    for (const v of vh.slice(0, 2)) {
+      const k = kho.khoaCua(v)
+      for (const e of canh(kho, k).slice(0, 80)) { const t = String(kho.ten(e.toi)).toLowerCase(); if (t.length > 1 && t !== v.toLowerCase() && chu.includes(t) && !cap.some((c) => c[1] === t)) cap.push([v, t]) }
+    }
+    if (vh.length === 2) cap.push([vh[0], vh[1]])
+    if (cap.length) ra = { ...ra, cap: cap.slice(0, 8) }
+  }
+  if (ra.cap) { for (const [a, b] of ra.cap) if (kho.biet(a) && kho.biet(b)) ts.doiW(kho.khoaCua(a), kho.khoaCua(b), 0.05); luuTsSau() }
+  // 1. Kích hoạt: hồ sơ "kể hết" → gợi ý thứ liên quan gần.
+  if (ra.ho_so && /^Tất cả điều mình biết/.test(String(ra.chu || '')) && kho.biet(String(ra.ho_so))) {
+    const gy = kichHoat(kho, ts, [kho.khoaCua(String(ra.ho_so))], { buoc: 2, toiDa: 12 }).filter((x) => kho.cua(x.k).length >= 3).slice(0, 5)
+    if (gy.length) ra = { ...ra, chu: ra.chu + `\nLiên quan gần: ${gy.map((x) => x.ten).join(', ')}.` }
+  }
+  return ra
+}
+
 export const API = {
   ping() { return 'pong' },
   // opts.chu: mở bằng link có ?vai=chu (máy của chủ) → máy này được dạy.
@@ -719,6 +754,7 @@ export const API = {
     saoLuuNgay(kho)
     const o = await docTai(); if (o) { try { tai = TaiNoRon.nap(o) } catch (e) { tai = null } }
     { const m = await docMach(); if (m && conHan(m)) so = m }
+    ts = new TrongSo(await docTrongSo())
     setTimeout(hocTai, 3000)
     taiDongNghia()
     return tomTat()
@@ -741,9 +777,15 @@ export const API = {
   // So chữ với kho (chủ 22/12): câu gốc không hiểu / chưa biết thì bỏ dấu so với tên trong kho.
   // ≥ 80% khớp: trả lời theo câu đã sửa; 50–79%: hỏi lại "Ý bạn là…". Không ra thì xử lý câu gốc như cũ (gửi thầy).
   async gui(cau) {
-    const ra = await API.gui1(cau)
+    let ra = await API.gui1(cau)
+    try { ra = trucGiac(cau, ra) } catch (e) { console.error('Trực giác lỗi', e) }
     try { ghiMach(cau, ra) } catch (e) { console.error('Mạch chuyện lỗi', e) }
     return ra
+  },
+  // Chủ bấm 👍 / 👎 dưới câu trả lời: mối nối giữa các vật trong câu mạnh lên / yếu đi (Hebb).
+  async chamDap(cap, tot) {
+    for (const [a, b] of cap || []) if (kho.biet(a) && kho.biet(b)) ts.doiW(kho.khoaCua(a), kho.khoaCua(b), tot ? 0.3 : -0.4)
+    luuTsSau(); return true
   },
   // Chủ bấm chọn câu NOVA hiểu theo mạch chuyện ("Bạn hỏi về gà hay vịt?", "Ý bạn là: Mi-lu 3 tuổi?"): làm theo câu đó, KHÔNG nhớ cách nói.
   async xacNhanMach(cau) {
@@ -957,7 +999,14 @@ export const API = {
     }
   },
   // Mạng lưới quan hệ quanh một vật (trang Kho → Mạng lưới).
-  mangLuoi(ten) { return mangLuoi(kho, ten) },
+  mangLuoi(ten) {
+    const m = mangLuoi(kho, ten); if (!m) return m
+    for (const n of m.nut) n.w = ts.lay(m.k, n.k)
+    const gan = new Set(m.nut.map((n) => n.k))
+    m.goiY = kichHoat(kho, ts, [m.k], { buoc: 2, toiDa: 30 }).filter((x) => !gan.has(x.k)).slice(0, 8).map((x) => ({ ten: x.ten, sang: x.sang }))
+    m.hoc = ts.so
+    return m
+  },
   bangQuanHe() { return Object.entries(BANG_QH).map(([qh, t]) => ({ qh, bac_cau: !!t.bac_cau, doi_xung: !!t.doi_xung, nghich: t.nghich || '', ke_thua: !!t.ke_thua })) },
   tim(q) {
     q = String(q || '').trim().toLowerCase()

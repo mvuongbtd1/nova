@@ -22,6 +22,8 @@ import { traHoSo, chuanSoDo, hoSo, hoSoChu } from './ho-so.js'
 import { giaiDeBai, docDongNghia, apDongNghia, hocCau, gomCau } from './dong-co.js'
 import { traTuTrong, noiTuDien } from './tu-dien.js'
 import { traQuanHe, mangLuoi, BANG_QH } from './quan-he.js'
+import { TrongSo, kichHoat, doanChoCau } from './truc-giac.js'
+import { tachSoDo } from './ho-so.js'
 import { khongDau, themDauVoi, themDauTen, soKho, chuanKho, suaChuHoi, bienTheKhung } from './them-dau.js'
 import { giaiLoiVan } from './toan-loi-van.js'
 import { timKhoangTrong, capNhatThacMac, thacMacDangHien, traLoiThacMac, ketHop, thuNghiem, loaiSuy, loaiSuyQuanHe, chuyenPhuongPhap, GIOI_HAN, donKhoYTuong } from './to-mo.js'
@@ -859,6 +861,15 @@ export const BAI = [
       ok(/cùng họ mèo/.test(q('hổ và mèo liên quan thế nào?')) && /đều là thú/.test(q('hổ và mèo liên quan thế nào?')), 'liên quan: ' + q('hổ và mèo liên quan thế nào?'))
       const ml = mangLuoi(kQ, 'mèo'); ok(ml && ml.nut.some((n) => n.ten === 'chuột' && n.qh === 'ăn') && ml.nut.some((n) => n.ten === 'thú'), 'mạng lưới mèo')
       ok(BANG_QH['lớn hơn'].bac_cau && BANG_QH['lớn hơn'].nghich === 'nhỏ hơn' && BANG_QH['giống'].doi_xung, 'bảng tính chất quan hệ') }
+    // Trực giác (chủ 23/12): kích hoạt lan truyền, trọng số Hebb, đoán theo hàng xóm.
+    { const kT = moi(); daySo(kT, ['Hổ là thú.', 'Báo là thú.', 'Sư tử là thú.', 'Linh miêu là thú.', 'Hổ thuộc họ mèo.', 'Báo thuộc họ mèo.', 'Sư tử thuộc họ mèo.', 'Linh miêu thuộc họ mèo.',
+        'Hổ ăn thịt.', 'Báo ăn thịt.', 'Sư tử ăn thịt.', 'Hổ có đuôi.', 'Báo có đuôi.', 'Sư tử có đuôi.', 'Bò là thú.', 'Bò ăn cỏ.'])
+      const ts = new TrongSo()
+      const kh = kichHoat(kT, ts, [kT.khoaCua('hổ')]); ok(kh.length && kh[0].sang === 1 && kh.some((x) => x.ten === 'báo' || x.ten === 'sư tử'), 'kích hoạt lan truyền: ' + kh.slice(0, 5).map((x) => x.ten).join(', '))
+      ts.doiW('a', 'b', 0.3); ts.doiW('a', 'b', 5); ok(ts.lay('b', 'a') === 3 && new TrongSo(ts.xuat()).lay('a', 'b') === 3, 'trọng số Hebb (chặn 0.2–3, lưu được)')
+      const d1 = doanChoCau(kT, ts, 'linh miêu ăn gì?', tachSoDo); ok(d1 && /đoán linh miêu ăn thịt/.test(d1.chu) && d1.tt === 'gia_thuyet', 'đoán theo hàng xóm: ' + d1?.chu)
+      const d2 = doanChoCau(kT, ts, 'linh miêu có đuôi không?', tachSoDo); ok(d2 && /đoán có/.test(d2.chu), 'đoán có / không: ' + d2?.chu)
+      ok(!doanChoCau(kT, ts, 'bò có cánh không?', tachSoDo), 'không đủ hàng xóm thì không đoán') }
     ok(suaChuHoi('hổ may chân') === 'hổ mấy chân' && suaChuHoi('hổ có may chân') === 'hổ có mấy chân' && !suaChuHoi('Hôm nay trời đẹp'), 'sửa chữ hỏi sót dấu')
     { const kA = moi(); daySo(kA, ['Hổ là thú.', 'Hổ có lông.'])
       ok(bienTheKhung(kA, 'ho may chan').includes('Hổ mấy chân') && bienTheKhung(kA, 'con ho co long khong').includes('Con hổ có lông không'), 'khung hỏi không dấu: ' + bienTheKhung(kA, 'ho may chan').join(' | ')) }
