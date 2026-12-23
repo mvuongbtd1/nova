@@ -1,7 +1,7 @@
 // Service worker NOVA: cài ra màn hình và chạy được khi mất mạng (bộ não nằm trên máy).
 // Có mạng thì lấy bản mới nhất, mất mạng thì dùng bản đã giữ.
 'use strict'
-const KHO = 'nova-v50'
+const KHO = 'nova-v51'
 const TEP = ['./', 'index.html', 'app.js', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png',
   'loi/chan-tri.js', 'loi/ngon-ngu.js', 'loi/kho.js', 'loi/suy-luan.js', 'loi/to-mo.js', 'loi/lab.js', 'loi/luu.js', 'loi/goi-goc.js', 'loi/dong-co.js', 'loi/giao-tiep.js', 'loi/hoc.js', 'loi/thay-ai.js', 'loi/doan-y.js', 'loi/tinh-toan.js', 'loi/cach-noi.js', 'loi/tai-mieng.js', 'loi/huan-luyen.js', 'loi/tai-no-ron.js', 'loi/toan-loi-van.js', 'loi/chu-de.js', 'loi/rut-gon.js', 'loi/tu-dien.js', 'loi/them-dau.js', 'loi/hoi-tu-nhien.js', 'loi/suy-dem.js', 'loi/gia-thiet.js', 'loi/con-vat.js', 'loi/mach-chuyen.js', 'loi/ho-so.js', 'gop.html', 'worker.js']
 self.addEventListener('install', (e) => { e.waitUntil(caches.open(KHO).then((c) => c.addAll(TEP)).catch(() => {})); self.skipWaiting() })

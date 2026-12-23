@@ -279,3 +279,51 @@ export function chuanKho(kho, cau, td) {
   }
   return { cau: tk.join(''), doi, mo, la, moTu }
 }
+
+// ---------- khung câu hỏi không dấu (chủ 23/12: "ho may chan", "hổ may chân" bị hiểu sai / bị ghi nhớ) ----------
+// Chữ khung câu hỏi gõ không dấu → chữ có dấu. Chỉ dùng SAU tên vật đứng đầu câu.
+const KHUNG_TRON = { gi: 'gì', may: 'mấy', nao: 'nào', dau: 'đâu', khong: 'không', ko: 'không', k: 'không', hong: 'không', hok: 'không', co: 'có', la: 'là', o: 'ở',
+  an: 'ăn', song: 'sống', bao: 'bao', nhieu: 'nhiêu', nhiu: 'nhiêu', chan: 'chân', canh: 'cánh', mau: 'màu', vi: 'vị', cua: 'của', mat: 'mắt', duoi: 'đuôi',
+  long: 'lông', sung: 'sừng', bay: 'bay', boi: 'bơi', de: 'đẻ', trung: 'trứng', thit: 'thịt', nang: 'nặng', dai: 'dài', cao: 'cao', ho: 'họ', thuoc: 'thuộc',
+  nhu: 'như', the: 'thế', khi: 'khi', ai: 'ai', sao: 'sao', dung: 'dùng', lam: 'làm', mui: 'mùi', chua: 'chua', ngot: 'ngọt' }
+const HOI_TRON = new Set(['gi', 'may', 'nao', 'dau', 'khong', 'ko', 'k', 'hong', 'hok', 'sao', 'nhieu', 'nhiu'])
+// Câu gõ có dấu nhưng sót dấu ở chữ hỏi ("hổ may chân", "hổ ăn gi") → câu có dấu đủ; không có chữ hỏi sót thì null.
+export function suaChuHoi(cau) {
+  const tk = String(cau).split(/(\s+)/)
+  let doi = false
+  for (let i = 2; i < tk.length; i += 2) {
+    const t = tk[i].replace(/[?.!,]+$/, ''), duoi = tk[i].slice(t.length)
+    if (t && t === t.toLowerCase() && HOI_TRON.has(t) && !/\p{M}/u.test(t.normalize('NFD'))) {
+      tk[i] = KHUNG_TRON[t] + duoi; doi = true
+      // "may chân" → "mấy chân"; chữ trước chữ hỏi cũng không dấu và là chữ khung ("co may") thì sửa luôn.
+      const tr = tk[i - 2].replace(/[?.!,]+$/, '')
+      if (KHUNG_TRON[tr] && tr === bd(tr) && i - 2 > 0) tk[i - 2] = KHUNG_TRON[tr] + tk[i - 2].slice(tr.length)
+    }
+  }
+  return doi ? tk.join('') : null
+}
+// Các cách đọc câu không dấu theo khung hỏi: tên vật đã biết đứng đầu (mọi cách viết có dấu khớp, vật biết nhiều trước) + chữ khung.
+export function bienTheKhung(kho, cau, dsCo = []) {
+  const goc = String(cau || '').trim(), cuoi = (goc.match(/[?.!]+$/) || [''])[0]
+  const tk = goc.replace(/[?.!]+$/, '').split(/\s+/).filter(Boolean)
+  if (tk.length < 2) return []
+  const m = bangNguon(kho), ra = new Map()
+  const nen = dsCo.map((c) => c.replace(/[?.!]+$/, '').split(/\s+/)).filter((x) => x.length === tk.length)
+  if (!nen.length) nen.push(tk.slice())
+  // Từ chỉ loại đứng đầu ("con meo", "qua xoai") giữ làm tiền tố, tên tìm từ chữ thứ hai.
+  const LOAI = { con: 'con', cai: 'cái', qua: 'quả', trai: 'trái', cay: 'cây', chiec: 'chiếc' }
+  const a0 = LOAI[bd(tk[0])] && tk.length > 2 ? 1 : 0, tienTo = a0 ? LOAI[bd(tk[0])] + ' ' : ''
+  for (let n = Math.min(4, tk.length - 1 - a0); n >= 1; n--) {
+    const set = m.get(bd(tk.slice(a0, a0 + n).join(' ')))
+    if (!set) continue
+    const ten = [...set].filter((t) => kho.biet(t)).sort((a, b) => kho.cua(kho.khoaCua(b)).length - kho.cua(kho.khoaCua(a)).length).slice(0, 3)
+    for (const t of ten) for (const b of nen.slice(0, 2)) {
+      const sau = tk.slice(a0 + n).map((w, j) => KHUNG_TRON[bd(w)] && bd(w) === w.toLowerCase() ? KHUNG_TRON[bd(w)] : b[a0 + n + j])
+      const c = tienTo + t + ' ' + sau.join(' ') + cuoi
+      const c2 = c[0].toUpperCase() + c.slice(1)
+      if (!ra.has(c2.toLowerCase())) ra.set(c2.toLowerCase(), c2)
+    }
+    if (ra.size) break
+  }
+  return [...ra.values()]
+}

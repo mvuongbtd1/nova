@@ -22,7 +22,7 @@ import { THAY_URL, cauHoiChoThay, cauChuaHieuChoThay, daGuiChuaHieu, hocBai, bao
 import { doanYA, chonTheoNghia, boDau, giongChu } from './doan-y.js'
 import { rutGon } from './rut-gon.js'
 import { traTu, noiTuDien, taiTuDien } from './tu-dien.js'
-import { khongDau, themDauVoi, soKho, chuanKho } from './them-dau.js'
+import { khongDau, themDauVoi, soKho, chuanKho, suaChuHoi, bienTheKhung } from './them-dau.js'
 import { chuanHoi, traLoiTuNhien } from './hoi-tu-nhien.js'
 import { suyDem } from './suy-dem.js'
 import { giaThiet } from './gia-thiet.js'
@@ -652,14 +652,22 @@ async function themDau(cau) {
   // Kho là nguồn chính xác: tra kho ra trọn câu (mọi chữ có trong nguồn, không chữ nào mập mờ) thì lấy cách đó trước.
   const ck = chuanKho(kho, cau, td)
   if (ck && ck.doi && !ck.mo && !ck.la) r = { cau: ck.cau, ds: [ck.cau, ...(r ? r.ds.filter((x) => x.toLowerCase() !== ck.cau.toLowerCase()) : [])].slice(0, 3), cach_biet: 99 }
+  // Đọc theo khung hỏi: tên vật đã biết đứng đầu + chữ khung ("ho may chan" → "Hổ mấy chân", chủ 23/12).
+  const btSet = new Set()
+  { const bt = bienTheKhung(kho, cau, r ? r.ds : []); bt.forEach((x) => btSet.add(x))
+    if (bt.length) { const thay = new Set(bt.map((x) => x.toLowerCase())), ds = [...bt, ...(r ? r.ds : []).filter((x) => !thay.has(x.toLowerCase()))]; r = r && !khongDau(r.cau) ? { ...r, ds } : { cau: bt[0], ds, cach_biet: 0 } } }
   if (!r || khongDau(r.cau)) return null
   // Xếp các cách thêm dấu: hiểu được trước, nói về vật đã biết trước, rồi theo điểm.
   const xep = r.ds.map((c, i) => {
     const pt = phanTich(c, (t) => kho.biet(t)), ct = pt.ve?.ct || pt.ct || pt.x
     const hieu = !SAI_HIEU.includes(pt.kieu) || !!tinhToan(c) || !!hoiKhung(kho, c) || kho.biet(c.replace(/[?.!]+\s*$/, '').trim())
     const hoiC = hieu && (!['day', 'ten_khac'].includes(pt.kieu) || rutGon(c).hoi || /\?\s*$/.test(c))
-    return { c, i, pt, hieu, hoi: hoiC, biet: ct ? kho.biet(String(ct)) : false }
-  }).sort((a, b) => (b.hieu - a.hieu) || (b.hoi - a.hoi) || (b.biet - a.biet) || (a.i - b.i))
+    // Trả lời được (không phải "chưa biết") thì hơn: "Hổ mấy chân" (4 chân) hơn "Hồ mấy chân".
+    let dap = false
+    if (hoiC && !['day', 'ten_khac', 'chua_hieu', 'thieu_dau', 'rong', 'co_biet'].includes(pt.kieu)) { try { dap = !hoi(kho, pt).chua_biet } catch { dap = false } }
+    else if (hoiC && pt.kieu === 'chua_hieu') { const kh = hoiKhung(kho, c); dap = !!(kh && !kh.chua_biet) }
+    return { c, i, pt, hieu, hoi: hoiC, dap, biet: ct ? kho.biet(String(ct)) : false }
+  }).sort((a, b) => (b.hieu - a.hieu) || (b.hoi - a.hoi) || (b.dap - a.dap) || (b.biet - a.biet) || (a.i - b.i))
   // Chữ không dấu vừa là chữ có nghĩa vừa trùng chữ có dấu trong kho ("chi" tay chân / "chì" kim loại; chủ 22/12): nguồn có
   // hai chữ như vậy → nếu cách giữ chữ người gõ cũng trả lời được (từ điển có nghĩa) thì đưa cả hai để chọn, không tự đoán.
   // Chữ không dấu vừa là chữ có nghĩa vừa trùng chữ có dấu trong kho ("chi" tay chân / "chì" kim loại; chủ 22/12): nguồn có
@@ -678,7 +686,7 @@ async function themDau(cau) {
   }
   const dau = xep[0], ke = xep[1]
   // "Huế ở đâu" (câu hỏi) hơn "Huế ở đậu" (câu dạy lạ): một cách là câu hỏi, các cách khác không → chắc.
-  const chac = dau.hieu && (!ke || !ke.hieu || (dau.hoi && !ke.hoi) || (dau.biet && !ke.biet) || (dau.i === 0 && r.cach_biet >= 1))
+  const chac = dau.hieu && (!ke || !ke.hieu || (dau.hoi && !ke.hoi) || (dau.dap && !ke.dap) || (btSet.has(dau.c) && !btSet.has(ke.c) && dau.hoi && dau.biet) || (dau.biet && !ke.biet) || (dau.i === 0 && r.cach_biet >= 1))
   const day = ['day', 'ten_khac'].includes(dau.pt.kieu) && !rutGon(dau.c).hoi
   if (chac && !day) {
     const sau = await API.gui0(dau.c)
@@ -761,7 +769,8 @@ export const API = {
     imLang = true
     let ra
     try { ra = await API.gui0(cau) } finally { imLang = false }
-    const hong = !ra.doan && (ra.tt === 'chua_biet' || /^(?:\(Hiểu là[^\n]*\n)?(?:Mình chưa hiểu|Mình chưa biết|Bạn gõ có dấu)/.test(String(ra.chu || '')))
+    // Đã hiểu câu (có "(Hiểu là …)") mà chỉ chưa biết đáp thì không so chữ đoán câu khác (chủ 23/12: "con meo co duoi khong").
+    const hong = !ra.doan && !(/^\(Hiểu là/.test(String(ra.chu || '')) && ra.tt === 'chua_biet') && (ra.tt === 'chua_biet' || /^(?:\(Hiểu là[^\n]*\n)?(?:Mình chưa hiểu|Mình chưa biết|Bạn gõ có dấu)/.test(String(ra.chu || '')))
     if (!hong) return ra
     let sk = soKho(kho, cau)
     // Chỉ sửa chữ gõ sai: mọi chữ bị đổi đều là chữ có nghĩa trong từ điển ("nơi" → "nồi", "ta" → "tạ") thì không phải gõ sai.
@@ -821,6 +830,16 @@ export const API = {
       if (sdm) return sdm
     }
     // Câu gõ không dấu (chủ 22/12): thêm dấu lại. Câu hỏi chắc chắn thì hiểu luôn; câu dạy hay chưa chắc thì hỏi lại.
+    // Câu có dấu mà sót dấu ở chữ hỏi ("hổ may chân", "hổ ăn gi"): đọc lại thành câu hỏi, KHÔNG ghi nhớ thành câu dạy (chủ 23/12).
+    if (!khongDau(cau)) {
+      const sh = suaChuHoi(cau)
+      if (sh && !/\.\s*$/.test(String(cau))) {
+        const p1 = phanTich(cau, (t) => kho.biet(t)), p2 = phanTich(sh, (t) => kho.biet(t))
+        const laHoi2 = !['day', 'ten_khac', 'chua_hieu', 'thieu_dau', 'rong'].includes(p2.kieu) || (p2.kieu === 'chua_hieu' && hoiKhung(kho, sh) && !hoiKhung(kho, sh).chua_biet)
+        const ct2 = String(p2.ve?.ct || p2.ct || '')
+        if (laHoi2 && (!ct2 || kho.biet(ct2)) && ['day', 'ten_khac', 'chua_hieu', 'thieu_dau'].includes(p1.kieu)) { const sau = await API.gui0(sh); return { ...sau, chu: (/^\(Hiểu là/.test(sau.chu) ? '' : `(Hiểu là: “${sh}”)\n`) + sau.chu } }
+      }
+    }
     const tinh0 = tinhToan(cau)
     if (khongDau(cau) && !tinh0) { const r = await themDau(cau); if (r) return r }
     // Phép tính / đổi đơn vị ("2 kg bằng bao nhiêu gam") không qua so chữ với kho ("kg" từng thành "kỹ năng").

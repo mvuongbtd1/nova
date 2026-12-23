@@ -21,7 +21,7 @@ import { soMoi, ghiLuot, theoMach, traLy } from './mach-chuyen.js'
 import { traHoSo, chuanSoDo, hoSo, hoSoChu } from './ho-so.js'
 import { giaiDeBai, docDongNghia, apDongNghia, hocCau, gomCau } from './dong-co.js'
 import { traTuTrong, noiTuDien } from './tu-dien.js'
-import { khongDau, themDauVoi, themDauTen, soKho, chuanKho } from './them-dau.js'
+import { khongDau, themDauVoi, themDauTen, soKho, chuanKho, suaChuHoi, bienTheKhung } from './them-dau.js'
 import { giaiLoiVan } from './toan-loi-van.js'
 import { timKhoangTrong, capNhatThacMac, thacMacDangHien, traLoiThacMac, ketHop, thuNghiem, loaiSuy, loaiSuyQuanHe, chuyenPhuongPhap, GIOI_HAN, donKhoYTuong } from './to-mo.js'
 
@@ -847,6 +847,10 @@ export const BAI = [
       const con = (t) => k9.cua(k9.khoaCua(t)).some((p) => p.qh === 'là')
       ok(!con('vòng hoa') && con('quốc hoa'), 'rút lại câu sai: ' + con('vòng hoa') + ' / ' + con('quốc hoa'))
       ok(/Mùa: hoa: mùa xuân/.test(hoSoChu(hoSo((daySo(k9, ['Hoa đào là hoa.', 'Mùa hoa của hoa đào là mùa xuân.']), k9), 'hoa đào')).chu), 'cột mùa') }
+      // Chữ hỏi sót dấu / câu không dấu theo khung hỏi (chủ 23/12: "hổ may chân" bị ghi nhớ, "ho may chan" không hiểu).
+    ok(suaChuHoi('hổ may chân') === 'hổ mấy chân' && suaChuHoi('hổ có may chân') === 'hổ có mấy chân' && !suaChuHoi('Hôm nay trời đẹp'), 'sửa chữ hỏi sót dấu')
+    { const kA = moi(); daySo(kA, ['Hổ là thú.', 'Hổ có lông.'])
+      ok(bienTheKhung(kA, 'ho may chan').includes('Hổ mấy chân') && bienTheKhung(kA, 'con ho co long khong').includes('Con hổ có lông không'), 'khung hỏi không dấu: ' + bienTheKhung(kA, 'ho may chan').join(' | ')) }
     return 'đúng / không đúng theo điều đã biết; gì / con gì / ai trả lời từ mọi quan hệ, mượn của loài; chấm bài kiểm tra; có biết … không; rút gọn câu hỏi; câu hỏi thiếu dấu ? không bị ghi nhớ; từ đồng nghĩa; tra từ điển; câu không dấu; hỏi một cái tên'
   } },
   { gd: 'thêm', so: 28, ten: 'Con vật: “hổ” = “con hổ” với mọi loài, “con vật” = động vật', chay() {

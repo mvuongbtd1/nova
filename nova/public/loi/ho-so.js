@@ -280,6 +280,12 @@ export function hoiCot(D, cau) {
     if (hs) { const r = hoSoChu(hs); return { ...r, tt: 'tra_cuu', ho_so: hs.ten, thieu: hs.thieu, nhom: hs.nhom } }
     return null
   }
+  // "Mèo ăn gì?" → cột thức ăn (kể cả "Thức ăn của mèo là thịt" từ điển, chủ 23/12). Không có thì để đường cũ.
+  if ((m = s.match(/^(.+?)\s+(?:thường\s+)?ăn\s+(?:những\s+)?(?:gì|món gì|thức ăn gì|cái gì|con gì)$/))) {
+    const x = D.biet(m[1]) ? m[1] : m[1].replace(BO_LOAI, '')
+    const hs = D.biet(x) && hoSo(D, x), ta = hs && hs.o.get('thuc_an')
+    if (ta?.length) return { chu: `${hoa(x)} ăn ${ta.map((o) => o.gt).join(', ')}${ta.some((o) => o.suy) ? ' (có lẽ)' : ''}.`, tt: ta.some((o) => o.suy) ? 'chua_chac' : 'tra_cuu', ly_do: ta.map((o) => `• ${hoa(ten(D, o.p.ct))}: ${o.p.qh} ${o.p.dt}` + (o.suy ? ` (vì là ${o.suy})` : '')) }
+  }
   // "Hổ thuộc họ gì?", "họ của hổ là gì?"
   if ((m = s.match(/^(.+?)\s+(?:thuộc|là|ở|trong)\s+họ\s+(?:gì|nào)(?:\s+vậy)?$/)) || (m = s.match(/^họ\s+của\s+(.+?)\s+là\s+(?:gì|họ gì|họ nào)$/))) {
     const x = D.biet(m[1]) ? m[1] : m[1].replace(BO_LOAI, '')
