@@ -11,7 +11,7 @@ import { chuan } from './ngon-ngu.js'
 const tach = (s) => chuan(s).toLowerCase().replace(/[^\p{L}\p{N}\s-]/gu, ' ').split(/\s+/).filter(Boolean)
 
 // Chữ khung của các mẫu câu hỏi (không phải nội dung).
-const KHUNG_HOI = new Set([...MAU_DICH.flatMap((m) => tach(m.y.replace(/\{[XY]\}/g, ' '))), 'không', 'có', 'là', 'gì', 'một', 'nào', 'mấy', 'bao', 'nhiêu', 'được'])
+const KHUNG_HOI = new Set([...MAU_DICH.flatMap((m) => tach(m.y.replace(/\{[XY]\}/g, ' '))), 'không', 'có', 'là', 'gì', 'một', 'nào', 'mấy', 'bao', 'nhiêu', 'được', 'cái', 'con', 'quả', 'cây', 'hoa', 'loài', 'vật', 'vị', 'dùng', 'để'])
 // Từ đệm "miệng" được thêm (không mang thông tin về thế giới).
 const DEM = new Set(('à ạ ừ ơi nhé nha nhá nè nhỉ đó đấy đây này nọ vậy thế rồi chứ mà là thì và với cũng đúng vâng dạ ' +
   'mình bạn tớ cậu nova theo nghĩ thấy hình như lẽ chắc có không chưa nhưng còn đâu biết được hay hỏi câu trả lời ' +
@@ -50,10 +50,13 @@ export function miengHopLe(goc, moi, tt, hoi = '') {
 // Lời dặn gửi AI (máy chủ nova-thay dùng chung).
 export const HE_TAI = `Bạn là "tai" của NOVA, một trí tuệ chỉ hiểu câu hỏi tiếng Việt ngắn theo mẫu:
 ${MAU_DICH.map((m) => '- ' + m.y.replace('{X}', 'X').replace('{Y}', 'Y') + '?').join('\n')}
+- X có Y gì?  (hỏi một tính chất của X: "Sấu có vị gì?", "Thanh long có vỏ màu gì?"; hoặc "X dùng để gì?")
+- Con gì / Quả gì / Cây gì / Cái gì có Y?  (hỏi vật nào có tính chất Y: "Quả gì có vị chua?", "Con gì có vây?")
+- X có mấy Y?
 Viết lại câu người dùng thành MỘT câu hỏi theo đúng một mẫu trên, có dấu đầy đủ, kết thúc bằng "?".
 Luật: CHỈ dùng đúng các chữ chỉ vật, việc, tính chất có trong câu người dùng (không đổi sang từ đồng nghĩa, không thêm vật mới). Bỏ từ đệm ("dạ", "hông", "nó", "con", "vậy"…).
 Viết hoa chữ đầu câu và tên riêng (nước, thành phố, người).
-Ví dụ: "con chim cánh cụt nó bay được hông dạ" → "Chim cánh cụt có bay không?"; "thủ đô nước nhật bản tên gì" → "Thủ đô của Nhật Bản là gì?"; "cá heo sống chỗ nào" → "Cá heo ở đâu?"; "tại sao lá cây rụng" → "Vì sao lá cây rụng?".
+Ví dụ: "con chim cánh cụt nó bay được hông dạ" → "Chim cánh cụt có bay không?"; "thủ đô nước nhật bản tên gì" → "Thủ đô của Nhật Bản là gì?"; "cá heo sống chỗ nào" → "Cá heo ở đâu?"; "trái nào ăn chua lè vậy ta" → "Quả gì có vị chua?"; "cái chổi để làm chi" → "Chổi dùng để gì?"; "tại sao lá cây rụng" → "Vì sao lá cây rụng?".
 Nếu không phải câu hỏi kiến thức hoặc không viết lại được thì trả về {"cau": null}.
 Trả về đúng JSON: {"cau": "..."}`
 export const HE_MIENG = `Bạn là "miệng" của NOVA. Viết lại câu trả lời của NOVA cho tự nhiên, thân thiện như người Việt trò chuyện, 1–2 câu ngắn.

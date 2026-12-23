@@ -262,6 +262,9 @@ export function chuanKho(kho, cau, td) {
         if (trung) chon = goc
         else { if (!CO_DAU.test(goc)) mo++; chon = goc }
       }
+      // "con dơi" ≠ "con đội", "con cò" ≠ "Cồn Cỏ", "khỉ không" ≠ "khí khổng" (chủ 23/12): phần tên gõ đúng dấu và kho đã biết thì giữ.
+      if (n > 1 && chon.toLowerCase() !== goc.toLowerCase() && ((/^con$/i.test(ws[0]) && CO_DAU.test(goc) && kho.biet(ws.slice(1).join(' '))) ||
+        (/^(?:không|hông)$/i.test(ws[n - 1]) && kho.biet(ws.slice(0, -1).join(' '))))) continue
       if (chon !== goc) {
         // Giữ chữ hoa đầu câu như người gõ không quan trọng: dùng cách viết của nguồn.
         const tt = chon.split(' ')

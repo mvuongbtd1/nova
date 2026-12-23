@@ -6,7 +6,7 @@ import { chuan } from './ngon-ngu.js'
 // Chữ viết tắt / nói tắt khi gõ điện thoại → chữ đầy đủ.
 export const VIET_TAT = [
   ['không', ['ko', 'k', 'kg', 'kh', 'khg', 'hông', 'hong', 'hôn', 'hem', 'khum', 'hok', 'hk', 'hăm']],
-  ['gì', ['j', 'ji', 'zì', 'dì', 'chi']], ['được', ['dc', 'đc', 'dk', 'đk']], ['như thế nào', ['ntn']],
+  ['gì', ['j', 'ji', 'zì', 'dì']], ['được', ['dc', 'đc', 'dk', 'đk']], ['như thế nào', ['ntn']],
   ['vậy', ['z', 'dị', 'zậy', 'dậy', 'vại']], ['biết', ['bít', 'bik', 'bjk']], ['mình', ['mk', 'mik']], ['bạn', ['bn', 'b']],
 ]
 // Lời gọi, lời mở đầu: bỏ đi không đổi nghĩa.
@@ -29,6 +29,8 @@ export function rutGon(cau) {
   const dauHoi = /\?\s*$/.test(s)
   s = s.replace(/[?!.…]+\s*$/, '').trim()
   for (const [re, thay] of RE_TAT) s = s.replace(re, thay)
+  // "chi" = "gì" chỉ khi đứng sau chữ khác ("làm chi"); "chi là gì" là hỏi chữ "chi" (chủ 23/12).
+  s = s.replace(/(\S)\s+chi(?=\s|$|[,?!.])/giu, '$1 gì')
   for (let i = 0; i < 3; i++) { const t = s.replace(DAU, ''); if (t === s) break; s = t }
   for (let i = 0; i < 4; i++) { const t = s.replace(CUOI, ''); if (t === s) break; s = t }
   let duoi = ''

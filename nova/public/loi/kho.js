@@ -63,6 +63,8 @@ export class Kho {
     const co = (k) => this.S.has('kn:' + k)
     const k = bd(khoa(ten))
     if (co(k)) return k
+    // "con vật / loài vật" là động vật, không phải "vật" (đồ vật, vật thể) (chủ 23/12).
+    if (/^(?:con|loài) vật$/.test(k)) return bd('động vật')
     const m = k.match(TU_LOAI)
     const goc = m && !TU_GHEP.has(k) ? bd(m[2]) : k
     if (goc !== k && co(goc)) return goc

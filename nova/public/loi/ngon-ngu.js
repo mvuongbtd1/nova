@@ -51,7 +51,7 @@ export function docDem(s) {
 export const QH_CHUAN = new Set(['là', 'là một', 'có', 'ở', 'bằng', 'gây ra', 'trước', 'sau', 'lớn hơn',
   'nhỏ hơn', 'giống', 'trái với', 'dùng để', 'có bộ phận'])
 
-const bo = (s) => boCuoi(s).replace(/^(một|cái|con) (?=\S)/i, (m) => (/^một /i.test(m) ? '' : m))
+const bo = (s) => boCuoi(s).replace(/^(một|cái|con(?! vật$)) (?=\S)/i, (m) => (/^một /i.test(m) ? '' : m))
 
 // Một vế câu khẳng định → bộ ba { ct, qh, dt, phu } (tên hiển thị, chưa đổi thành khóa).
 // biet(ten) cho biết tên đã là khái niệm trong kho chưa (để tách "X P" đúng chỗ).

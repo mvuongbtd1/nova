@@ -637,8 +637,14 @@ export function hoiKhung(D, cau, nsTuy) {
   // Chủ thể là khái niệm đã biết đứng đầu (dài nhất trước).
   let x = null
   const tw = k.trai.split(' ').filter(Boolean)
-  for (let n = tw.length; n >= 1 && !x; n--) { const c = K(tw.slice(0, n).join(' ')); if (D.cua(c).length) x = c }
-  const cau1 = (p, ct) => cauCua({ ...p, ct, phu: false }, T).toLowerCase().replace(/(^|\s)một (?=\S)/g, '$1')
+  let goiX = ''
+  for (let n = tw.length; n >= 1 && !x; n--) { const c = K(tw.slice(0, n).join(' ')); if (D.cua(c).length) { x = c; goiX = tw.slice(0, n).join(' ').toLowerCase() } }
+  // Tên chủ gõ khác tên trong kho ("sấu" / "trái sấu" = "quả sấu"): so khuôn với câu đã thay bằng tên chủ gõ.
+  const tenX = x ? String(T(x)).toLowerCase() : ''
+  const cau1 = (p, ct) => {
+    const c = cauCua({ ...p, ct, phu: false }, T).toLowerCase().replace(/(^|\s)một (?=\S)/g, '$1')
+    return x && ct === x && goiX && tenX !== goiX && c.startsWith(tenX + ' ') ? goiX + c.slice(tenX.length) : c
+  }
   const tim = [], thay = new Set()
   const xet = (p, ct, ke) => {
     if (!dung(p) || p.dk?.length || p.loai === 'quy_luat') return

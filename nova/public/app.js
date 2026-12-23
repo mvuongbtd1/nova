@@ -252,7 +252,7 @@ function traLoi(r) {
   // Tai nơ-ron nghe câu nói tự nhiên: chủ chấm ✓ / ✗ để nó học (chủ 20/12).
   if (r.tn) {
     const c = document.createElement('div'); c.className = 'hang-nut tn'
-    c.innerHTML = `<span class="mo">Nghe là “${thoat(r.tn.cau)}”</span>`
+    c.innerHTML = `<span class="mo">${r.tn.tu === 'ai' ? 'Tai AI nghe là' : 'Nghe là'} “${thoat(r.tn.cau)}”${r.tn.nho ? ' (đã nhớ cho tai nơ-ron học)' : ''}</span>`
     const nut = (chu, phu, lam) => { const b = document.createElement('button'); b.className = 'nut nho' + (phu ? ' phu' : ''); b.textContent = chu; b.onclick = lam; c.appendChild(b) }
     nut('✓ Đúng', false, async () => { await goi('tnDung', r.tn.goc, r.tn.cau); c.innerHTML = '<span class="mo">✓ Đã nhớ, tai nơ-ron sẽ học thêm câu này.</span>' })
     nut('✗ Sai', true, async () => { c.innerHTML = '<span class="mo">✗ Đã ghi, tai nơ-ron sẽ không nghe như vậy nữa.</span>'; try { traLoi(await goi('tnSai', r.tn.goc, r.tn.cau)) } catch (e) { traLoi({ chu: 'Lỗi: ' + e.message }) } ve() })
@@ -428,6 +428,7 @@ async function veHoc() {
   document.querySelectorAll('#cdHuan button').forEach((b) => b.classList.toggle('hien', (b.dataset.v === '1') === cd.huan_luyen))
   document.querySelectorAll('#cdDoan button').forEach((b) => b.classList.toggle('hien', (b.dataset.v === '1') === cd.doan_y_ai))
   document.querySelectorAll('#cdTM button').forEach((b) => b.classList.toggle('hien', (b.dataset.v === '1') === cd.tai_mieng))
+  document.querySelectorAll('#cdTA button').forEach((b) => b.classList.toggle('hien', (b.dataset.v === '1') === cd.tai_ai))
   document.querySelectorAll('#cdTNR button').forEach((b) => b.classList.toggle('hien', (b.dataset.v === '1') === cd.tai_no_ron))
   const tn = bc.tai_no_ron
   $('taiNR').innerHTML = !cd.tai_no_ron ? '<div class="mo">Đang tắt.</div>'
@@ -463,7 +464,7 @@ async function veVinhDanh() {
   } catch { o.textContent = 'Không có mạng.' }
 }
 $('bieuDo').addEventListener('click', (e) => { const c = e.target.closest('.cot'); if (c) { ngayXem = c.dataset.ngay; veHoc() } })
-for (const [id, ten] of [['cdThay', 'thay_bat'], ['cdHuan', 'huan_luyen'], ['cdDoan', 'doan_y_ai'], ['cdTM', 'tai_mieng'], ['cdTNR', 'tai_no_ron']])
+for (const [id, ten] of [['cdThay', 'thay_bat'], ['cdHuan', 'huan_luyen'], ['cdDoan', 'doan_y_ai'], ['cdTM', 'tai_mieng'], ['cdTA', 'tai_ai'], ['cdTNR', 'tai_no_ron']])
   $(id).addEventListener('click', async (e) => { const v = e.target.dataset.v; if (v == null) return; await goi('caiDatThay', ten, v === '1'); if (ten === 'thay_bat' && v === '1') hocThay(true); ve() })
 
 // Kéo xuống ở đầu trang Học quá ~80px rồi thả thì học ngay (không có nút làm mới).

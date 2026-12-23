@@ -35,6 +35,13 @@ export function chuanHoi(cau) {
   s = s.replace(/(^|\s)(?:sống|ở|bơi)\s+(?:ở\s+)?(?:dưới|trong)\s+nước(?=\s|$)/gi, '$1ở dưới nước')
   s = s.replace(/^(.+?)\s+(?:sống|mọc|nằm)\s+ở\s+đâu$/i, '$1 ở đâu')
   s = s.replace(/^(.+?)\s+có\s+(?:sống\s+|nằm\s+)?ở\s+(.+?)\s+(không|hông|ko)$/i, '$1 ở $2 không')
+  // Chữ đệm "nó", "mà" (chủ 23/12): "bò nó có ăn cỏ hông" → "bò có ăn cỏ hông", "con gì mà có vây" → "con gì có vây".
+  s = s.replace(/^(\S+(?:\s+\S+){0,3}?)\s+nó\s+(?=(?:có|là|ở|biết|ăn|sống|bay|dùng|thì|mấy|bao)(?:\s|$))/i, '$1 ')
+    .replace(/(\s(?:gì|nào))\s+mà\s+/i, '$1 ')
+    // "trái sấu ăn vị gì", "quả nào ăn chua": "ăn" chỉ vị → bỏ.
+    .replace(/\s+ăn\s+(?=(?:có\s+)?(?:vị\s|(?:ngọt|chua|chát|đắng|cay|bùi|béo|thơm)(?:\s|$)))/i, ' ')
+    .replace(/(ngọt|chua|đắng|cay|chát|mặn)\s+(?:lè|lét|lịm|lừ|ngắt|xè|quá|lắm|ghê|ghê gớm|ơi là \S+)(?=\s|$)/i, '$1')
+    .replace(/^(?!(?:quả|trái|con|cây|cái)\s+(?:gì|nào)\s)(.+?)\s+(?:có\s+)?(ngọt|chua|chát|đắng)\s+(không|hông|ko|hả|không vậy)$/i, '$1 có vị $2 không')
   // Trái cây (chủ 22/12): "quả gì chua" → "quả gì có vị chua", "trái gì màu đỏ" → "quả gì có vỏ màu đỏ", "xoài vị gì" → "xoài có vị gì",
   // "quả xoài có ngọt không" → "xoài có vị ngọt không"; "trái" = "quả".
   const VI = '(ngọt|chua|chát|đắng|cay|bùi|béo|thơm)'
@@ -56,6 +63,12 @@ export function chuanHoi(cau) {
     .replace(/^(?:hoa|bông)\s+(.+?)\s+(?:có\s+)?(?:hình|hình dạng|dáng)\s+(?:gì|thế nào|ra sao)$/i, '$1 có hoa hình gì')
     .replace(/^lá\s+(?:cây\s+)?(.+?)\s+(?:có\s+)?hình\s+gì$/i, '$1 có lá hình gì')
     .replace(/^cây\s+(?:gì|nào)\s+(?:có\s+)?lá\s+(?!hình)(.+)$/i, (m, a) => (/^(?:kim|tim|bầu dục|trái xoan|mũi mác|bàn tay)$/.test(a) ? `cây gì có lá hình ${a}` : `cây gì có lá ${a}`))
+  // Con vật (chủ 23/12): "hổ là con vật gì" → "hổ là con gì"; "kể về con hổ" → "bạn có biết con hổ không".
+  s = s.replace(/\s+là\s+(?:(?:con|loài|giống)\s+vật|động\s+vật|con\s+thú|giống)\s+(?:gì|nào)$/i, ' là con gì')
+  const ke = s.match(/^(?:hãy\s+)?(?:kể|nói|giới\s+thiệu|cho\s+(?:mình|tôi|em|anh)\s+biết)(?:\s+(?:cho|với)\s+(?:mình|tôi|em|anh))?(?:\s+(?:nghe|biết))?\s+về\s+(?!(?:chính\s+)?(?:bản thân|bạn|mình|nova|cậu|em|tôi|anh|chị)(?:\s|$))(.+)$/i)
+  if (ke) return `Bạn có biết ${ke[1].trim()} không?`
+  // "Hổ là thú?" (câu khẳng định thêm dấu hỏi) → hỏi xác nhận.
+  if (hoi && !/\d/.test(s) && !/^(?:bạn|nova|cậu|em|mày|tôi|mình|anh|chị)\s/i.test(s) && /^.+?\s+là\s+\S/i.test(s) && !HOI.test(s) && !/(?:^|\s)(?:không|hông|ko|chưa|chứ|à|hả|đúng|phải|gì|nào|ai|đâu|sao|mấy|bao nhiêu|nếu|hay)(?:\s|$)/i.test(s)) s += ', đúng không'
   // Kể tên: "kể tên vài loài chim", "liệt kê các con côn trùng", "những con nào là cá", "có những loài chim nào".
   let m = s.match(new RegExp(`^(?:hãy\\s+)?(?:kể\\s+tên|kể\\s+ra|kể|liệt\\s+kê|nêu\\s+tên|nêu|cho\\s+biết)\\s+(?:(?:vài|một\\s+vài|mấy|các|những|một\\s+số|\\d+)\\s+)?(?:${LOAI}\\s+)?(.+)$`, 'iu'))
   if (m && /^(?:ở|có|mọc|biết)\s/.test(m[1].trim())) return `Những gì ${m[1].trim()}?`

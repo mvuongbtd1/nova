@@ -1,5 +1,6 @@
 // NOVA Lab – bài thử tự chấm cho giai đoạn 1–4. Chạy trong app (thẻ Lab) và trong kiểm thử (npm test).
 // Bài nào cần máy thật (tắt tab giữa lúc ghi, đo trên điện thoại, chủ chấm) thì ghi "cần máy thật".
+import { traLoiConVat } from './con-vat.js'
 import { Kho, tv } from './kho.js'
 import { phanTich, chuVoNghia } from './ngon-ngu.js'
 import { rutGon } from './rut-gon.js'
@@ -786,7 +787,34 @@ export const BAI = [
     const gc = gomCau('Rạch Giá', ['Rạch Giá là thành phố', 'Rạch Giá ở Kiên Giang', 'Rạch Giá ở Việt Nam'])
     const gc2 = gomCau('Hà Nội', ['Hà Nội ở Việt Nam', 'Hà Nội là một thành phố', 'Hà Nội là thủ đô của Việt Nam'])
     ok(gc === 'Rạch Giá là thành phố ở Kiên Giang, Việt Nam.' && gc2 === 'Hà Nội là thành phố và thủ đô của Việt Nam.' && gomCau('chó', ['chó là thú', 'chó có 4 chân']) === 'Chó là thú, có 4 chân.' && gomCau('Cần Thơ', ['Cần Thơ là thành phố', 'Cần Thơ là một thành phố', 'Cần Thơ ở Việt Nam']) === 'Cần Thơ là thành phố ở Việt Nam.', 'gộp câu: ' + gc + ' | ' + gc2)
+    // Tai lai mạnh hơn (chủ 23/12): hỏi chung "X … gì" / "con gì …" học từ chính điều đã biết; tên gõ khác tên kho vẫn khớp.
+    { const k6 = moi(); daySo(k6, ['Quả sấu là trái cây.', 'Quả sấu có vị chua.', 'Mít có vị ngọt.', 'Mít có gai.', 'Bưởi có vị chua.', 'Bưởi có múi.', 'Nhãn có vị ngọt.', 'Cá có vây.', 'Cá chép là cá.', 'Chổi dùng để quét.', 'Thanh long có vỏ màu đỏ.', 'Mận có vỏ màu đỏ.', 'Quả nhãn có ruột màu trắng.', 'Chim có cánh.', 'Gà là chim.', 'Mắt dùng để nhìn.', 'Tai dùng để nghe.'])
+      ok(/chua/.test(hoiKhung(k6, 'Sấu có vị gì?')?.chu || '') && /chua/.test(hoiKhung(k6, 'Trái sấu có vị gì?')?.chu || ''), 'tên gõ khác tên kho: ' + hoiKhung(k6, 'Sấu có vị gì?')?.chu)
+      const t6 = new TaiNoRon(); t6.chuanBi(k6); t6.hocHet()
+      const biet6 = (x) => k6.biet(x), so6 = (x) => (k6.biet(x) ? k6.cua(k6.khoaCua(x)).length + 1 : 0)
+      const CAP6 = [['mít vị gì vậy', /mít có vị gì\?/i], ['thanh long có vỏ màu gì thế', /thanh long có vỏ màu gì\?/i], ['con gì mà có vây', /^con gì có vây\?/i], ['quả nào có vị chua vậy ta', /^quả gì có vị chua\?/i], ['cái chổi dùng để làm gì', /chổi dùng để gì\?/i]]
+      let d6 = 0; const lai = []
+      for (const [noi, re] of CAP6) { const r = t6.nghe(noi, biet6, 0.7, so6); if (r && re.test(r.cau) && taiHopLe(noi, r.cau)) d6++; else lai.push(noi + ' → ' + (r && r.cau)) }
+      ok(d6 >= 4, `tai hỏi chung nghe đúng ${d6}/${CAP6.length}: ${lai.join('; ')}`)
+      const r7 = t6.nghe('quả nào có vị chua vậy ta', biet6, 0.7, so6); if (r7) ok(/sấu|bưởi/i.test(hoiKhung(k6, r7.cau)?.chu || ''), 'quả gì chua: ' + hoiKhung(k6, r7.cau)?.chu)
+      for (const c of ['mít có vị ngọt', 'cảm ơn nha']) { const r = t6.nghe(c, biet6, 0.7, so6); ok(!r || r.loai === 'khac', `“${c}” không phải câu hỏi mà tai nghe thành “${r && r.cau}”`) } }
     return 'đúng / không đúng theo điều đã biết; gì / con gì / ai trả lời từ mọi quan hệ, mượn của loài; chấm bài kiểm tra; có biết … không; rút gọn câu hỏi; câu hỏi thiếu dấu ? không bị ghi nhớ; từ đồng nghĩa; tra từ điển; câu không dấu; hỏi một cái tên'
+  } },
+  { gd: 'thêm', so: 28, ten: 'Con vật: “hổ” = “con hổ” với mọi loài, “con vật” = động vật', chay() {
+    const k = moi(); daySo(k, ['Thú là động vật.', 'Hổ là thú.', 'Dơi là thú.', 'Khỉ là thú.', 'Cò là chim.', 'Chim là động vật.', 'Con đội là máy.', 'Cồn Cỏ là đảo.', 'Khí khổng là lỗ.', 'Bàn là đồ vật.', 'Hổ còn gọi là cọp.', 'Vật có khối lượng.'])
+    const td = { 'yểng': [['N', 'Chim cùng họ với sáo, lông đen.']], 'cá nhân': [['N', 'Cá nhân riêng lẻ.']], 'rồng': [['N', 'Động vật tưởng tượng theo truyền thuyết.']] }
+    const t = (c) => traLoiConVat(k, td, c)?.chu || null
+    for (const x of ['hổ', 'dơi', 'khỉ', 'cò', 'cọp', 'yểng']) {
+      const X = x[0].toUpperCase() + x.slice(1)
+      for (const c of [`${x} là con ${x}`, `${x} là con ${x}?`, `con ${x} có phải là con ${x} không?`]) ok(t(c) === `Đúng. ${X} chính là con ${x}.`, `“${c}” → ${t(c)}`)
+      for (const c of [`${x} là con vật`, `${x} là con vật phải không?`, `${x} là loài vật?`, `${x} có phải là động vật không?`]) ok(t(c) === `Đúng. ${X} là con vật.`, `“${c}” → ${t(c)}`)
+    }
+    ok(t('hổ là con cọp?') === 'Đúng. Hổ còn gọi là con cọp.', 'tên khác: ' + t('hổ là con cọp?'))
+    for (const c of ['bàn là con bàn?', 'bàn là con vật?', 'cá nhân là con vật?', 'rồng là con vật?', 'hổ là con dơi?', 'hổ là con gì?', 'hổ không là con hổ', 'Hổ là thú.']) ok(t(c) === null, `không được bắt “${c}”: ${t(c)}`)
+    ok(k.khoaCua('con vật') === 'động vật' && k.khoaCua('con hổ') === 'hổ' && k.khoaCua('vật') === 'vật', 'con vật ≠ vật')
+    ok(chuanHoi('hổ là con vật gì?') === 'Hổ là con gì?' && chuanHoi('kể về con hổ') === 'Bạn có biết con hổ không?' && chuanHoi('kể về bạn đi') !== 'Bạn có biết bạn đi không?' && chuanHoi('hổ là thú?') === 'Hổ là thú, đúng không?' && !/đúng không/.test(chuanHoi('bạn là robot?')), 'các cách hỏi')
+    for (const c of ['con dơi là gì?', 'con cò là gì?', 'bạn biết con khỉ không?']) ok(!chuanKho(k, c, td).doi, `“${c}” bị sửa thành “${chuanKho(k, c, td).cau}”`)
+    return '6 loài × 7 cách nói đều đúng; bàn, cá nhân, rồng không bị nhận là con vật; con dơi / con cò không bị sửa chữ'
   } },
 ]
 

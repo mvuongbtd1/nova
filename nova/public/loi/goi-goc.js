@@ -3,7 +3,7 @@
 // Mỗi câu phải đúng mẫu tiếng Việt có kiểm soát; npm test kiểm tra điều đó và kiểm tra gói không tự mâu thuẫn.
 export const GOI_GOC = {
   ten: 'Gói gốc thử 0.1',
-  ban: 3, // tăng số này khi thêm câu: máy đã có gói sẽ nạp thêm câu mới (câu cũ không tính thêm bằng chứng)
+  ban: 4, // tăng số này khi thêm câu: máy đã có gói sẽ nạp thêm câu mới (câu cũ không tính thêm bằng chứng)
   cau: [
     // Động vật
     'Thú là động vật.', 'Chim là động vật.', 'Cá là động vật.', 'Côn trùng là động vật.', 'Bò sát là động vật.', 'Lưỡng cư là động vật.',
@@ -26,6 +26,12 @@ export const GOI_GOC = {
     'Nhện không là côn trùng.', 'Nhện có 8 chân.',
     'Rắn là bò sát.', 'Rùa là bò sát.', 'Cá sấu là bò sát.', 'Thằn lằn là bò sát.', 'Bò sát đẻ trứng.', 'Rắn không có chân.', 'Rùa có mai.',
     'Ếch là lưỡng cư.', 'Ếch đẻ trứng.',
+    // Loài quen mà từ điển nhiều nghĩa nên chưa được dạy (chủ 23/12)
+    'Hổ còn gọi là cọp.', 'Hổ còn gọi là hùm.',
+    'Nhuyễn thể là động vật.', 'Bạch tuộc là nhuyễn thể.', 'Ốc là nhuyễn thể.', 'Dế là côn trùng.', 'Dĩn là côn trùng.', 'Rệp là côn trùng.', 'Chấy là côn trùng.', 'Rận là côn trùng.',
+    'Ruồi là côn trùng.', 'Nhặng là ruồi.', 'Đười ươi là thú.', 'Chó rừng là thú.', 'Mèo rừng là thú.', 'Chuột lang là thú.', 'Cá nhà táng là thú.',
+    'Nhái là lưỡng cư.', 'Đồi mồi là rùa.', 'Cá ngựa là cá.', 'Gà trống là gà.', 'Gà mái là gà.', 'Gà rừng là gà.', 'Vịt trời là vịt.', 'Le le là vịt.', 'Yểng là chim.',
+    'Vạc là chim.', 'Giun đất là giun.', 'Giun đũa là giun.', 'Giun kim là giun.', 'Cuốn chiếu là động vật.', 'Sam là động vật.', 'Sâu róm là động vật.',
     // Thực vật
     'Cây là thực vật.', 'Cây có rễ.', 'Cây có lá.', 'Cây cần nước.', 'Cây cần ánh sáng.', 'Lá cây có màu xanh.',
     'Cây lúa là cây.', 'Cây xoài là cây.', 'Cây tre là cây.', 'Cây xương rồng là cây.', 'Cây xương rồng có gai.',

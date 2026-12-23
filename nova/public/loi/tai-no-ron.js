@@ -9,7 +9,10 @@ import { MAU_DICH, chuanKhuon } from './cach-noi.js'
 import { VI_DU } from './giao-tiep.js'
 import { QH_CHUAN, cauCua } from './ngon-ngu.js'
 
-export const LOP = [...MAU_DICH.map((m) => ({ loai: m.loai, y: m.y })), { loai: 'dem', y: '{X} có mấy {Y}' }, { loai: 'khac', y: null }]
+// Hai mẫu hỏi chung (chủ 22/12, "cho NOVA lai mạnh hơn"): mọi quan hệ NOVA đã học đều hỏi được, chỗ trống Y lấy từ chính kho:
+//   hoi_gi "{X} {Y} gì"  ("Sấu có vị gì?", "Cái chổi dùng để gì?") – Y là phần đầu của điều đã biết;
+//   gi_co  "cái gì {Y}"  ("Quả gì có vị chua?", "Con gì có vây?") – Y là cả vị ngữ; chữ loại (con / quả / cây…) lấy từ câu gốc.
+export const LOP = [...MAU_DICH.map((m) => ({ loai: m.loai, y: m.y })), { loai: 'hoi_gi', y: '{X} {Y} gì' }, { loai: 'gi_co', y: 'cái gì {Y}' }, { loai: 'dem', y: '{X} có mấy {Y}' }, { loai: 'khac', y: null }]
 const SO_LOP = LOP.length, NHAN = ['O', 'X', 'Y']
 // Cách nói mẫu cho từng loại (chủ / thầy dạy thêm thì học thêm). {X}, {Y} là chỗ trống.
 export const KHUON_HAT = {
@@ -24,11 +27,18 @@ export const KHUON_HAT = {
   vi_sao: ['vì sao {X}', 'tại sao {X}', 'sao {X}', 'do đâu {X}', 'lý do {X}', 'vì đâu {X}', 'tại làm sao {X}', 'vì cái gì mà {X}', 'giải thích vì sao {X}', 'tại sao lại {X}'],
   neu: ['nếu {X} thì sao', 'nếu {X} thì thế nào', 'nếu {X} thì chuyện gì xảy ra', 'giả sử {X} thì sao', 'nếu như {X} thì sao', 'lỡ {X} thì sao', 'khi {X} thì sao', 'nếu {X} thì ra sao'],
   cach: ['cách {Y} {X} là gì', 'làm sao để {Y} {X}', '{Y} {X} như thế nào', 'muốn {Y} {X} thì làm gì', '{Y} {X} ra sao', 'làm thế nào để {Y} {X}', 'hướng dẫn {Y} {X}', 'chỉ mình cách {Y} {X}', '{Y} {X} thế nào'],
+  hoi_gi: ['{X} {Y} gì', '{X} {Y} gì vậy', '{X} {Y} gì thế', '{X} {Y} gì ta', '{X} {Y} gì nhỉ', '{X} {Y} gì vậy ta', '{X} {Y} gì hả', 'quả {X} {Y} gì', 'trái {X} {Y} gì', 'con {X} {Y} gì',
+    'cây {X} {Y} gì', 'cái {X} {Y} gì', '{X} thì {Y} gì', 'cho hỏi {X} {Y} gì', 'cho mình hỏi {X} {Y} gì', '{X} {Y} cái gì', 'bạn biết {X} {Y} gì không', '{X} nó {Y} gì', '{X} {Y} những gì',
+    '{X} {Y} gì vậy bạn', 'không biết {X} {Y} gì', 'trái {X} {Y} gì vậy', 'con {X} nó {Y} gì vậy', '{X} {Y} gì đó', 'mình hỏi {X} {Y} gì', '{X} {Y} làm gì', '{X} {Y} để làm gì',
+    'trái {X} ăn {Y} gì', 'quả {X} ăn {Y} gì', '{X} ăn {Y} gì vậy'],
+  gi_co: ['cái gì {Y}', 'con gì {Y}', 'quả gì {Y}', 'trái gì {Y}', 'cây gì {Y}', 'hoa gì {Y}', 'thứ gì {Y}', 'con nào {Y}', 'quả nào {Y}', 'trái nào {Y}', 'cây nào {Y}', 'loài nào {Y}',
+    'loài gì {Y}', 'những con gì {Y}', 'những gì {Y}', 'có con gì {Y} không', 'có quả nào {Y} không', 'có cây nào {Y} không', 'con gì {Y} vậy', 'quả gì {Y} vậy ta', 'con vật nào {Y}',
+    'loại quả nào {Y}', 'loại cây nào {Y}', 'kể tên con vật {Y}', 'kể tên quả {Y}', 'cái gì mà {Y}', 'con gì mà {Y} vậy', 'trái nào {Y} vậy ta', 'vật gì {Y}', 'con nào {Y} vậy', 'những quả nào {Y}'],
   dem: ['{X} có mấy {Y}', '{X} có bao nhiêu {Y}', '{X} mấy {Y}', 'số {Y} của {X} là bao nhiêu', '{X} có tất cả mấy {Y}', '{X} có bao nhiêu cái {Y}', 'con {X} có mấy {Y}', 'đếm {Y} của {X}', '{X} được mấy {Y}'],
   khac: ['{X} là {Y}', '{X} có {Y}', '{X} ở {Y}', '{X} không có {Y}', '{X} không là {Y}', '{X} lớn hơn {Y}', '{X} giống {Y}', 'nếu {X} thì {Y}', 'tôi thích {X}', 'hôm nay {X}', '{X} và {Y}',
     'cảm ơn', 'ok', 'hay quá', 'tạm biệt', 'haha', 'ừ', 'được rồi', 'không sao'],
 }
-const DEM_NGHE = new Set('à ạ ơi nhé nha nhá nè nhỉ đó đấy vậy thế chứ mà thì ta hả hở bạn mình tớ em cho hỏi biết con cái chiếc được cả các những ơ ủa ừ'.split(' '))
+const DEM_NGHE = new Set('nó ạ à ơi nhé nha nhá nè nhỉ đó đấy vậy thế chứ mà thì ta hả hở bạn mình tớ em cho hỏi biết con cái chiếc được cả các những ơ ủa ừ'.split(' '))
 const TEN_LA = ['bơ ra', 'ka la', 'mô tô', 'li na', 'cà rô', 'tô mi', 'quả bơ', 'xe lu', 'núi đá', 'sông mê', 'bé na', 'cây sim', 'con nai', 'hòn bi', 'mi mô', 'lá me']
 
 // ---------- số học nhỏ ----------
@@ -117,7 +127,7 @@ function dienMau(khuon, lop, X, Y) {
 }
 
 export class TaiNoRon {
-  constructor({ H = 2048, A = 32, hat = 7 } = {}) {
+  constructor({ H = 4096, A = 48, hat = 7 } = {}) {
     this.H = H; this.A = A; this.hat = hat
     const rng = rngTu(hat)
     this.gan = new Mang(H, A, NHAN.length, rng)
@@ -127,7 +137,7 @@ export class TaiNoRon {
   // Dấu của dữ liệu học: đổi khi có khuôn / cách nói mới hoặc kho thêm nhiều khái niệm → học lại.
   static dauDuLieu(kho) {
     const n = (t) => kho.nhom.get(t)?.size || 0
-    return `v1:${n('kh:')}:${n('dy:')}:${n('ts:')}:${Math.floor(n('kn:') / 200)}`
+    return `v2:${n('kh:')}:${n('dy:')}:${n('ts:')}:${Math.floor(n('kn:') / 200)}`
   }
   // Chuẩn bị dữ liệu học (chưa học). tenBiet: tên khái niệm NOVA biết.
   chuanBi(kho) {
@@ -141,18 +151,40 @@ export class TaiNoRon {
     const vế = (v) => { try { return cauCua(v, T).toLowerCase() } catch (e) { return '' } }
     const menh = kho.menhDe().filter((p) => p.tt !== 'bi_bac_bo').flatMap((p) => [...(p.dk || []), p].map(vế))
       .filter((c) => c && !/[,:]/.test(c) && c.split(' ').length <= 6)
+    // Quan hệ để hỏi "X … gì" (hoi_gi) và vị ngữ để hỏi "cái gì …" (gi_co), lấy từ điều đã biết. Quan hệ phải có ≥ 3 điều.
+    const demRel = new Map(), pred = [], coY = []
+    for (const p of md) {
+      const dt = T(p.dt); if (!dt || /\d/.test(dt) || dt.length > 28) continue
+      const d = dt.split(' ')
+      if (p.qh === 'có') {
+        coY.push(dt); pred.push(dt)
+        if (d.length >= 2 && d.length <= 4) { const r = 'có ' + d.slice(0, -1).join(' '); demRel.set(r, (demRel.get(r) || 0) + 1) }
+      } else if (['dùng để', 'gây ra', 'màu', 'giống'].includes(p.qh)) { pred.push(p.qh + ' ' + dt); demRel.set(p.qh, (demRel.get(p.qh) || 0) + 1) }
+      else if (p.qh === 'ở') pred.push('ở ' + dt)
+    }
+    const rel = []
+    for (const [r, n] of demRel) if (n >= 3 && !r.split(' ').some((x) => /^(?:không|là|của|thì)$/.test(x))) rel.push(r)
+    this.rel = [...new Set(rel)]
+    // Chữ "có" luôn là chữ khung (nhãn O), không nằm trong chỗ Y: học "{X} có {Y} gì" và "{X} {Y} gì" với Y = "vị", "vỏ màu"…
+    const relTrong = this.rel.map((r) => r.replace(/^có\s+/, ''))
     const kho1 = {
       X: bo(md.map((p) => T(p.ct)), ten.length ? ten : ['chim sẻ', 'cá voi', 'Huế']),
-      co: bo(md.filter((p) => p.qh === 'có').map((p) => T(p.dt)), ['cánh', 'bay', 'vây']),
+      co: bo(coY, ['cánh', 'bay', 'vây']),
       la: bo(md.filter((p) => p.qh === 'là' || p.qh === 'là một').map((p) => T(p.dt)), ['chim', 'thú', 'cá']),
       qh: bo(md.filter((p) => !QH_CHUAN.has(p.qh) && !/^cách /.test(p.qh)).map((p) => p.qh), ['thủ đô', 'màu']),
       viec: bo(md.filter((p) => /^cách /.test(p.qh)).map((p) => p.qh.slice(5)).concat(['nuôi', 'trồng', 'chăm sóc', 'làm']), ['chăm sóc']),
       menh: bo(menh, ['chim bay', 'đường ướt']),
+      rel: bo(relTrong, ['vị', 'dùng để', 'màu']),
+      pred: bo(pred, ['cánh', 'vị chua', 'ở dưới nước']),
       dem: ['chân', 'cánh', 'mắt', 'tai', 'cạnh', 'góc', 'ngày', 'sừng', 'bánh xe', 'ngón tay'],
     }
-    const CHO = { co_khong: ['X', 'co'], phai_la: ['X', 'la'], la_gi: ['X'], o_dau: ['X'], thuoc_tinh: ['X', 'qh'], vi_sao: ['menh'], neu: ['menh'], cach: ['X', 'viec'], dem: ['X', 'dem'], khac: ['X', 'X'] }
+    const CHO = { co_khong: ['X', 'co'], phai_la: ['X', 'la'], la_gi: ['X'], o_dau: ['X'], thuoc_tinh: ['X', 'qh'], vi_sao: ['menh'], neu: ['menh'], cach: ['X', 'viec'], hoi_gi: ['X', 'rel'], gi_co: ['pred', 'pred'], dem: ['X', 'dem'], khac: ['X', 'X'] }
     const khuon = []
-    for (const [loai, ds] of Object.entries(KHUON_HAT)) for (const k of ds) khuon.push({ k, lop: LOP.findIndex((l) => l.loai === loai) })
+    for (const [loai, ds] of Object.entries(KHUON_HAT)) for (const k of ds) {
+      const lop = LOP.findIndex((l) => l.loai === loai)
+      khuon.push({ k, lop })
+      if (loai === 'hoi_gi' || loai === 'gi_co') khuon.push({ k: k.replace('{Y}', 'có {Y}'), lop })
+    }
     for (const kh of kho.tatCa('kh:').filter(Boolean)) { const lop = LOP.findIndex((l) => l.y === kh.y); if (lop >= 0) khuon.push({ k: kh.noi, lop }) }
     for (const ds of Object.values(VI_DU)) for (const c of ds) khuon.push({ k: c, lop: SO_LOP - 1 })
     this.khung = {}
@@ -168,10 +200,13 @@ export class TaiNoRon {
       }
     }
     // Cách nói chủ đã xác nhận: tìm đúng chỗ X, Y trong câu gốc.
+    // Mẫu "cái gì {Y}" nhận mọi chữ loại (con / quả / cây…); "có" đầu chỗ Y là chữ khung (như dữ liệu tự sinh).
+    const reMau = (y) => new RegExp('^' + y.replace(/[.*+?^$()|[\]\\]/g, '\\$&').replace(/^cái gì /, '(?:cái|con|quả|trái|cây|hoa|loài|vật) gì (?:có )?').replace(/\{X\} \{Y\} gì$/, '{X} (?:có )?{Y} gì')
+      .replace(/\{X\}/, '(?<X>.+?)').replace(/\{Y\}/, '(?<Y>.+)') + '$')
     for (const d of kho.tatCa('dy:').filter(Boolean)) {
-      const lop = LOP.findIndex((l) => l.y && new RegExp('^' + l.y.replace(/[.*+?^$()|[\]\\]/g, '\\$&').replace(/\{X\}/, '(?<X>.+)').replace(/\{Y\}/, '(?<Y>.+)') + '$').test(chuanKhuon(d.cau)))
+      const lop = LOP.findIndex((l) => l.y && reMau(l.y).test(chuanKhuon(d.cau)))
       if (lop < 0) continue
-      const m = chuanKhuon(d.cau).match(new RegExp('^' + LOP[lop].y.replace(/\{X\}/, '(?<X>.+)').replace(/\{Y\}/, '(?<Y>.+)') + '$'))
+      const m = chuanKhuon(d.cau).match(reMau(LOP[lop].y))
       const w = tach(d.noi), nhan = w.map(() => 'O')
       for (const [cho, gt] of Object.entries(m.groups || {})) {
         const t = tach(gt); const i = w.findIndex((_, j) => t.every((x, k) => w[j + k] === x))
@@ -192,7 +227,7 @@ export class TaiNoRon {
     return this.mau.length
   }
   // Học một lát (≤ ms mili giây). Trả về true khi đã học xong (đủ số vòng).
-  hocLat(ms = 25, soVong = 6) {
+  hocLat(ms = 25, soVong = 8) {
     if (this.san) return true
     const het = (typeof performance !== 'undefined' ? performance.now() : Date.now()) + ms
     const bay = () => (typeof performance !== 'undefined' ? performance.now() : Date.now())
@@ -204,7 +239,7 @@ export class TaiNoRon {
     }
     return false
   }
-  hocHet(soVong = 6) { while (!this.hocLat(1000, soVong)); return this }
+  hocHet(soVong = 8) { while (!this.hocLat(1000, soVong)); return this }
   xong() {
     let dung = 0
     for (const m of this.thu) {
@@ -222,12 +257,13 @@ export class TaiNoRon {
     return { nhan, tin, lop, p: p[lop] }
   }
   // Nghe một câu → { cau: câu theo mẫu, tin, loai } hoặc null. biet(ten) cho biết tên đã là khái niệm.
-  nghe(cau, biet = () => false, nguong = 0.7) {
-    if (!this.san) return null
-    const w = tach(cau); if (!w.length || w.length > 20) return null
+  // this.vi: vì sao lần nghe vừa rồi bị bỏ (r1…r8, để dò lỗi).
+  nghe(cau, biet = () => false, nguong = 0.7, soDieu = null) {
+    if (!this.san) return (this.vi = 'r1', null)
+    const w = tach(cau); if (!w.length || w.length > 20) return (this.vi = 'r2', null)
     const kb = danhDauBiet(w, (s) => biet(s))
     const r = this.doc(w, kb)
-    const l = LOP[r.lop]; if (!l.y) return null
+    const l = LOP[r.lop]; if (!l.y) return (this.vi = 'r3', null)
     const doan = { X: [], Y: [] }, tinCho = []
     for (const c of ['X', 'Y']) {
       let tot = [], cur = []
@@ -235,7 +271,7 @@ export class TaiNoRon {
       doan[c] = tot.map((k) => w[k]); for (const k of tot) tinCho.push(r.tin[k])
     }
     // Mỗi chỗ trống phải là MỘT đoạn liền: có chữ gắn nhãn X / Y nằm rời ra ngoài thì không chắc, thôi.
-    if (r.nhan.filter((x) => x !== 'O').length !== doan.X.length + doan.Y.length && l.loai !== 'vi_sao' && l.loai !== 'neu') return null
+    if (r.nhan.filter((x) => x !== 'O').length !== doan.X.length + doan.Y.length && l.loai !== 'vi_sao' && l.loai !== 'neu') return (this.vi = 'r4', null)
     // Câu "vì sao / nếu": chỗ trống là cả một vế câu → nới ra tới chữ khung câu gần nhất.
     if (l.loai === 'vi_sao' || l.loai === 'neu') {
       const khung = this.khungCua(l.loai), co = w.map((_, k) => r.nhan[k] !== 'O')
@@ -253,23 +289,45 @@ export class TaiNoRon {
     const DEM2 = /^(?:con|cái|chiếc|được|cả|tất|các|những)$/
     for (const c of ['X', 'Y']) { while (doan[c].length > 1 && DEM2.test(doan[c][0])) doan[c].shift(); while (doan[c].length > 1 && DEM2.test(doan[c].at(-1))) doan[c].pop() }
     const can = [...l.y.matchAll(/\{([XY])\}/g)].map((m) => m[1])
-    if (can.some((c) => !doan[c].length) || (!can.includes('Y') && doan.Y.length)) return null
+    if (can.some((c) => !doan[c].length) || (!can.includes('Y') && doan.Y.length) || (!can.includes('X') && doan.X.length)) return (this.vi = 'r5', null)
     const tin = r.p * Math.min(1, ...tinCho)
-    if (tin < nguong) return null
+    if (tin < nguong) return (this.vi = 'r6', null)
     // Chỗ trống (trừ câu "vì sao / nếu") không được chứa chữ khung câu; tên đã biết không được bị bỏ rơi.
     const KHUNG = /^(?:là|có|không|ở|của|thì|gì|đâu|mấy|sao|hả|à|nào|hông|ko|phải)$/
-    if (!['vi_sao', 'neu'].includes(l.loai) && [...doan.X, ...doan.Y].some((x) => KHUNG.test(x))) return null
+    // Mẫu hỏi chung: chỗ Y là quan hệ / vị ngữ đã biết, được có "có", "ở" ("có vị", "ở dưới nước").
+    const choY = ['hoi_gi', 'gi_co', 'co_khong'].includes(l.loai) ? doan.Y.filter((x) => !/^(?:có|ở)$/.test(x)) : doan.Y
+    if (!['vi_sao', 'neu'].includes(l.loai) && [...doan.X, ...choY].some((x) => KHUNG.test(x))) return (this.vi = 'r7', null)
     // Chữ ngoài chỗ trống phải là chữ khung của mẫu đó hoặc chữ đệm; có chữ lạ (tên, việc…) bị bỏ rơi thì thôi.
     const khung = this.khungCua(l.loai)
-    if (w.some((x, k) => r.nhan[k] === 'O' && !khung.has(x) && !DEM_NGHE.has(x))) return null
-    const ra = l.y.replace('{X}', doan.X.join(' ')).replace('{Y}', doan.Y.join(' '))
+    if (w.some((x, k) => r.nhan[k] === 'O' && !khung.has(x) && !DEM_NGHE.has(x))) return (this.vi = 'r8', null)
+    let Y = doan.Y.join(' '), y = l.y
+    // "trái sấu" / "quả mít" / "con mèo": kho biết tên nào thì dùng tên đó (quả sấu, mít, mèo).
+    // Có soDieu (số điều kho biết về tên đó): chọn tên kho biết nhiều nhất.
+    {
+      const goc = doan.X.join(' '), tran = /^(?:quả|trái|con|cây|cái|chiếc|hoa)\s/.test(goc) ? doan.X.slice(1).join(' ') : goc
+      const thu = [...new Set([goc, tran, 'quả ' + tran, 'cây ' + tran, 'hoa ' + tran, 'con ' + tran])]
+      const diem = (x) => (soDieu ? soDieu(x) : biet(x) ? 1 : 0)
+      const tot = thu.reduce((a, b) => (diem(b) > diem(a) ? b : a), goc)
+      if (tot !== goc && diem(tot) > diem(goc)) doan.X = tot.split(' ')
+    }
+    const QH1 = /^(?:có|ở|là|dùng|gây|giống|màu)(?:\s|$)/
+    if (l.loai === 'co_khong') Y = Y.replace(/^có\s+/, '')
+    // "sấu vị gì" → "Sấu có vị gì?"; "quả nào có gai" → "Quả gì có gai?" (chữ loại lấy từ câu gốc).
+    if (l.loai === 'hoi_gi' && !QH1.test(Y) && (this.rel || []).includes('có ' + Y)) Y = 'có ' + Y
+    if (l.loai === 'gi_co') {
+      if (!QH1.test(Y)) Y = 'có ' + Y
+      const LOAI = { con: 'con', quả: 'quả', trái: 'quả', cây: 'cây', hoa: 'hoa', loài: 'loài', vật: 'vật', thứ: 'cái' }
+      const t = w.find((x, k) => r.nhan[k] === 'O' && LOAI[x])
+      y = (t ? LOAI[t] : 'cái') + ' gì {Y}'
+    }
+    const ra = y.replace('{X}', doan.X.join(' ')).replace('{Y}', Y)
     return { cau: ra[0].toUpperCase() + ra.slice(1) + '?', tin, loai: l.loai }
   }
-  xuat() { return { H: this.H, A: this.A, dau: this.dau, dung: this.dung, luc: this.luc, so_mau: this.so_mau, khung: Object.fromEntries(Object.entries(this.khung || {}).map(([k, v]) => [k, [...v]])), gan: this.gan.xuat(), chon: this.chon.xuat() } }
+  xuat() { return { H: this.H, A: this.A, rel: this.rel || [], dau: this.dau, dung: this.dung, luc: this.luc, so_mau: this.so_mau, khung: Object.fromEntries(Object.entries(this.khung || {}).map(([k, v]) => [k, [...v]])), gan: this.gan.xuat(), chon: this.chon.xuat() } }
   static nap(o) {
     const t = new TaiNoRon({ H: o.H, A: o.A })
     t.gan.nap(o.gan); t.chon.nap(o.chon)
-    Object.assign(t, { dau: o.dau, dung: o.dung, luc: o.luc, so_mau: o.so_mau, khung: o.khung || {}, san: true })
+    Object.assign(t, { rel: o.rel || [], dau: o.dau, dung: o.dung, luc: o.luc, so_mau: o.so_mau, khung: o.khung || {}, san: true })
     return t
   }
   khungCua(loai) {
@@ -278,6 +336,6 @@ export class TaiNoRon {
     if (Array.isArray(this.khung[loai])) this.khung[loai] = new Set(this.khung[loai])
     return this.khung[loai]
   }
-  get tien() { return this.san ? 1 : Math.min(0.99, (this.vong * this.mau.length + this.i) / Math.max(1, 6 * this.mau.length)) }
+  get tien() { return this.san ? 1 : Math.min(0.99, (this.vong * this.mau.length + this.i) / Math.max(1, 8 * this.mau.length)) }
   get coKB() { return Math.round((this.gan.W1.length + this.chon.W1.length + this.gan.W2.length + this.chon.W2.length) * 4 / 1024) }
 }
