@@ -21,7 +21,7 @@ import { hocCau } from './hoc.js'
 import { THAY_URL, cauHoiChoThay, cauChuaHieuChoThay, daGuiChuaHieu, hocBai, baoCaoHoc, chamThi, ngayMay } from './thay-ai.js'
 import { doanYA, chonTheoNghia, boDau, giongChu } from './doan-y.js'
 import { chuanHoiXN, chuanCauDay } from './tu-chuc-nang.js'
-import { xungLoai } from './loc-rac.js'
+import { xungLoai, suaTenNoi, ghiTenNoi } from './loc-rac.js'
 import { taiNghia, daCo as daCoNghia, trangThai as ttNghia, doanYNghia, xoaNghia } from './nghia-gan.js'
 import { rutGon } from './rut-gon.js'
 import { traTu, noiTuDien, taiTuDien } from './tu-dien.js'
@@ -204,7 +204,7 @@ function dayChu(pt) {
   }
   // Tầng 2 chặn rác: xung loại thì hỏi lại; bấm Đúng (xacNhanMach, dangMach) mới nhớ.
   const xl = !dangMach && xungLoai(kho, pt.ve)
-  if (xl) return { chu: `Ủa, ${tenFn(kho)(kho.khoaCua(pt.ve.ct))} là ${xl.cu} mà, sao lại là ${pt.ve.dt}? Nếu bạn nói về một ${xl.moi} có tên giống vậy, hãy viết hoa tên riêng (ví dụ “Con Voi”). Còn nếu đúng là vậy, bấm Đúng để mình nhớ.`,
+  if (xl) return { chu: `Ủa, ${tenFn(kho)(kho.khoaCua(pt.ve.ct))} là ${xl.cu} mà, sao lại là ${pt.ve.dt}? Nếu bạn nói về một ${xl.moi} có tên giống vậy, hãy thêm chữ chỉ nơi phía trước (ví dụ “núi Con Voi”, “quận Cái Răng”). Còn nếu đúng là vậy, bấm Đúng để mình nhớ.`,
     doan: { goc: pt.cau, cau: pt.cau, ds: [pt.cau], cach: 'mach' }, ly_do: [`Mình đã biết đây là ${xl.cu}; một thứ không thể vừa là ${xl.cu} vừa là ${xl.moi}.`] }
   const r = hocCau(kho, pt, nguon)
   if (r?.ket === 'tu_chi_minh') return { chu: `Với mình, “${pt.ve.ct}” và “${pt.ve.dt}” là cùng một thứ nên câu này không thêm điều gì mới.` }
@@ -1212,6 +1212,9 @@ export const API = {
         const cd = chuanCauDay(cau, (t) => kho.biet(t))
         if (cd?.mot_so) return dayMotSo(cd)
         if (cd) { cau = cd.cau; tinCau = cd.tin ?? 1 }
+        // Tên nơi thiếu chữ dẫn đầu ("cái răng là quận" → "Quận cái răng là quận") – không dựa vào chữ hoa.
+        const tn = suaTenNoi(kho, cau, false)
+        if (tn) { ghiTenNoi(kho, tn.ct, tn.ten); const r = await API.gui0(tn.cau); return { ...r, chu: `(Hiểu là: “${tn.cau}”)\n` + String(r.chu).replace(/^\(Hiểu là[^\n]*\n/, '') } }
       }
       const tv0 = traDongTu(cau); if (tv0) return tv0
       const bp = traBoPhan(cau); if (bp) return bp

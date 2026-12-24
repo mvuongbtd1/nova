@@ -28,6 +28,8 @@ import { tachSoDo } from './ho-so.js'
 import { khongDau, themDauVoi, themDauTen, soKho, chuanKho, suaChuHoi, bienTheKhung } from './them-dau.js'
 import { giaiLoiVan } from './toan-loi-van.js'
 import { chuanHoiXN, chuanCauDay } from './tu-chuc-nang.js'
+import { danCua, themDan } from './ten-noi.js'
+import { suaTenNoi, ghiTenNoi } from './loc-rac.js'
 import { troChuyen } from './tro-chuyen.js'
 import { timKhoangTrong, capNhatThacMac, thacMacDangHien, traLoiThacMac, ketHop, thuNghiem, loaiSuy, loaiSuyQuanHe, chuyenPhuongPhap, GIOI_HAN, donKhoYTuong } from './to-mo.js'
 
@@ -977,6 +979,18 @@ export const BAI = [
     const kn = moi(); daySo(kn, ['Pháp là quốc gia.', 'Thủ đô của Pháp là Pa-ri.', 'Cam là quả.', 'Nước cam là đồ uống.', 'Hồng là hoa.'])
     ok(kn.khoaCua('nước Pháp') === kn.khoaCua('Pháp') && kn.khoaCua('nước cam') !== kn.khoaCua('cam') && kn.khoaCua('sông Hồng') !== kn.khoaCua('hồng'), '“nước Pháp” = Pháp; “nước cam”, “sông Hồng” giữ nguyên')
     return Object.keys(mong).length + ' câu đọc đúng cấu trúc; câu ghép học đủ vế'
+  } },
+  { gd: 'thêm', so: 32, ten: 'Tên nơi có chữ dẫn đầu: núi Con Voi, quận Cái Răng (không dựa vào chữ hoa)', chay() {
+    ok(danCua('dãy núi') === 'núi' && danCua('một quận') === 'quận' && danCua('động vật') === null && danCua('cầu thủ') === null, 'danCua')
+    ok(themDan('Cái Răng', 'quận') === 'quận Cái Răng' && themDan('cái răng', 'quận') === 'quận cái răng' && themDan('Hà Nội', 'thành phố') === null && themDan('Con mèo', 'động vật') === null && themDan('Núi Con Voi', 'dãy núi') === null, 'themDan')
+    const k = moi(); day(k, 'Răng dùng để nhai.'); day(k, 'Răng là bộ phận cơ thể.'); day(k, 'Voi là động vật.')
+    const bai = ['Cái Răng là quận.', 'Cái Răng ở Cần Thơ.', 'Con Voi là dãy núi.', 'Con Voi ở Lào Cai.', 'Hà Nội là thành phố.']
+    for (const c of bai) { const s = suaTenNoi(k, c, true); if (s) ghiTenNoi(k, s.ct, s.ten) }
+    const moiC = bai.map((c) => suaTenNoi(k, c, true)?.cau || c)
+    ok(moiC.join('|') === 'Quận Cái Răng là quận.|Quận Cái Răng ở Cần Thơ.|Núi Con Voi là dãy núi.|Núi Con Voi ở Lào Cai.|Hà Nội là thành phố.', 'viết lại: ' + moiC.join('|'))
+    ok(k.khoaCua('con voi') === k.khoaCua('voi') && k.khoaCua('Con Voi') === k.khoaCua('voi'), '"con voi" (hoa hay thường) luôn là con vật')
+    ok(suaTenNoi(k, 'Con voi ở rừng.', false) === null, 'chủ nói "con voi ở rừng" không đổi')
+    return moiC.join(' / ')
   } },
   { gd: 'thêm', so: 31, ten: 'Từ chức năng: có phải / à / hả, phủ định, hình như, mọi / không phải … nào cũng, ở … có, của', chay() {
     const H = { 'Có phải hổ ăn thịt không?': 'Hổ ăn thịt, đúng không?', 'Liệu cá voi có đẻ con không?': 'Cá voi có đẻ con không?', 'Hổ ăn thịt à?': 'Hổ ăn thịt, đúng không?',

@@ -78,9 +78,8 @@ export class Kho {
     if (co(k)) return k
     // "con vật / loài vật" là động vật, không phải "vật" (đồ vật, vật thể) (chủ 23/12).
     if (/^(?:con|loài) vật$/.test(k)) return bd('động vật')
-    // Tầng 1 chặn rác (chủ 24/12): "Con Voi" (dãy núi), "Cái Răng" (quận) – chữ sau viết hoa là tên riêng, không bỏ "con / cái".
-    const rieng = /^\S+\s+\p{Lu}/u.test(String(ten || '').trim())
-    const m = rieng ? null : k.match(TU_LOAI)
+    // Không dựa vào chữ hoa (chủ 24/12): "con voi" luôn là con vật; dãy núi phải viết "núi Con Voi" (ten-noi.js).
+    const m = k.match(TU_LOAI)
     const goc = m && !TU_GHEP.has(k) ? bd(m[2]) : k
     if (goc !== k && co(goc)) return goc
     // "nước Pháp" = "Pháp", "thành phố Huế" = "Huế", "sông Mê Kông" = "Mê Kông" (chủ 24/12): chỉ khi tên sau đúng là loại đó
@@ -90,7 +89,7 @@ export class Kho {
       const k3 = bd(mn[2])
       if (co(k3) && (this.cua(k3) || []).some((p) => (p.qh === 'là' || p.qh === 'là một') && p.tt !== 'bi_bac_bo' && LOAI_NOI[mn[1]].test(String(this.S.get('kn:' + p.dt)?.ten || p.dt)))) return k3
     }
-    for (const l of LOAI_THEM) { const k2 = bd(l + ' ' + goc); if (k2 !== k && co(k2) && !TU_GHEP.has(l + ' ' + goc) && !/^\S+\s+\p{Lu}/u.test(this.S.get('kn:' + k2)?.ten || '')) return k2 }
+    for (const l of LOAI_THEM) { const k2 = bd(l + ' ' + goc); if (k2 !== k && co(k2) && !TU_GHEP.has(l + ' ' + goc)) return k2 }
     return goc
   }
   biet(ten) { return this.S.has('kn:' + this.khoaCua(ten)) }

@@ -32,3 +32,25 @@ export function xungLoai(kho, ve) {
   }
   return null
 }
+
+// Tên nơi thiếu chữ dẫn đầu (ten-noi.js, chủ 24/12): "Cái Răng là quận" → "Quận Cái Răng là quận"; nhớ dấu 'dd:' để câu sau
+// "Cái Răng ở Cần Thơ" (vị ngữ là nơi chốn) cũng thành "Quận Cái Răng ở Cần Thơ". laThay: thầy dạy thì tên trùng thứ đã biết
+// (xung loại) cũng tự thêm; chủ dạy thì chỉ tự thêm khi tên bắt đầu bằng con / cái…, còn lại để tầng 2 hỏi lại.
+import { themDan, doiDauCau, danCua } from './ten-noi.js'
+import { phanTich, khoa } from './ngon-ngu.js'
+export function suaTenNoi(kho, cau, laThay = false) {
+  const pt = phanTich(cau, (t) => kho.biet(t))
+  if (pt.kieu !== 'day' || !pt.ve || pt.ve.phu) return null
+  const { ct, qh, dt } = pt.ve
+  let ten = null
+  if (qh === 'là' || qh === 'là một') ten = themDan(ct, dt, laThay ? (c) => !!xungLoai(kho, { ct: c, qh: 'là', dt }) : null)
+  if (!ten && /^(?:ở|là|là một|thuộc)$/.test(qh)) {
+    const m = kho.lay('dd:' + khoa(ct))
+    // Thầy: câu "ở" sau dấu thì nhận luôn (nơi đó có thể chưa học là tỉnh: "Cái Chiên ở Quảng Ninh"); chủ: vị ngữ phải là nơi chốn đã biết.
+    if (m && ((laThay && qh === 'ở') || danCua(dt) || (kho.biet(dt) && nhomCua(kho, kho.khoaCua(dt)).has('nơi chốn')))) ten = m.ten
+  }
+  if (!ten) return null
+  const moi = doiDauCau(cau, ct, ten)
+  return moi ? { cau: moi, ct, ten } : null
+}
+export function ghiTenNoi(kho, ct, ten) { if (!kho.lay('dd:' + khoa(ct))) kho.dat('dd:' + khoa(ct), { ten }, 'tên nơi', `${ct} → ${ten}`) }

@@ -3,6 +3,7 @@
 import { readFileSync } from 'fs'
 import { Kho, tv } from '../public/loi/kho.js'
 import { xungLoai, nhomCua } from '../public/loi/loc-rac.js'
+import { themDan } from '../public/loi/ten-noi.js'
 const M = (process.argv[2] || new URL('../public/may/', import.meta.url).pathname).replace(/\/?$/, '/')
 const o = JSON.parse(readFileSync(M + 'nao.json'))
 if (Array.isArray(o.phan)) { o.S = []; for (const f of o.phan) for (const e of JSON.parse(readFileSync(M + f))) o.S.push(e); delete o.phan }
@@ -16,6 +17,8 @@ for (const p of k.menhDe()) {
     const XUNG = [['động vật', 'nơi chốn'], ['động vật', 'đồ vật'], ['thực vật', 'nơi chốn'], ['nơi chốn', 'đồ vật'], ['động vật', 'thực vật']]
     for (const [a, b] of XUNG) if ((cu.has(a) && cu.has(b))) { ra.push(['lẫn loại', `${T(p.ct)}: vừa ${a} vừa ${b}`, p.cau]); break }
   }
+  // 2b. Tên nơi thiếu chữ dẫn đầu ("Cái Răng là quận" phải là "quận Cái Răng").
+  if ((p.qh === 'là' || p.qh === 'là một') && themDan(T(p.ct), T(p.dt))) ra.push(['tên nơi thiếu chữ dẫn đầu', `${T(p.ct)} là ${T(p.dt)}`, p.cau])
   // 2. Tên riêng bị bỏ chữ loại ("Con Voi" → voi, "Cái Răng" → răng).
   const c = String(p.cau || '')
   const m = c.match(/^(Con|Cái|Hòn|Cù Lao|Bến|Chợ|Núi|Sông|Hồ)\s+(\p{Lu}\S*)/u)
