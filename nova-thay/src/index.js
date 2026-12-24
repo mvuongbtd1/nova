@@ -433,9 +433,12 @@ async function napThang(req, env) {
   // ep: nạp lại cả câu thầy coi là đã biết (vd sửa chữ hoa: "của Chai" → "của chai", cùng mã câu) (chủ 23/12).
   // bo: câu sai đã dạy, rút lại (NOVA bác bỏ nếu chủ không dạy câu đó) (chủ 23/12).
   const bo = [...new Set((Array.isArray(b.bo) ? b.bo : []).map((c) => String(c || '').replace(/\s+/g, ' ').trim().slice(0, 200)).filter((c) => c.length > 3))].slice(0, 200)
-  if (!cau.length && !bo.length) return { vao_hang: 0 }
-  await env.KHO.put('thang:' + String(Date.now()).padStart(15, '0') + ':' + String(napDem++ % 1e6).padStart(6, '0'), JSON.stringify({ chu_de: chuDe, nguon, cau, bo, ...(b.ep ? { ep: true } : {}) }))
-  return { vao_hang: cau.length, bo: bo.length }
+  // Cách nói (chủ 24/12, cách B "học từ ví dụ"): khuôn hỏi {noi, y} và câu trò chuyện nói khác {noi, y}; NOVA tự kiểm lại trên máy.
+  const cap = (ds) => (Array.isArray(ds) ? ds : []).filter((x) => x && typeof x.noi === 'string' && typeof x.y === 'string').map((x) => ({ noi: x.noi.slice(0, 120), y: x.y.slice(0, 60) })).slice(0, 1000)
+  const khuon_hoi = cap(b.khuon_hoi), gv = cap(b.gv)
+  if (!cau.length && !bo.length && !khuon_hoi.length && !gv.length) return { vao_hang: 0 }
+  await env.KHO.put('thang:' + String(Date.now()).padStart(15, '0') + ':' + String(napDem++ % 1e6).padStart(6, '0'), JSON.stringify({ chu_de: chuDe, nguon, cau, bo, khuon_hoi, gv, ...(b.ep ? { ep: true } : {}) }))
+  return { vao_hang: cau.length, bo: bo.length, khuon_hoi: khuon_hoi.length, gv: gv.length }
 }
 async function xuLyThang(env, tt) {
   if (!env.KHO.list) return 0
@@ -446,12 +449,12 @@ async function xuLyThang(env, tt) {
     const g = await env.KHO.get(name, 'json')
     const moi = [], thay = new Set()
     for (const c of g?.cau || []) { const s = hopLe(c); if (!s) continue; const m = maCau(s); if ((!g.ep && biet.has(m)) || thay.has(m)) continue; thay.add(m); moi.push({ cau: s, m }) }
-    const bo = Array.isArray(g?.bo) ? g.bo : []
-    if (moi.length || bo.length) {
+    const bo = Array.isArray(g?.bo) ? g.bo : [], kh = Array.isArray(g?.khuon_hoi) ? g.khuon_hoi : [], gv = Array.isArray(g?.gv) ? g.gv : []
+    if (moi.length || bo.length || kh.length || gv.length) {
       tt.seq++
-      await env.KHO.put('bai:' + so(tt.seq), JSON.stringify({ seq: tt.seq, luc: Date.now(), mon: 'Từ điển', chu_de: g.chu_de, nguon: g.nguon || 'tu_dien', cau: moi.map((x) => x.cau), ...(bo.length ? { bo } : {}) }))
+      await env.KHO.put('bai:' + so(tt.seq), JSON.stringify({ seq: tt.seq, luc: Date.now(), mon: 'Từ điển', chu_de: g.chu_de, nguon: g.nguon || 'tu_dien', cau: moi.map((x) => x.cau), ...(bo.length ? { bo } : {}), ...(kh.length ? { khuon_hoi: kh } : {}), ...(gv.length ? { gv } : {}) }))
       for (const x of moi) { biet.add(x.m); tt.biet.push(x.m) }
-      n += moi.length + bo.length // bài chỉ có "bo" cũng phải lưu tt (seq)
+      n += moi.length + bo.length + kh.length + gv.length // bài chỉ có "bo" / cách nói cũng phải lưu tt (seq)
     }
     await env.KHO.delete(name)
   }

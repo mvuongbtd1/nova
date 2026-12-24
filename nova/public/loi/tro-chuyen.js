@@ -170,9 +170,11 @@ const NGAC = /^(?:ủa|ồ|ơ|ô|wow|woa|oa|á|ui|ồ ồ)?\s*(?:thật|thiệt|
 const TIEP = /^(?:rồi sao(?: nữa)?|còn gì nữa(?: không)?|còn nữa không|còn không|kể tiếp(?: đi)?|nói tiếp(?: đi)?|nói thêm(?: đi)?|kể thêm(?: đi)?|thêm nữa(?: đi)?|tiếp đi|tiếp tục|nữa đi|còn gì không|gì nữa)$/
 const LAI = /^(?:là sao|nghĩa là sao|ý là sao|ý bạn là sao|(?:mình|tôi|em) (?:không|chưa|chả) hiểu(?: gì)?|không hiểu|khó hiểu|nói rõ hơn(?: đi)?|nói dễ hiểu hơn(?: đi)?|giải thích (?:lại|thêm)(?: đi)?)$/
 export function dapLai(D, s, truoc) {
-  if (!truoc) return null
-  const vat = truoc.vat || vatDangNoi
+  const vat = truoc?.vat || vatDangNoi
   if (TIEP.test(s) && vat && D.biet(vat)) return keNgan(D, vat, { tiep: true, n: 3 })
+  // "nói thêm đi" khi chưa nói về gì: hỏi lại, không tra hồ sơ chữ "thêm".
+  if (TIEP.test(s)) return { chu: 'Bạn muốn mình kể thêm về gì? Ví dụ: “kể mình nghe về cá heo”.', tt: 'tro_chuyen' }
+  if (!truoc) return null
   if (LAI.test(s) && truoc.chu) {
     const cau1 = String(truoc.chu).replace(/^\(Hiểu là[^\n]*\n/, '').split(/(?<=[.!?])\s+/)[0]
     return { chu: `Mình nói gọn lại nhé: ${cau1} Bạn bấm vào khung trả lời của mình để xem vì sao mình nghĩ vậy.`, tt: 'tro_chuyen' }

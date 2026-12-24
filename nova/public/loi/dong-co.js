@@ -77,6 +77,12 @@ function goiChon(chon) {
   return { cx: chon.cx, a: { id: chon.a.id, chu: cauMd(chon.a, T) }, b: { id: chon.b.id, chu: cauMd(chon.b, T) } }
 }
 
+const RIENG = /^(?:(?:hôm nay|nay|giờ|bây giờ|tối nay|sáng nay),? )?(?:mình|tôi|tui|tớ|tao|bọn mình|chúng mình|chúng tôi|nhà mình|(?:bụng|đầu|chân|tay|lưng|mắt|họng|răng|người|mẹ|bố|ba|má|bạn|em|anh|chị|nhà|lớp|trường) (?:mình|tôi|tui|tớ|em|con))(?:\s|$)/i
+export const laChuyenRieng = (pt) => RIENG.test(String(pt.cau || '').trim())
+const chon1 = (ds) => ds[Math.floor(Math.random() * ds.length)]
+// Mô hình nghĩa gần (cách C) gắn vào sau; chưa có thì null.
+let doanNghia = async () => null
+export const datDoanNghia = (f) => { doanNghia = f }
 function dayChu(pt) {
   if (laKhach(kho)) return { chu: KHACH_CHU }
   const la = chuVoNghia(pt, (t) => kho.biet(t))
@@ -383,6 +389,13 @@ async function hieuCau(cau, choDoan = true) {
       return { chu: kh.chu, tt: 'chua_biet', ly_do: ['Mình đã gửi câu hỏi này cho thầy AI, thầy sẽ dạy mình câu trả lời.'] }
     }
     return chuaHieu(cau, pt)
+  }
+  // Chuyện riêng của người nói ("Mình bị nhức đầu.", "Bụng mình réo quá.") không phải kiến thức: không ghi nhớ (chủ 24/12).
+  // Đoán ý trò chuyện (chữ giống, rồi mô hình nghĩa gần); không đoán được thì đáp nhẹ nhàng.
+  if (pt.kieu === 'day' && laChuyenRieng(pt)) {
+    const g = doanGiaoTiep(kho, cau, giongChu) || (await doanNghia(cau))
+    if (g) return g
+    return { chu: chon1(['Mình nghe rồi nè. Bạn kể thêm đi.', 'Vậy à. Rồi sao nữa?', 'Mình hiểu rồi. Bạn muốn mình giúp gì không?']), tt: 'tro_chuyen', ly_do: ['Đây là chuyện riêng của bạn nên mình không ghi nhớ thành kiến thức.'] }
   }
   if (pt.kieu === 'day' || pt.kieu === 'ten_khac') return dayChu(pt)
   if (pt.kieu === 'co_biet') return (await traLoiBiet(pt, cau, choDoan)) || chuaHieu(cau, { kieu: 'chua_hieu' })
