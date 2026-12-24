@@ -27,6 +27,7 @@ import { rutKhuon, chuLa, khuonGan, doanQuanHe } from './hoc-hieu.js'
 import { tachSoDo } from './ho-so.js'
 import { khongDau, themDauVoi, themDauTen, soKho, chuanKho, suaChuHoi, bienTheKhung } from './them-dau.js'
 import { giaiLoiVan } from './toan-loi-van.js'
+import { troChuyen } from './tro-chuyen.js'
 import { timKhoangTrong, capNhatThacMac, thacMacDangHien, traLoiThacMac, ketHop, thuNghiem, loaiSuy, loaiSuyQuanHe, chuyenPhuongPhap, GIOI_HAN, donKhoYTuong } from './to-mo.js'
 
 function ok(dk, ly) { if (!dk) throw new Error(ly || 'sai') }
@@ -940,6 +941,23 @@ export const BAI = [
     ok(chuanHoi('hổ là con vật gì?') === 'Hổ là con gì?' && chuanHoi('kể về con hổ') === 'Bạn có biết con hổ không?' && chuanHoi('kể về bạn đi') !== 'Bạn có biết bạn đi không?' && chuanHoi('hổ là thú?') === 'Hổ là thú, đúng không?' && !/đúng không/.test(chuanHoi('bạn là robot?')), 'các cách hỏi')
     for (const c of ['con dơi là gì?', 'con cò là gì?', 'bạn biết con khỉ không?']) ok(!chuanKho(k, c, td).doi, `“${c}” bị sửa thành “${chuanKho(k, c, td).cau}”`)
     return '6 loài × 7 cách nói đều đúng; bàn, cá nhân, rồng không bị nhận là con vật; con dơi / con cò không bị sửa chữ'
+  } },
+  { gd: 'thêm', so: 29, ten: 'Trò chuyện: ý người nói (cảm giác, muốn), đáp lại lượt trước, kể ngắn, điều nên làm, “X vì Y”', chay() {
+    const k = moi(); daySo(k, ['Chó là thú.', 'Chó ăn xương.', 'Chó ở nhà.', 'Chó có đuôi.', 'Chó có 4 chân.', 'Đói là một cảm giác.', 'Đói gây ra ăn.',
+      'Phở là món ăn.', 'Cơm là món ăn.', 'Bún là món ăn.', 'Buồn trái với vui.', 'Hát gây ra vui.', 'Trời mưa thì nên mang ô.', 'Trời mưa không nên chạy nhanh.', 'Gà gáy vì trời sáng.'])
+    let truoc = null
+    const t = (c) => { const r = troChuyen(k, c, truoc); if (r) truoc = { cau: c, chu: r.chu, vat: r.vat }; return r?.chu || '' }
+    ok(/Ăn (?:phở|cơm|bún)/.test(t('mình đói rồi ăn gì giờ')), 'đói: ' + t('mình đói'))
+    ok(/hát giúp vui/i.test(t('hôm nay mình buồn quá')), 'buồn: ' + t('hôm nay mình buồn quá'))
+    ok(/Nuôi chó/i.test(t('mình muốn nuôi một con chó')) && /xương/.test(truoc.chu), 'muốn nuôi: ' + truoc?.chu)
+    const a = t('kể mình nghe về chó đi'), b = t('kể tiếp')
+    ok(/^Chó là thú/i.test(a) && b && !b.split('. ').some((c) => a.includes(c) && c.length > 12), 'kể ngắn / kể tiếp lặp: ' + a + ' | ' + b)
+    ok(/^Đúng vậy/.test(t('ủa vậy hả')), 'ủa vậy hả: ' + t('ủa vậy hả'))
+    ok(/nên mang ô/.test(t('trời mưa thì nên làm gì')) && /Không nên chạy nhanh/.test(t('trời mưa thì nên làm gì')), 'nên: ' + t('trời mưa thì nên làm gì'))
+    ok(troChuyen(k, 'Trời mưa thì nên mang ô.', null) === null, 'câu dạy không bị trò chuyện bắt')
+    ok(k.cua(k.khoaCua('trời sáng')).some((p) => p.qh === 'gây ra' && k.ten(p.dt) === 'gà gáy'), '“Gà gáy vì trời sáng” phải thành “trời sáng gây ra gà gáy”')
+    ok(phanTich('Núi Ba Vì có rừng.', () => false).ve?.qh === 'có' && phanTich('Kính thiên văn dùng để nhìn các vì sao.', () => false).ve?.qh === 'dùng để', '“vì” trong tên / “các vì sao” bị đọc nhầm')
+    return 'đói → gợi món; buồn → điều gây ra vui; muốn nuôi chó; kể ngắn + kể tiếp không lặp; ủa vậy hả; nên / không nên; X vì Y'
   } },
 ]
 

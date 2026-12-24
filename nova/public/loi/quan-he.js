@@ -40,6 +40,7 @@ export const BANG_QH = {
   'cần':         { nghich: 'cần cho', xuoi: '{a} cần {b}', nguoc: '{b} cần cho {a}' },
   'cung cấp':    { nghich: 'lấy từ', xuoi: '{a} cung cấp {b}', nguoc: '{b} lấy từ {a}' },
   'có':          { ke_thua: true, xuoi: '{a} có {b}', nguoc: '{b} có ở {a}' },
+  'nên':         { xuoi: 'khi {a} thì nên {b}', nguoc: 'nên {b} khi {a}' },
 }
 // Động từ ăn / bắt / săn đứng sau "có" ("Mèo có bắt chuột", "Bò có ăn cỏ") → quan hệ ăn – bị ăn.
 const DT_AN = /^(?:biết |hay |thường )?(ăn|bắt|săn|vồ|rỉa|mổ|gặm|hút máu)\s+(.+)$/

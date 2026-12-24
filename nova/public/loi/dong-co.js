@@ -28,6 +28,7 @@ import { suyDem } from './suy-dem.js'
 import { giaThiet } from './gia-thiet.js'
 import { conVat, traLoiConVat } from './con-vat.js'
 import { traHoSo, chuanSoDo, tachSoDo, chaCua } from './ho-so.js'
+import { troChuyen, chuan as chuanTC, dapTheoY as dapTheoYTC, dapLai } from './tro-chuyen.js'
 import { TrongSo, kichHoat, doanChoCau } from './truc-giac.js'
 import { rutKhuon, chuLa, khuonGan, doanQuanHe, timVat } from './hoc-hieu.js'
 import { traQuanHe, mangLuoi, BANG_QH, canh } from './quan-he.js'
@@ -247,6 +248,7 @@ async function noiLai(cau, ra) {
 }
 // Mạch chuyện: câu hỏi vừa trả lời (để hiểu "nó", "còn X thì sao?"). Chỉ trong bộ nhớ, tắt app là quên.
 let mach = null
+let luotTruoc = null // lượt vừa rồi { cau, chu, vat } cho câu đáp lại ("ủa vậy hả", "kể tiếp")
 // Sổ mạch chuyện (chủ 23/12, mach-chuyen.js): vài lượt gần nhất, lưu riêng (không vào nhật ký), quá 30 phút thì quên.
 let so = soMoi(), dangMach = false
 const laHoiMach = (c) => /\?\s*$/.test(c) || HOI_TU.test(c) || HOI_CUOI.test(c) || !!rutGon(c).hoi
@@ -863,7 +865,13 @@ async function hieuMoi(cau, chac) {
   {
     const t = String(cau).replace(/[?!.\s]+$/, '').trim(), ds = []
     let m = t.match(/^(?:vì sao|tại sao|sao)\s+(?:lại\s+|bị\s+|thấy\s+|mình\s+|người ta\s+)?(.{1,30})$/i)
-    if (m && biet(m[1])) ds.push(`Cái gì gây ra ${m[1]}?`)
+    // "tại sao con gà gáy buổi sáng" → thử "gà gáy buổi sáng", "gà gáy"… (cụm ngắn dần) có điều "… gây ra" (chủ 24/12).
+    if (m) {
+      const x0 = m[1].replace(/^(?:con|cái|loài|những|các)\s+/, ''), w = x0.split(' ')
+      const xs = [m[1], x0, ...w.map((_, i) => w.slice(0, w.length - 1 - i).join(' ')).filter((t) => t.split(' ').length >= 2)]
+      const x = xs.find((t) => biet(t) && kho.toi(kho.khoaCua(t)).some((p) => p.qh === 'gây ra' && p.tt !== 'bi_bac_bo')) || (biet(m[1]) ? m[1] : null)
+      if (x) ds.push(`Cái gì gây ra ${x}?`)
+    }
     m = t.match(/^(?:khi\s+|nếu\s+|lúc\s+)?(.{1,30}?)\s+(?:thì\s+sao|thì\s+thế\s+nào|dẫn\s+đến\s+gì|thì\s+bị\s+gì)$/i)
     if (m && biet(m[1])) ds.push(`${m[1].replace(/^\p{Ll}/u, (c) => c.toUpperCase())} gây ra gì?`)
     for (const c of ds) { const r = await thuHieu(c); if (traLoiDuoc(r)) return { ...r, chu: `(Hiểu là: “${c}”)\n` + r.chu } }
@@ -971,6 +979,7 @@ export const API = {
     let ra = await API.gui1(cau)
     try { ra = trucGiac(cau, ra) } catch (e) { console.error('Trực giác lỗi', e) }
     try { ghiMach(cau, ra) } catch (e) { console.error('Mạch chuyện lỗi', e) }
+    luotTruoc = { cau, chu: ra?.chu, vat: ra?.vat || ra?.ho_so || mach?.ct || null }
     return ra
   },
   // Chủ bấm 👍 / 👎 dưới câu trả lời: mối nối giữa các vật trong câu mạnh lên / yếu đi (Hebb).
@@ -1036,6 +1045,8 @@ export const API = {
   },
   async gui0(cau) {
     cau = apDongNghia(kho, cau)
+    // "kể tiếp", "còn gì nữa không", "ủa vậy hả": đáp lại lượt trước TRƯỚC sổ mạch chuyện ("còn X" của mạch bắt nhầm "còn gì nữa").
+    if (!dangThi && !khongDau(cau)) { const l = dapLai(kho, chuanTC(cau), luotTruoc); if (l) { if (l.vat) mach = { ct: l.vat, cau: String(cau) }; return l } }
     { const m = await traMach(cau); if (m) return m }
     // Câu hỏi nói tự nhiên (chủ 22/12): rút về khuôn chuẩn ("nằm chỗ nào" → "ở đâu", "kể tên vài loài chim" → "Những gì là chim?"),
     // rồi các kiểu hỏi mới (so sánh hai vật, nhiều / ít … nhất).
@@ -1043,6 +1054,12 @@ export const API = {
       // "Nếu / giả sử …, thì …?": giả thiết tạm tin, trả lời rồi quên (gia-thiet.js).
       const gt = giaThiet(kho, cau)
       if (gt) return gt
+      // Trò chuyện (tro-chuyen.js, chủ 24/12): ý người nói, đáp lại lượt trước, kể ngắn, hỏi điều nên làm.
+      if (!dangThi) {
+        const tc = troChuyen(kho, cau, luotTruoc)
+        if (tc && tc.hoiThay) { if (!imLang && ghiCauChuaBiet(kho, tc.hoiThay)) { guiThaySau(); tc.ly_do = ['Mình đã gửi câu hỏi này cho thầy AI, thầy sẽ dạy mình câu trả lời.'] } return tc }
+        if (tc) { if (tc.vat) mach = { ct: tc.vat, cau: String(cau) }; return tc }
+      }
       // "Hổ là con hổ", "hổ là con vật?": đúng với mọi loài, không cần ghi nhớ (con-vat.js).
       const cv = traLoiConVat(kho, await taiTuDien(), cau)
       if (cv) return cv
@@ -1097,7 +1114,11 @@ export const API = {
     const loiVan = giaiLoiVan(cau); if (loiVan) return loiVan
     const tinh = tinhToan(cau); if (tinh) return tinh
     const deBai = giaiDeBai(kho, cau); if (deBai) return deBai
-    const gt = traLoiGiaoTiep(kho, cau)
+    let gt = traLoiGiaoTiep(kho, cau)
+    // "hôm nay mình buồn quá" → bỏ lời đệm rồi thử lại câu giao tiếp ("mình buồn").
+    if (!gt && !khongDau(cau)) { const c2 = chuanTC(cau); if (c2 && c2 !== String(cau).toLowerCase().trim()) { const g2 = traLoiGiaoTiep(kho, c2); if (g2 && !g2.con && !g2.hoanTac) gt = g2 } }
+    // Ý trò chuyện đã nhận ra (cảm giác, đáp lại lượt trước) → đáp bằng kiến thức nếu có (tro-chuyen.js).
+    if (gt && gt.giao_tiep && !gt.con && !dangThi) { const d = dapTheoYTC(kho, gt.giao_tiep, luotTruoc); if (d) gt = { ...d, giao_tiep: gt.giao_tiep } }
     // "Nó có cánh không?", "Còn gà thì sao?": hiểu theo câu hỏi vừa rồi.
     let theoMach = gt ? cau : dungMach(cau, mach)
     // Mạch chuyện chỉ dùng cho câu HỎI: không bao giờ biến câu thành câu dạy.

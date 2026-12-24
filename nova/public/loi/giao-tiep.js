@@ -119,6 +119,9 @@ export const GIAO_TIEP_GOC = [
     dap: ['Vâng, khi nào cần {ten} cứ gọi mình.', 'Được thôi {ten}.'] },
   { y: 'that_khong', mau: [r('(?:thật|thật không|thật à|thật hả|thật sao|vậy à|thế à|vậy hả|thế hả|ồ|wow|ô)')],
     dap: ['Thật mà! Muốn biết vì sao, {ten} bấm “Vì sao?” dưới câu trả lời của mình.', 'Ừ đó! Nếu {ten} thấy sai thì dạy lại mình nhé.'] },
+  // Kể tiếp lượt trước (chủ 24/12): đường thật ở tro-chuyen.js (kể thêm điều chưa nói); câu dưới chỉ dùng khi chưa nói về vật nào.
+  { y: 'ke_tiep', mau: [r('(?:kể|nói) (?:tiếp|thêm)(?: đi)?'), r('còn gì nữa(?: không)?'), r('rồi sao nữa')],
+    dap: ['{Ten} muốn mình kể về gì? Gõ ví dụ “kể mình nghe về cá heo đi”.'] },
   { y: 'cuoi', mau: [/^(?:ha|he|hi|hì|hihi|haha|hehe|kk|kkk|lol|😂|🤣|😄|😁)+$/],
     dap: ['Hihi!', 'Mình cũng vui lây!'] },
   // ----- chúc mừng, động viên -----
@@ -167,6 +170,9 @@ const VI_DU = {
   ai_tao: ['ai tạo ra bạn', 'bạn do ai làm ra'], tuoi: ['bạn bao nhiêu tuổi'], o_dau: ['bạn ở đâu'], co_mang: ['bạn có cần mạng không'],
   la_nguoi: ['bạn là người hay máy', 'bạn có phải người thật không'], cam_xuc: ['bạn có cảm xúc không'], thong_minh: ['bạn có thông minh không'],
   nho_toi: ['bạn có nhớ tôi không'], thich_gi: ['bạn thích gì'], lam_duoc_gi: ['bạn làm được gì', 'bạn biết gì', 'bạn giúp được gì cho tôi'],
+  toi_buon: ['mình buồn quá', 'hôm nay chán quá'], toi_doi: ['mình đói quá', 'mình đói bụng rồi'], toi_met: ['mình mệt quá', 'hôm nay mệt ghê'],
+  toi_om: ['mình bị ốm rồi', 'mình bị cảm'], toi_gian: ['mình đang bực mình'], toi_vui: ['hôm nay mình vui lắm'],
+  that_khong: ['thật hả', 'ủa vậy hả'], khong_hieu: ['mình không hiểu', 'là sao'], ke_tiep: ['kể tiếp đi', 'còn gì nữa không'],
   an_chua: ['bạn ăn cơm chưa'], ngu_chua: ['bạn ngủ chưa'], lam_gi: ['bạn đang làm gì'], ten_chu_hoi: ['tôi tên là gì'],
 }
 // Câu có xưng hô (bạn / NOVA / tôi / mình…) mới được đoán là câu trò chuyện: câu hỏi kiến thức không bị bắt nhầm.

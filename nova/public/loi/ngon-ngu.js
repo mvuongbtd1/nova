@@ -51,7 +51,7 @@ export function docDem(s) {
 }
 
 export const QH_CHUAN = new Set(['là', 'là một', 'có', 'ở', 'bằng', 'gây ra', 'trước', 'sau', 'lớn hơn',
-  'nhỏ hơn', 'giống', 'trái với', 'dùng để', 'có bộ phận'])
+  'nhỏ hơn', 'giống', 'trái với', 'dùng để', 'có bộ phận', 'nên'])
 
 const bo = (s) => boCuoi(s).replace(/^(một|cái|con(?! vật$)) (?=\S)/i, (m) => (/^một /i.test(m) ? '' : m))
 
@@ -60,6 +60,11 @@ const bo = (s) => boCuoi(s).replace(/^(một|cái|con(?! vật$)) (?=\S)/i, (m) 
 function ve(s, biet = () => false) {
   s = boCuoi(s)
   let m
+  // Lời khuyên (chủ 24/12): "Trời mưa thì nên mang ô.", "Khi đói nên ăn cơm.", "Bị cảm không nên tắm nước lạnh."
+  if ((m = s.match(/^(?:khi |lúc |nếu |mỗi khi )?(.+?)(?: thì)? (không )?nên (.+)$/i)) && !/(?:^|\s)là(?:\s|$)/i.test(m[1]))
+    return { ct: m[1].replace(/^bị\s+/i, ''), qh: 'nên', dt: m[3], ...(m[2] ? { phu: true } : {}) }
+  // Nguyên nhân: "Gà gáy vì trời sáng." = "Trời sáng gây ra gà gáy."
+  if ((m = s.match(/^(.+?) (?:là )?(?:vì|bởi vì) (?!sao|thế|vậy)(.+)$/)) && !/(?:^|\s)(?:là|có|dùng để|gọi)(?:\s|$)|\s(?:các|những|Ba)$/i.test(m[1]) && !/(?:gây ra|tạo ra|nên)$/i.test(m[2])) return { ct: m[2], qh: 'gây ra', dt: m[1].replace(/^\p{Lu}(?=\p{Ll})/u, (c) => c.toLowerCase()) }
   if ((m = s.match(/^(.+?) không phải là (.+)$/i))) return { ct: m[1], qh: 'là', dt: bo(m[2]), phu: true }
   if ((m = s.match(/^(.+?) không (là|có|ở|biết) (.+)$/i))) {
     const qh = m[2].toLowerCase() === 'biết' ? 'có' : m[2].toLowerCase()
