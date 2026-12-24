@@ -549,6 +549,13 @@ async function veHoc() {
   document.querySelectorAll('#cdTM button').forEach((b) => b.classList.toggle('hien', (b.dataset.v === '1') === cd.tai_mieng))
   document.querySelectorAll('#cdTA button').forEach((b) => b.classList.toggle('hien', (b.dataset.v === '1') === cd.tai_ai))
   document.querySelectorAll('#cdTNR button').forEach((b) => b.classList.toggle('hien', (b.dataset.v === '1') === cd.tai_no_ron))
+  document.querySelectorAll('#cdNG button').forEach((b) => b.classList.toggle('hien', (b.dataset.v === '1') === cd.nghia_gan))
+  const ng = bc.nghia_gan || {}
+  $('nghiaGan').innerHTML = !cd.nghia_gan ? '<div class="mo">Đang tắt.</div>'
+    : ng.san ? '<div>✓ Đã sẵn sàng trên máy.</div>'
+    : ng.loi ? `<div class="mo">Tải chưa được (${thoat(ng.loi).slice(0, 80)}). Tắt rồi bật lại để thử lại.</div>`
+    : `<div>Đang tải… <b>${ng.tien || 0}%</b></div>`
+  if (cd.nghia_gan && !ng.san && !ng.loi) { clearTimeout(veHoc.hen); veHoc.hen = setTimeout(veHoc, 2000) }
   const tn = bc.tai_no_ron
   $('taiNR').innerHTML = !cd.tai_no_ron ? '<div class="mo">Đang tắt.</div>'
     : tn.dang_hoc ? `<div>Đang học… <b>${Math.round(tn.tien * 100)}%</b></div>`
@@ -583,7 +590,7 @@ async function veVinhDanh() {
   } catch { o.textContent = 'Không có mạng.' }
 }
 $('bieuDo').addEventListener('click', (e) => { const c = e.target.closest('.cot'); if (c) { ngayXem = c.dataset.ngay; veHoc() } })
-for (const [id, ten] of [['cdThay', 'thay_bat'], ['cdHuan', 'huan_luyen'], ['cdDoan', 'doan_y_ai'], ['cdTM', 'tai_mieng'], ['cdTA', 'tai_ai'], ['cdTNR', 'tai_no_ron']])
+for (const [id, ten] of [['cdThay', 'thay_bat'], ['cdHuan', 'huan_luyen'], ['cdDoan', 'doan_y_ai'], ['cdTM', 'tai_mieng'], ['cdTA', 'tai_ai'], ['cdTNR', 'tai_no_ron'], ['cdNG', 'nghia_gan']])
   $(id).addEventListener('click', async (e) => { const v = e.target.dataset.v; if (v == null) return; await goi('caiDatThay', ten, v === '1'); if (ten === 'thay_bat' && v === '1') hocThay(true); ve() })
 
 // Kéo xuống ở đầu trang Học quá ~80px rồi thả thì học ngay (không có nút làm mới).

@@ -20,6 +20,7 @@ import { locGiaoAn } from './huan-luyen.js'
 import { hocCau } from './hoc.js'
 import { THAY_URL, cauHoiChoThay, cauChuaHieuChoThay, daGuiChuaHieu, hocBai, baoCaoHoc, chamThi, ngayMay } from './thay-ai.js'
 import { doanYA, chonTheoNghia, boDau, giongChu } from './doan-y.js'
+import { taiNghia, daCo as daCoNghia, trangThai as ttNghia, doanYNghia, xoaNghia } from './nghia-gan.js'
 import { rutGon } from './rut-gon.js'
 import { traTu, noiTuDien, taiTuDien } from './tu-dien.js'
 import { khongDau, themDauVoi, soKho, chuanKho, suaChuHoi, bienTheKhung } from './them-dau.js'
@@ -77,12 +78,19 @@ function goiChon(chon) {
   return { cx: chon.cx, a: { id: chon.a.id, chu: cauMd(chon.a, T) }, b: { id: chon.b.id, chu: cauMd(chon.b, T) } }
 }
 
-const RIENG = /^(?:(?:hôm nay|nay|giờ|bây giờ|tối nay|sáng nay),? )?(?:mình|tôi|tui|tớ|tao|bọn mình|chúng mình|chúng tôi|nhà mình|(?:bụng|đầu|chân|tay|lưng|mắt|họng|răng|người|mẹ|bố|ba|má|bạn|em|anh|chị|nhà|lớp|trường) (?:mình|tôi|tui|tớ|em|con))(?:\s|$)/i
+const RIENG = /^(?:(?:thôi|ừ|ờ|à|ôi|ui|ơ|haiz+|dạ|vâng|trời ơi|chà),? )?(?:(?:hôm nay|nay|giờ|bây giờ|tối nay|sáng nay),? )?(?:mình|tôi|tui|tớ|tao|bọn mình|chúng mình|chúng tôi|nhà mình|(?:bụng|đầu|chân|tay|lưng|mắt|họng|răng|người|mẹ|bố|ba|má|bạn|em|anh|chị|nhà|lớp|trường) (?:mình|tôi|tui|tớ|em|con))(?:\s|$)/i
 export const laChuyenRieng = (pt) => RIENG.test(String(pt.cau || '').trim())
 const chon1 = (ds) => ds[Math.floor(Math.random() * ds.length)]
-// Mô hình nghĩa gần (cách C) gắn vào sau; chưa có thì null.
-let doanNghia = async () => null
-export const datDoanNghia = (f) => { doanNghia = f }
+// Bộ hiểu nghĩa (cách C, nghia-gan.js, cấu hình 'nghia_gan' mặc định TẮT vì tải ~120 MB): đoán ý trò chuyện theo nghĩa.
+const batNghia = () => kho.cauHinh('nghia_gan', false)
+async function doanNghia(cau) {
+  if (!batNghia() || !ttNghia.san) return null
+  const a = await doanYNghia(cau, viDuGT(kho)).catch(() => null)
+  if (!a) return null
+  const r = dapTheoYTC(kho, a.y, luotTruoc) || dapTheoY(kho, a.y)
+  if (!r) return null
+  return { ...r, chu: `(Hiểu là: “${a.cau}”)\n` + r.chu, ly_do: [`Bộ hiểu nghĩa thấy câu của bạn gần nghĩa với “${a.cau}” (giống ${Math.round(a.d * 100)}%).`, ...(r.ly_do || [])] }
+}
 function dayChu(pt) {
   if (laKhach(kho)) return { chu: KHACH_CHU }
   const la = chuVoNghia(pt, (t) => kho.biet(t))
@@ -370,7 +378,7 @@ async function hieuCau(cau, choDoan = true) {
   }
   if (pt.kieu === 'thieu_dau' || pt.kieu === 'chua_hieu' || pt.kieu === 'rong') {
     // Câu trò chuyện nói khác mẫu ("bạn rành tiếng Việt hông"): so chữ với câu ví dụ, trả lời luôn.
-    const g = pt.kieu === 'chua_hieu' ? doanGiaoTiep(kho, cau, giongChu) : null
+    const g = pt.kieu === 'chua_hieu' ? (doanGiaoTiep(kho, cau, giongChu) || (await doanNghia(cau))) : null
     if (g) return g
     if (pt.kieu === 'chua_hieu') { const t = await hoiTen(cau); if (t) return t }
     // Khung hỏi chung: "Cây trắc dùng để làm gì?", "Con gì ăn chuột?" (chủ 21/12).
@@ -964,6 +972,7 @@ export const API = {
     { const m = await docMach(); if (m && conHan(m)) so = m }
     ts = new TrongSo(await docTrongSo())
     setTimeout(hocTai, 3000)
+    if (batNghia()) daCoNghia().then((c) => { if (c) taiNghia() })
     taiDongNghia()
     return tomTat()
   },
@@ -1287,15 +1296,16 @@ export const API = {
   async baoCaoHoc(ngayXem) {
     const bc = baoCaoHoc(kho, 7, ngayXem)
     bc.tai_no_ron = { san: !!tai, dung: tai ? tai.dung : null, luc: tai ? tai.luc : null, so_mau: tai ? tai.so_mau : 0, kb: tai ? tai.coKB : 0, dang_hoc: !!taiHoc, tien: taiHoc ? taiHoc.tien : 0, cu: !!tai && tai.dau !== TaiNoRon.dauDuLieu(kho) }
+    bc.nghia_gan = { ...ttNghia }
     bc.kiem_tra = kho.tatCa('kt:').filter(Boolean).sort((a, b) => (a.ngay < b.ngay ? -1 : 1)).slice(-7)
     bc.cach_noi = { kh: kho.nhom.get('kh:')?.size || 0, kd: kho.nhom.get('kd:')?.size || 0, gv: kho.nhom.get('gv:')?.size || 0 }
-    bc.cai_dat = { khach: laKhach(kho), thay_bat: kho.cauHinh('thay_bat', true), huan_luyen: kho.cauHinh('huan_luyen', true), doan_y_ai: kho.cauHinh('doan_y_ai', true), tai_mieng: kho.cauHinh('tai_mieng', false), tai_ai: kho.cauHinh('tai_ai', true), tai_no_ron: kho.cauHinh('tai_no_ron', true), lan_cuoi: kho.cauHinh('thay_luc', null) }
+    bc.cai_dat = { khach: laKhach(kho), thay_bat: kho.cauHinh('thay_bat', true), huan_luyen: kho.cauHinh('huan_luyen', true), doan_y_ai: kho.cauHinh('doan_y_ai', true), tai_mieng: kho.cauHinh('tai_mieng', false), tai_ai: kho.cauHinh('tai_ai', true), tai_no_ron: kho.cauHinh('tai_no_ron', true), nghia_gan: batNghia(), lan_cuoi: kho.cauHinh('thay_luc', null) }
     try { const r = await fetch(THAY_URL + '/bao-cao'); if (r.ok) bc.thay = await r.json() } catch (e) { bc.thay = null }
     return bc
   },
   // Huấn luyện bằng giáo án: lọc trên máy (không tốn lượt) trước khi gửi vào hàng chờ của thầy AI.
   locGiaoAn(chu) { return locGiaoAn(kho, chu) },
-  async caiDatThay(ten, bat) { if (ten === 'thay_bat' || ten === 'huan_luyen' || ten === 'doan_y_ai' || ten === 'tai_mieng' || ten === 'tai_ai' || ten === 'tai_no_ron') { kho.datCauHinh(ten, !!bat); await kho.choLuu(); if (ten === 'tai_no_ron' && bat) hocTai() } return true },
+  async caiDatThay(ten, bat) { if (ten === 'thay_bat' || ten === 'huan_luyen' || ten === 'doan_y_ai' || ten === 'tai_mieng' || ten === 'tai_ai' || ten === 'tai_no_ron' || ten === 'nghia_gan') { kho.datCauHinh(ten, !!bat); await kho.choLuu(); if (ten === 'tai_no_ron' && bat) hocTai(); if (ten === 'nghia_gan') { if (bat) taiNghia(); else await xoaNghia() } } return true },
 
   lab() { return chayLab().map((r) => ({ gd: r.gd, so: r.so, ten: r.ten, ket: r.ket, ghi: r.ghi, ms: r.ms ?? null })) },
 }

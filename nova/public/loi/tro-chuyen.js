@@ -167,7 +167,7 @@ const COT_TEN = { thuc_an: 'Thức ăn', noi_song: 'Nơi sống / ở', nhu_cau:
 
 // ---------- 1b. câu đáp lại lượt trước ----------
 const NGAC = /^(?:ủa|ồ|ơ|ô|wow|woa|oa|á|ui|ồ ồ)?\s*(?:thật|thiệt|vậy|thế|ghê|hay|thật vậy|thật sao|thật không|thiệt hả|thế à)?\s*(?:à|hả|á|ư|sao|hở|ha|hông|không|vậy|thế|nhỉ|ghê|quá)?$/
-const TIEP = /^(?:rồi sao(?: nữa)?|còn gì nữa(?: không)?|còn nữa không|còn không|kể tiếp(?: đi)?|nói tiếp(?: đi)?|nói thêm(?: đi)?|kể thêm(?: đi)?|thêm nữa(?: đi)?|tiếp đi|tiếp tục|nữa đi|còn gì không|gì nữa)$/
+const TIEP = /^(?:rồi sao(?: nữa)?|còn gì nữa(?: không)?|còn nữa không|còn không|(?:kể|nói) (?:tiếp|thêm)(?: (?:cho|với) (?:mình|tôi|tui|tớ|em)(?: nghe)?)?(?: (?:chút |một chút )?nữa)?(?: (?:đi|coi|nào|nhé|nha))?|thêm nữa(?: đi)?|tiếp đi|tiếp tục|nữa đi|còn gì không|gì nữa)$/
 const LAI = /^(?:là sao|nghĩa là sao|ý là sao|ý bạn là sao|(?:mình|tôi|em) (?:không|chưa|chả) hiểu(?: gì)?|không hiểu|khó hiểu|nói rõ hơn(?: đi)?|nói dễ hiểu hơn(?: đi)?|giải thích (?:lại|thêm)(?: đi)?)$/
 export function dapLai(D, s, truoc) {
   const vat = truoc?.vat || vatDangNoi
