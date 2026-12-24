@@ -553,8 +553,8 @@ async function veHoc() {
   const ng = bc.nghia_gan || {}
   $('nghiaGan').innerHTML = !cd.nghia_gan ? '<div class="mo">Đang tắt.</div><button class="nut" id="batNG" style="margin-top:6px">⬇️ Bật và tải (~120 MB)</button>'
     : ng.san ? '<div>✓ Đã sẵn sàng trên máy.</div>'
-    : ng.loi ? `<div class="mo">Tải chưa được (${thoat(ng.loi).slice(0, 80)}). Tắt rồi bật lại để thử lại.</div>`
-    : `<div>Đang tải… <b>${ng.tien || 0}%</b></div>`
+    : ng.loi ? `<div class="mo">Tải chưa được: ${thoat(ng.loi).slice(0, 160)}. Bấm Tắt rồi Bật lại ở hàng cài đặt để thử lại.</div>`
+    : `<div>Đang ${thoat(ng.buoc || 'chuẩn bị')}… <b>${ng.tien || 0}%</b> <span class="mo">(để app mở, đừng tắt màn hình)</span></div>`
   if (cd.nghia_gan && !ng.san && !ng.loi) { clearTimeout(veHoc.hen); veHoc.hen = setTimeout(veHoc, 2000) }
   const tn = bc.tai_no_ron
   $('taiNR').innerHTML = !cd.tai_no_ron ? '<div class="mo">Đang tắt.</div>'

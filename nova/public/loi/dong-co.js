@@ -972,7 +972,8 @@ export const API = {
     { const m = await docMach(); if (m && conHan(m)) so = m }
     ts = new TrongSo(await docTrongSo())
     setTimeout(hocTai, 3000)
-    if (batNghia()) daCoNghia().then((c) => { if (c) taiNghia() })
+    // Đã bật thì mở lại (đã có trong máy) hoặc tải tiếp (lần trước tắt app giữa chừng – trước đây kẹt ở 0%).
+    if (batNghia()) taiNghia()
     taiDongNghia()
     return tomTat()
   },
@@ -1296,6 +1297,7 @@ export const API = {
   async baoCaoHoc(ngayXem) {
     const bc = baoCaoHoc(kho, 7, ngayXem)
     bc.tai_no_ron = { san: !!tai, dung: tai ? tai.dung : null, luc: tai ? tai.luc : null, so_mau: tai ? tai.so_mau : 0, kb: tai ? tai.coKB : 0, dang_hoc: !!taiHoc, tien: taiHoc ? taiHoc.tien : 0, cu: !!tai && tai.dau !== TaiNoRon.dauDuLieu(kho) }
+    if (batNghia() && !ttNghia.san && !ttNghia.dang && !ttNghia.loi) taiNghia()
     bc.nghia_gan = { ...ttNghia }
     bc.kiem_tra = kho.tatCa('kt:').filter(Boolean).sort((a, b) => (a.ngay < b.ngay ? -1 : 1)).slice(-7)
     bc.cach_noi = { kh: kho.nhom.get('kh:')?.size || 0, kd: kho.nhom.get('kd:')?.size || 0, gv: kho.nhom.get('gv:')?.size || 0 }

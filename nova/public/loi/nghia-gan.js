@@ -7,7 +7,7 @@ const MH = 'nova/nghia'
 const KHO_DEM = 'nova-mh'
 let tai = null // Promise<hàm nhúng>
 let san = null // hàm nhúng khi đã tải xong
-export const trangThai = { dang: false, tien: 0, loi: null, san: false }
+export const trangThai = { dang: false, tien: 0, loi: null, san: false, buoc: '' }
 
 const coTrinhDuyet = () => typeof caches !== 'undefined' && typeof fetch !== 'undefined' && typeof location !== 'undefined' && /^https?:/.test(location.protocol)
 
@@ -18,15 +18,34 @@ const demRieng = {
     if (r) return r
     if (!/model_quantized\.onnx$/.test(String(k))) return undefined
     const goc = String(k).replace(/model_quantized\.onnx$/, '')
-    const ds = await (await fetch(goc + 'phan.json')).json()
-    const phan = []; let co = 0
-    for (const p of ds.phan) {
-      const b = new Uint8Array(await (await fetch(goc + p)).arrayBuffer())
-      phan.push(b); co += b.length; trangThai.tien = Math.round((co / ds.co) * 100)
+    trangThai.buoc = 'tải mô hình'
+    const rj = await fetch(goc + 'phan.json'); if (!rj.ok) throw new Error('không tải được danh sách phần (' + rj.status + ')')
+    const ds = await rj.json()
+    // Ghép các phần thành MỘT dòng chảy thẳng vào bộ nhớ đệm (không giữ cả 118 MB trong RAM, điện thoại yếu không bị sập).
+    let co = 0
+    const dong = new ReadableStream({
+      async start(ctrl) {
+        try {
+          for (const p of ds.phan) {
+            let r = null
+            for (let lan = 0; lan < 3 && !r?.ok; lan++) { try { r = await fetch(goc + p, { cache: 'no-store' }) } catch (e) { r = null; if (lan === 2) throw e } }
+            if (!r?.ok) throw new Error(`không tải được ${p} (${r?.status})`)
+            const rd = r.body.getReader()
+            for (;;) { const { done, value } = await rd.read(); if (done) break; ctrl.enqueue(value); co += value.length; trangThai.tien = Math.min(99, Math.round((co / ds.co) * 100)) }
+          }
+          ctrl.close()
+        } catch (e) { ctrl.error(e) }
+      },
+    })
+    const dau = { 'content-type': 'application/octet-stream', 'content-length': String(ds.co) }
+    try {
+      await c.put(String(k), new Response(dong, { headers: dau }))
+      const r2 = await c.match(String(k)); if (r2) return r2
+    } catch (e) {
+      if (co < ds.co * 0.99) throw new Error('mạng ngắt khi đang tải (' + Math.round((co / ds.co) * 100) + '%): ' + (e?.message || e))
+      throw new Error('máy hết chỗ lưu (cần ~130 MB trống): ' + (e?.message || e))
     }
-    const res = new Response(new Blob(phan), { headers: { 'content-type': 'application/octet-stream', 'content-length': String(co) } })
-    await c.put(String(k), res.clone())
-    return res
+    throw new Error('lưu mô hình không được')
   },
   async put(k, r) { try { await (await caches.open(KHO_DEM)).put(String(k), r) } catch {} },
 }
@@ -36,16 +55,20 @@ export function taiNghia() {
   if (!coTrinhDuyet()) return Promise.resolve(null)
   trangThai.dang = true; trangThai.loi = null
   tai = (async () => {
+    trangThai.buoc = 'tải thư viện'
     const T = await import(GOC + 'transformers.js')
     T.env.allowRemoteModels = false; T.env.allowLocalModels = true; T.env.localModelPath = GOC
     T.env.useBrowserCache = false; T.env.useCustomCache = true; T.env.customCache = demRieng
     T.env.backends.onnx.wasm.wasmPaths = GOC
     T.env.backends.onnx.wasm.numThreads = 1
-    const f = await T.pipeline('feature-extraction', MH, { dtype: 'q8', device: 'wasm' })
+    trangThai.buoc = 'tải mô hình'
+    const f0 = T.pipeline('feature-extraction', MH, { dtype: 'q8', device: 'wasm' })
+    const f = await f0
+    trangThai.buoc = 'chạy thử'; await f('xin chào', { pooling: 'mean', normalize: true })
     san = async (s) => (await f(s, { pooling: 'mean', normalize: true })).data
     trangThai.dang = false; trangThai.san = true; trangThai.tien = 100
     return san
-  })().catch((e) => { trangThai.dang = false; trangThai.loi = String(e?.message || e); tai = null; return null })
+  })().catch((e) => { trangThai.dang = false; trangThai.loi = (trangThai.buoc ? 'lúc ' + trangThai.buoc + ': ' : '') + String(e?.message || e); tai = null; return null })
   return tai
 }
 // Đã tải lần nào chưa (có trong bộ nhớ đệm): có thì tự mở lại khi NOVA khởi động.
