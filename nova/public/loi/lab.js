@@ -973,6 +973,8 @@ export const BAI = [
     for (const [c, m] of Object.entries(mong)) ok(P(c) === m, `“${c}” → ${P(c)} (mong ${m})`)
     const k = moi(); daySo(k, ['Sư tử và hổ là thú.', 'Chuột bị mèo bắt.'])
     ok(k.cua(k.khoaCua('hổ')).some((p) => p.qh === 'là' && k.ten(p.dt) === 'thú') && k.cua(k.khoaCua('mèo')).some((p) => /bắt chuột/.test(k.ten(p.dt))), 'câu ghép / bị phải học đủ các vế')
+    const kn = moi(); daySo(kn, ['Pháp là quốc gia.', 'Thủ đô của Pháp là Pa-ri.', 'Cam là quả.', 'Nước cam là đồ uống.', 'Hồng là hoa.'])
+    ok(kn.khoaCua('nước Pháp') === kn.khoaCua('Pháp') && kn.khoaCua('nước cam') !== kn.khoaCua('cam') && kn.khoaCua('sông Hồng') !== kn.khoaCua('hồng'), '“nước Pháp” = Pháp; “nước cam”, “sông Hồng” giữ nguyên')
     return Object.keys(mong).length + ' câu đọc đúng cấu trúc; câu ghép học đủ vế'
   } },
 ]

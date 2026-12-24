@@ -14,6 +14,10 @@ const TU_LOAI = /^(con|cái|chiếc|quả|trái|quyển|cuốn|tờ|tấm|bức)
 export const tenLa = (x) => /["“”,]/.test(String(x || '')) || /^từ\s/i.test(String(x || '').trim())
 export const tenCut = (chinh, phu) => !!chinh && !!phu && chinh !== phu && !/\s/.test(phu) && chinh.startsWith(phu + ' ')
 const LOAI_THEM = ['con', 'cái', 'chiếc']
+const TU_NOI = /^(nước|đất nước|quốc gia|thành phố|tp|thủ đô|tỉnh|sông|núi|hồ|đảo|biển|vịnh|châu|thị xã|huyện) (\S.*)$/
+const QG = /^(?:một )?(?:quốc gia|nước|đất nước|quốc đảo|vương quốc|cộng hòa)/i
+const LOAI_NOI = { 'nước': QG, 'đất nước': QG, 'quốc gia': QG, 'thành phố': /thành phố|thủ đô/i, tp: /thành phố|thủ đô/i, 'thủ đô': /thủ đô|thành phố/i, 'tỉnh': /tỉnh/i,
+  'sông': /sông/i, 'núi': /núi/i, 'hồ': /^(?:một )?hồ/i, 'đảo': /đảo/i, 'biển': /^(?:một )?biển/i, 'vịnh': /vịnh/i, 'châu': /châu lục|lục địa/i, 'thị xã': /thị xã/i, 'huyện': /huyện/i }
 export const TU_GHEP = new Set(['con người', 'con trai', 'con gái', 'con cái', 'con số', 'con đường', 'con dấu', 'con cháu', 'con nít', 'con ngươi', 'con rối', 'con lắc', 'con chữ', 'con tim', 'con mồi', 'con giống', 'con nuôi', 'con ruột',
   'cái tôi', 'cái đẹp', 'cái ác', 'cái thiện', 'trái đất', 'trái tim', 'trái cây', 'trái phải', 'quả đất', 'quả tim', 'quả bóng', 'quả cầu', 'quả đấm', 'quả báo', 'tờ báo', 'tấm lòng', 'bức xạ', 'chiếc lá'])
 
@@ -74,6 +78,13 @@ export class Kho {
     const m = k.match(TU_LOAI)
     const goc = m && !TU_GHEP.has(k) ? bd(m[2]) : k
     if (goc !== k && co(goc)) return goc
+    // "nước Pháp" = "Pháp", "thành phố Huế" = "Huế", "sông Mê Kông" = "Mê Kông" (chủ 24/12): chỉ khi tên sau đúng là loại đó
+    // ("nước cam" không phải nước Cam vì cam không là quốc gia; "sông Hồng" không thành hoa hồng).
+    const mn = k.match(TU_NOI)
+    if (mn) {
+      const k3 = bd(mn[2])
+      if (co(k3) && (this.cua(k3) || []).some((p) => (p.qh === 'là' || p.qh === 'là một') && p.tt !== 'bi_bac_bo' && LOAI_NOI[mn[1]].test(String(this.S.get('kn:' + p.dt)?.ten || p.dt)))) return k3
+    }
     for (const l of LOAI_THEM) { const k2 = bd(l + ' ' + goc); if (k2 !== k && co(k2) && !TU_GHEP.has(l + ' ' + goc)) return k2 }
     return goc
   }
