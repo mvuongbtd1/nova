@@ -123,7 +123,7 @@ function ve(s, biet = () => false) {
         if (!laDongTu(w, i, bac) || (DAU_DANH.has(w[i - 1].toLowerCase()) && !(i === 1 && biet(w[0])))) continue
         let k = i; while (k > 1 && TRUOC_DT.has(w[k - 1].toLowerCase())) k--
         if (bac === YEU && w.slice(0, k).some((x) => MANH.has(x.toLowerCase()))) break
-        return { ct: w.slice(0, k).join(' '), qh: 'có', dt: boTrang(w.slice(k)), xp: true }
+        return { ct: w.slice(0, k).join(' '), qh: 'có', dt: boTrang(w.slice(k)), xp: true, ngo: true }
       }
     }
   }
@@ -138,7 +138,7 @@ function ve(s, biet = () => false) {
   const w = s.split(' ')
   if (w.length >= 2 && w.length <= 5) {
     for (let i = w.length - 1; i >= 1; i--) if (biet(w.slice(0, i).join(' '))) return { ct: w.slice(0, i).join(' '), qh: 'có', dt: w.slice(i).join(' '), xp: true }
-    if (w.length <= 4) return { ct: w.slice(0, -1).join(' '), qh: 'có', dt: w.at(-1), xp: true }
+    if (w.length <= 4) return { ct: w.slice(0, -1).join(' '), qh: 'có', dt: w.at(-1), xp: true, ngo: true }
   }
   return null
 }

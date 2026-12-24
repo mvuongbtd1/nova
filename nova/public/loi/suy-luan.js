@@ -3,7 +3,7 @@
 // tương tự, ngược từ mục tiêu (cách tìm đường cho luật điều kiện), giải thích ngược.
 // Ngân sách: 2.000 bước, sâu 5, 300 ms, bỏ nhánh c < 0,2.
 import { suyDien, tuongTu, quyNap, gop, kyVong, chuTin, BAC, TEN_BAC, TEN_TT } from './chan-tri.js'
-import { tv, khoaBoBa } from './kho.js'
+import { tv, khoaBoBa, nhe } from './kho.js'
 import { noiDap } from './cach-noi.js'
 import { soLuong } from './tinh-toan.js'
 import { khoa, chuan, cauCua, hoa, QH_CHUAN, tenFn, docDem } from './ngon-ngu.js'
@@ -74,7 +74,7 @@ function loang(D, x, canh, ns, sauToiDa = NGAN_SACH.sau) {
   }
   return thay
 }
-const canhLa = (D) => (u) => D.cua(u).filter((p) => LA.has(p.qh) && dung(p) && !p.dk.length).map((p) => [p.dt, p])
+const canhLa = (D) => (u) => D.cua(u).filter((p) => LA.has(p.qh) && dung(p) && !nhe(p) && !p.dk.length).map((p) => [p.dt, p])
 function canhQh(D, qh) {
   return (u) => {
     const r = D.cua(u).filter((p) => p.qh === qh && dung(p) && !p.dk.length).map((p) => [p.dt, p])
@@ -185,7 +185,7 @@ function chungCo(D, t, ns, sau) {
     const xa = tien[i].xa, cung = []
     for (; i < tien.length && tien[i].xa === xa; i++) {
       const a = tien[i]
-      for (const p of D.cua(a.n)) if (p.qh === 'có' && p.dt === t.dt && !p.dk.length) cung.push({ a, p })
+      for (const p of D.cua(a.n)) if (p.qh === 'có' && p.dt === t.dt && !p.dk.length && !nhe(p)) cung.push({ a, p })
     }
     if (!cung.length) continue
     const co = cung.filter((x) => dung(x.p)), khong = cung.filter((x) => !dung(x.p))

@@ -2,6 +2,7 @@
 // Mỗi câu thầy dạy đã được HAI AI đồng ý (AI soạn + AI chấm) → ghi là hai nguồn độc lập 'thay:gpt' và 'thay:gemma'
 // (mỗi nguồn bằng chứng 2 → c = 0,8, hai nguồn → "đã xác minh").
 // Chế độ "Đang huấn luyện" (mặc định bật): thầy nói khác điều đã biết thì theo thầy. Tắt: theo điều chủ dạy.
+import { xungLoai } from './loc-rac.js'
 import { phanTich, khoa } from './ngon-ngu.js'
 import { boDau } from './doan-y.js'
 import { hocCau } from './hoc.js'
@@ -46,6 +47,8 @@ export function hocBai(kho, bai, huanLuyen = kho.cauHinh('huan_luyen', true)) {
       const pt = phanTich(cau, (t) => kho.biet(t))
       if (pt.kieu !== 'day' && pt.kieu !== 'ten_khac') { kq.khong_hieu++; continue }
       if (pt.kieu === 'ten_khac') { const r = hocCau(kho, pt, { ...NG[0], cau }); r.ket === 'da_biet' ? kq.da_biet++ : kq.moi++; continue }
+      // Tầng 2: thầy dạy câu xung loại vẫn nhớ (từ nhiều nghĩa: "Sáo là nhạc cụ", "Áo khoác là áo"), chỉ đếm để bộ quét rác (tầng 5) xem lại.
+      if (xungLoai(kho, pt.ve)) kq.xung_loai = (kq.xung_loai || 0) + 1
       const r1 = hocCau(kho, pt, { ...NG[0], cau })
       const r2 = hocCau(kho, pt, { ...NG[1], cau })
       if (r1.ket === 'moi' || r1.ket === 'mau_thuan') kq.moi++

@@ -191,7 +191,7 @@ export const BAI = [
     const nap = Date.now() - t0
     let max = 0
     for (let i = 0; i < 30; i++) { const t = Date.now(); hoiCau(k, `Nút ${N - 1 - i * 31} có dấu ${(i * 13) % 50} không?`); max = Math.max(max, Date.now() - t) }
-    ok(k.menhDe().length === 5 * N, 'thiếu mệnh đề')
+    ok(k.menhDe().length >= 5 * N - 5, 'thiếu mệnh đề') // "nút 0 là nút 0" tự chỉ mình: không nhớ (chặn rác 24/12)
     ok(max < 300, `chậm nhất ${max} ms`)
     return `${k.menhDe().length} mệnh đề (dạy hết trong ${(nap / 1000).toFixed(1)} giây), câu khó chậm nhất ${max} ms`
   } },

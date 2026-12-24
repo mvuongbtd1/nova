@@ -21,6 +21,7 @@ import { hocCau } from './hoc.js'
 import { THAY_URL, cauHoiChoThay, cauChuaHieuChoThay, daGuiChuaHieu, hocBai, baoCaoHoc, chamThi, ngayMay } from './thay-ai.js'
 import { doanYA, chonTheoNghia, boDau, giongChu } from './doan-y.js'
 import { chuanHoiXN, chuanCauDay } from './tu-chuc-nang.js'
+import { xungLoai } from './loc-rac.js'
 import { taiNghia, daCo as daCoNghia, trangThai as ttNghia, doanYNghia, xoaNghia } from './nghia-gan.js'
 import { rutGon } from './rut-gon.js'
 import { traTu, noiTuDien, taiTuDien } from './tu-dien.js'
@@ -196,7 +197,17 @@ function dayChu(pt) {
     const chu = r.ket === 'gop' ? `Đã gộp: “${T(r.phu)}” là tên khác của “${T(r.chinh)}”. Mọi điều mình biết về hai tên giờ là một.` : `Đã nhớ: “${pt.phu}” là tên khác của “${T(r.chinh)}”.`
     return { chu, hoanTac: kho.nk.at(-1).nhom }
   }
+  // Tầng 3 chặn rác (chủ 24/12): câu NOVA phải ĐOÁN chỗ tách (tên lạ, ve.ngo) → hỏi lại cách hiểu, bấm Đúng mới nhớ.
+  if (!dangMach && pt.ve?.ngo && !kho.biet(pt.ve.ct)) {
+    return { chu: `Mình hiểu câu này là: “${pt.ve.ct}” → ${pt.ve.dt}. Đúng không? (Sai thì bạn viết lại rõ hơn, ví dụ “${pt.ve.ct} là …”.)`,
+      doan: { goc: pt.cau, cau: pt.cau, ds: [pt.cau], cach: 'mach' }, ly_do: ['Mình chưa biết từ đầu câu nên phải đoán chỗ tách chủ ngữ – vị ngữ; hỏi lại để khỏi nhớ sai.'] }
+  }
+  // Tầng 2 chặn rác: xung loại thì hỏi lại; bấm Đúng (xacNhanMach, dangMach) mới nhớ.
+  const xl = !dangMach && xungLoai(kho, pt.ve)
+  if (xl) return { chu: `Ủa, ${tenFn(kho)(kho.khoaCua(pt.ve.ct))} là ${xl.cu} mà, sao lại là ${pt.ve.dt}? Nếu bạn nói về một ${xl.moi} có tên giống vậy, hãy viết hoa tên riêng (ví dụ “Con Voi”). Còn nếu đúng là vậy, bấm Đúng để mình nhớ.`,
+    doan: { goc: pt.cau, cau: pt.cau, ds: [pt.cau], cach: 'mach' }, ly_do: [`Mình đã biết đây là ${xl.cu}; một thứ không thể vừa là ${xl.cu} vừa là ${xl.moi}.`] }
   const r = hocCau(kho, pt, nguon)
+  if (r?.ket === 'tu_chi_minh') return { chu: `Với mình, “${pt.ve.ct}” và “${pt.ve.dt}” là cùng một thứ nên câu này không thêm điều gì mới.` }
   const nhom = kho.nk.at(-1).nhom
   const p = r.p, T = tenFn(kho)
   const moTa = `${TEN_TT[p.tt]}${p.tt === 'chua_chac' && p.nguon.length < 2 ? ' vì mới có một nguồn' : ''}, độ tin ${tv(p).c.toFixed(2)}`

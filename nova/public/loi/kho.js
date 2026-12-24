@@ -6,6 +6,9 @@
 // 'ki:' kinh nghiệm theo phép, 'ch_hinh' cấu hình.
 import { W_NGUON, tuBangChung, kyVong } from './chan-tri.js'
 import { khoa, chuan } from './ngon-ngu.js'
+// Tầng 4 chặn rác (chủ 24/12): điều "nhẹ" – chỉ một nguồn yếu (người lạ, "hình như…") hoặc đang mâu thuẫn – vẫn nhớ và trả lời
+// khi hỏi thẳng, nhưng CHƯA dùng làm tiền đề để suy ra điều khác (kế thừa, bắc cầu), để một câu sai không lan ra cả nghìn điều.
+export const nhe = (p) => !!p && ((p.w?.t ?? 9) < 2 || p.tt === 'mau_thuan')
 const TU_LOAI = /^(con|cái|chiếc|quả|trái|quyển|cuốn|tờ|tấm|bức) (\S.*)$/
 // Tên cụt (chủ 23/12): tên khác một chữ chỉ là phần ĐẦU của tên chính ("anh trai" → "anh", "xe đạp" → "xe", "cá voi" → "cá")
 // làm mất chữ phân biệt → không nhận làm tên khác. Bỏ chữ loại đầu ("quả chanh" → "chanh") vẫn nhận.
@@ -75,7 +78,9 @@ export class Kho {
     if (co(k)) return k
     // "con vật / loài vật" là động vật, không phải "vật" (đồ vật, vật thể) (chủ 23/12).
     if (/^(?:con|loài) vật$/.test(k)) return bd('động vật')
-    const m = k.match(TU_LOAI)
+    // Tầng 1 chặn rác (chủ 24/12): "Con Voi" (dãy núi), "Cái Răng" (quận) – chữ sau viết hoa là tên riêng, không bỏ "con / cái".
+    const rieng = /^\S+\s+\p{Lu}/u.test(String(ten || '').trim())
+    const m = rieng ? null : k.match(TU_LOAI)
     const goc = m && !TU_GHEP.has(k) ? bd(m[2]) : k
     if (goc !== k && co(goc)) return goc
     // "nước Pháp" = "Pháp", "thành phố Huế" = "Huế", "sông Mê Kông" = "Mê Kông" (chủ 24/12): chỉ khi tên sau đúng là loại đó
@@ -85,7 +90,7 @@ export class Kho {
       const k3 = bd(mn[2])
       if (co(k3) && (this.cua(k3) || []).some((p) => (p.qh === 'là' || p.qh === 'là một') && p.tt !== 'bi_bac_bo' && LOAI_NOI[mn[1]].test(String(this.S.get('kn:' + p.dt)?.ten || p.dt)))) return k3
     }
-    for (const l of LOAI_THEM) { const k2 = bd(l + ' ' + goc); if (k2 !== k && co(k2) && !TU_GHEP.has(l + ' ' + goc)) return k2 }
+    for (const l of LOAI_THEM) { const k2 = bd(l + ' ' + goc); if (k2 !== k && co(k2) && !TU_GHEP.has(l + ' ' + goc) && !/^\S+\s+\p{Lu}/u.test(this.S.get('kn:' + k2)?.ten || '')) return k2 }
     return goc
   }
   biet(ten) { return this.S.has('kn:' + this.khoaCua(ten)) }
@@ -152,13 +157,15 @@ export class Kho {
 
   // ---------- khái niệm ----------
   khaiNiemCua(ten, dau = false, viNgu = false) {
+    const cungTen = (a, b) => khoa(a) === khoa(b) || khoa(b).endsWith(' ' + khoa(a))
     const k = this.khoaCua(ten), cu = this.S.get('kn:' + k)
     const goc = chuan(ten).replace(/^một /i, '')
     if (!cu) this.dat('kn:' + k, { k, ten: goc, tenKhac: [], tuDau: !!dau, viNgu: !!viNgu, tao: this.gio() }, 'tạo khái niệm', ten)
     // Tên lỡ viết hoa giữa câu ("Chất liệu của Chai…") rồi gặp lại viết thường giữa câu: là danh từ chung, đổi về chữ thường.
     // Không đổi tên nơi chốn / cá thể (có "ở", "là một"): "Huế" giữ hoa (chủ 23/12).
     else if (!dau && !cu.tuDau && cu.ten !== goc && /^\p{Lu}/u.test(cu.ten) && /^\p{Ll}/u.test(goc) && cu.ten.slice(1) === goc.slice(1) && !this.cua(k).some((p) => p.qh === 'là một' || p.qh === 'ở')) this.dat('kn:' + k, { ...cu, ten: goc }, 'sửa khái niệm', 'viết thường', 'thay')
-    else if ((cu.tuDau && !dau) || (viNgu && !cu.viNgu)) this.dat('kn:' + k, { ...cu, ...(cu.tuDau && !dau ? { ten: goc, tuDau: false } : {}), ...(viNgu ? { viNgu: true } : {}) }, 'sửa khái niệm', ten)
+    // Chỉ đổi tên đầu câu khi là CÙNG chữ ("Chai" → "chai"); tên khác trỏ tới ("vận động viên" → cầu thủ) không được đè tên.
+    else if ((cu.tuDau && !dau && cungTen(goc, cu.ten)) || (viNgu && !cu.viNgu)) this.dat('kn:' + k, { ...cu, ...(cu.tuDau && !dau && cungTen(goc, cu.ten) ? { ten: goc, tuDau: false } : {}), ...(viNgu ? { viNgu: true } : {}) }, 'sửa khái niệm', ten)
     return k
   }
 
@@ -279,7 +286,16 @@ export class Kho {
       this.dat('bd:' + k, null, 'bỏ tên khác', k + ' ≠ ' + kc.ten, ai)
       this.dat('kn:' + b.ve, { ...kc, tenKhac: (kc.tenKhac || []).filter((x) => khoa(x) !== k) }, 'bỏ tên khác', k, ai)
       if (!this.S.has('kn:' + k)) this.dat('kn:' + k, { k, ten: tenNgan, tenKhac: [], tuDau: !!cau1, viNgu: false, tao: this.gio() }, 'tạo khái niệm', tenNgan, ai)
+      // Khái niệm cũ mang nhầm tên của bên kia ("cầu thủ" hiện là "vận động viên"): trả lại tên của nó.
+      else if (khoa(this.S.get('kn:' + k).ten) !== k) this.dat('kn:' + k, { ...this.S.get('kn:' + k), ten: tenNgan }, 'sửa khái niệm', tenNgan, ai)
       for (const p of doi) this.dat('md:' + p.id, { ...sao(p), ct: p.ct === b.ve ? k : p.ct, dt: p.dt === b.ve ? k : p.dt }, 'tách tên khác', k, ai)
+      // Điều tự chỉ mình do lỡ gộp ("Cầu thủ là vận động viên" thành cầu thủ là cầu thủ): đặt lại bên có tên k.
+      const coK = (c) => (' ' + khoa(String(c || '').replace(/[.,!?;:“”"()]/g, ' ')).replace(/\s+/g, ' ') + ' ').includes(' ' + k + ' ')
+      for (const p of this.menhDe()) if (p.ct === b.ve && p.dt === b.ve && !doi.includes(p)) {
+        const c = (p.nguon || []).map((n) => n.cau).find(coK); if (!c) continue
+        const dau = khoa(c).startsWith(k + ' ')
+        this.dat('md:' + p.id, { ...sao(p), ct: dau ? k : p.ct, dt: dau ? p.dt : k }, 'tách tên khác', k, ai)
+      }
       return doi.length
     })
   }

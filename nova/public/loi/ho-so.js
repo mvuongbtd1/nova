@@ -6,7 +6,7 @@
 //     Chưa biết thì gửi thầy ("Khối lượng của hổ là gì?"); thầy còn tự điền số đo cho các loài mỗi ngày.
 //   - Họ: "loài nào thuộc họ mèo", "có bao nhiêu loài họ mèo", "hổ thuộc họ gì".
 //   - Nhiều điều kiện: "quả nào vừa chua vừa có múi", "con gì có cánh mà biết bơi"; phủ định: "hoa nào không thơm".
-import { tv } from './kho.js'
+import { tv, nhe } from './kho.js'
 import { hoiKhung } from './suy-luan.js'
 import { chuanHoi } from './hoi-tu-nhien.js'
 
@@ -60,7 +60,7 @@ export function chaCua(D, k, sau = 4) {
   let tang = [k]
   for (let i = 0; i < sau && tang.length; i++) {
     const moi = []
-    for (const x of tang) for (const p of D.cua(x)) if (LA.has(p.qh) && dung(p) && !p.dk?.length && !thay.has(p.dt)) { thay.add(p.dt); moi.push(p.dt) }
+    for (const x of tang) for (const p of D.cua(x)) if (LA.has(p.qh) && dung(p) && !nhe(p) && !p.dk?.length && !thay.has(p.dt)) { thay.add(p.dt); moi.push(p.dt) }
     ra.push(...moi); tang = moi
   }
   return ra
