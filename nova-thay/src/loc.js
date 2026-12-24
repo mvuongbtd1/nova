@@ -27,7 +27,7 @@ export function hopLe(c) {
   // Bỏ: tên cụt một chữ ("Anh trai còn gọi là anh"), tên có ngoặc kép / dấu phẩy / "Từ …" (từ ngữ pháp, để cho từ đồng nghĩa): làm mất chữ phân biệt, gộp nhầm (nước Anh → anh trai).
   if (pt.kieu === 'ten_khac') return DO_DAI(pt.chinh) <= 6 && DO_DAI(pt.phu) <= 6 && khoa(pt.chinh) !== khoa(pt.phu) && !(DO_DAI(pt.phu) === 1 && khoa(pt.chinh).startsWith(khoa(pt.phu) + ' ')) && !/["“”,]/.test(pt.chinh + pt.phu) && !/^từ\s/i.test(pt.chinh) ? s : null
   if (pt.kieu !== 'day' || pt.loai === 'phuong_phap') return null
-  if (!veHop(pt.ve) || !(pt.dk || []).every(veHop)) return null
+  if (!veHop(pt.ve) || !(pt.dk || []).every(veHop) || !(pt.them || []).every(veHop)) return null
   return s
 }
 export const maCau = (s) => { const t = khoa(s).replace(/[.!]+$/, ''); let h = 2166136261; for (let i = 0; i < t.length; i++) { h ^= t.charCodeAt(i); h = Math.imul(h, 16777619) >>> 0 } return h.toString(36) }

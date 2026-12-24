@@ -1,4 +1,5 @@
 import { rutGon } from './rut-gon.js'
+import { MANH, YEU, TRUOC_DT, DAU_DANH } from './dong-tu.js'
 // NOVA – tiếng Việt có kiểm soát. Chỉ nhận các mẫu câu đã định; ngoài mẫu thì báo chưa hiểu, không đoán.
 // Mẫu câu là dữ liệu (MAU_DAY, MAU_HOI) để giai đoạn 5 sửa được.
 
@@ -50,6 +51,14 @@ export function docDem(s) {
   return m ? { n: null, dv: m[1] } : null
 }
 
+// Số chữ của động từ đứng ở w[i] (0 nếu không phải): động từ hai chữ ("ra hoa", "di cư") trước.
+function laDongTu(w, i, bac) {
+  const a = String(w[i] || '').toLowerCase(), b = (a + ' ' + String(w[i + 1] || '').toLowerCase()).trim()
+  const co = (x) => (bac ? bac.has(x) : MANH.has(x) || YEU.has(x))
+  return w[i + 1] && co(b) ? 2 : co(a) ? 1 : 0
+}
+const w0Dt = (s) => s.split(' ').some((x) => MANH.has(x.toLowerCase()))
+const thuong = (s) => (/^\p{Lu}[^\p{Lu}]*$/u.test(s) ? String(s).replace(/^\p{Lu}/u, (c) => c.toLowerCase()) : String(s))
 export const QH_CHUAN = new Set(['là', 'là một', 'có', 'ở', 'bằng', 'gây ra', 'trước', 'sau', 'lớn hơn',
   'nhỏ hơn', 'giống', 'trái với', 'dùng để', 'có bộ phận', 'nên'])
 
@@ -81,6 +90,46 @@ function ve(s, biet = () => false) {
   if ((m = s.match(/^(.+?) có (.+)$/i))) return { ct: m[1], qh: 'có', dt: soHoa(m[2]) }
   if ((m = s.match(/^(.+?) ở (.+)$/i))) return { ct: m[1], qh: 'ở', dt: m[2] }
   if ((m = s.match(/^(.+?) biết (.+)$/i))) return { ct: m[1], qh: 'có', dt: m[2], xp: true }
+  // ---- Cấu trúc câu (chủ 24/12: "làm cả 5 loại") ----
+  // Loại 2 – bị / được: "Chuột bị mèo bắt." = "Mèo bắt chuột."; "Cây được tưới nước." (không có người làm) giữ nguyên.
+  if ((m = s.match(/^(.+?) (bị|được) (.+)$/i)) && m[1].split(' ').length <= 4 && !/(?:^|\s)(?:là|có|ở)(?:\s|$)/i.test(m[1])) {
+    const r = m[3].split(' ')
+    for (let j = 1; j <= Math.min(3, r.length - 1); j++) {
+      const dt = laDongTu(r, j)
+      if (dt && !r.slice(0, j).some((w) => MANH.has(w.toLowerCase()))) {
+        const sau = r.slice(j + dt).join(' ')
+        return { ct: r.slice(0, j).join(' '), qh: 'có', dt: `${r.slice(j, j + dt).join(' ')} ${thuong(m[1])}${sau ? ' ' + sau : ''}`, xp: true }
+      }
+    }
+    if (laDongTu(r, 0)) return { ct: m[1], qh: 'có', dt: `${m[2].toLowerCase()} ${m[3]}`, xp: true }
+  }
+  // Loại 1 – câu có động từ: "Nam châm hút sắt." → [nam châm] hút sắt (không phải "nam châm hút" có "sắt").
+  {
+    const w = s.split(' ')
+    // Tên đã biết đứng đầu, tiếp theo là động từ (hoặc trạng từ + động từ): tin nhất.
+    for (let i = Math.min(w.length - 1, 5); i >= 1; i--) {
+      if (!biet(w.slice(0, i).join(' '))) continue
+      let j = i; while (j < w.length - 1 && TRUOC_DT.has(w[j].toLowerCase())) j++
+      if (laDongTu(w, j)) return { ct: w.slice(0, i).join(' '), qh: 'có', dt: w.slice(i).join(' '), xp: true }
+      break
+    }
+    // Chưa biết tên: động từ mạnh đầu tiên, không có thì động từ yếu (con BÒ ăn cỏ / Rùa BÒ chậm).
+    for (const bac of /["“”]/.test(s) ? [] : [MANH, YEU]) {
+      for (let i = 1; i <= Math.min(4, w.length - 1); i++) {
+        if (!laDongTu(w, i, bac) || (DAU_DANH.has(w[i - 1].toLowerCase()) && !(i === 1 && biet(w[0])))) continue
+        let k = i; while (k > 1 && TRUOC_DT.has(w[k - 1].toLowerCase())) k--
+        if (bac === YEU && w.slice(0, k).some((x) => MANH.has(x.toLowerCase()))) break
+        return { ct: w.slice(0, k).join(' '), qh: 'có', dt: w.slice(k).join(' '), xp: true }
+      }
+    }
+  }
+  // Loại 5 – mức độ: "Voi rất to." → voi có "to" (bỏ rất / khá / hơi…); so sánh "Voi to hơn ngựa (nhiều)."
+  if ((m = s.match(/^(.+?) (to|lớn|bự|nhỏ|bé) hơn (.+?)(?: (?:nhiều|rất nhiều|một chút|chút|hẳn))?$/i)) && m[1].split(' ').length <= 4 && m[3].split(' ').length <= 4)
+    return { ct: m[1], qh: /^(?:nhỏ|bé)$/i.test(m[2]) ? 'nhỏ hơn' : 'lớn hơn', dt: m[3] }
+  if ((m = s.match(/^(.+?) (\S+) hơn (.+?)(?: (?:nhiều|rất nhiều|một chút|chút|hẳn))?$/i)) && m[1].split(' ').length <= 4 && m[3].split(' ').length <= 4 && !MANH.has(m[2].toLowerCase()))
+    return { ct: m[1], qh: 'có', dt: `${m[2].toLowerCase()} hơn ${m[3]}`, xp: true }
+  if ((m = s.match(/^(.+?) (?:rất|khá|hơi|cực kỳ|cực kì|vô cùng|siêu|thật|cũng) (\S+(?: \S+)?)(?: (?:lắm|quá))?$/i)) && m[1].split(' ').length <= 4 && !w0Dt(m[1]))
+    return { ct: m[1], qh: 'có', dt: m[2], xp: true }
   // "X P." – chủ thể 1–3 từ và một từ tính chất / việc làm ("Chim bay.", "Đường ướt.").
   const w = s.split(' ')
   if (w.length >= 2 && w.length <= 5) {
@@ -192,7 +241,7 @@ function phanTich0(cau, biet) {
     const t = tachViec(m[1], biet)
     return t ? { kieu: 'day', ve: { ct: t.x, qh: 'cách ' + t.viec, dt: boCuoi(m[2]) }, loai: 'phuong_phap', cau: goc } : { kieu: 'chua_hieu', cau: goc, viec: true }
   }
-  if ((m = s.match(/^nếu (.+?),? thì (.+)$/i))) {
+  if ((m = s.match(/^(?:nếu|khi|lúc|hễ|mỗi khi|mỗi lần) (.+?),? thì (?!(?:không )?nên )(.+)$/i))) {
     const a = ve(m[1], biet), b = ve(m[2], biet)
     if (a && b) return { kieu: 'day', ve: b, dk: [a], loai: 'quy_luat', cau: goc }
     return { kieu: 'chua_hieu', cau: goc }
@@ -200,10 +249,44 @@ function phanTich0(cau, biet) {
   if ((m = s.match(/^năm (\d{1,4}),? (.+)$/i))) {
     const v = ve(m[2], biet); return v ? { kieu: 'day', ve: v, tg: Number(m[1]), loai: 'su_kien', cau: goc } : { kieu: 'chua_hieu', cau: goc }
   }
+  // Loại 4 – trạng ngữ đầu câu (chủ 24/12): "Buổi sáng, gà gáy." → gà "gáy buổi sáng"; "Ở biển, cá heo bơi." → cá heo "bơi ở biển".
+  if ((m = s.match(/^((?:vào|về|trong|tại|lúc|mỗi|ban|buổi|mùa|ngày|đêm|sáng|tối|chiều|trưa|ở|hằng|hàng|khi) [^,]{1,30}),\s*(.+)$/i))) {
+    const v2 = ve(m[2], biet)
+    if (v2) return { kieu: 'day', ve: { ...v2, ...(v2.qh === 'có' ? { dt: `${v2.dt} ${m[1].toLowerCase()}` } : { tn: m[1].toLowerCase() }), ctDau: true }, loai: 'khai_niem', cau: goc }
+  }
+  // Loại 3 – câu ghép: tách thành nhiều câu đơn (them: các vế sau).
+  { const g = tachGhep(s, biet); if (g) return { kieu: 'day', ve: { ...g[0], ctDau: true }, them: g.slice(1).map((x) => ({ ...x, ctDau: false })), loai: 'khai_niem', cau: goc } }
   const v = ve(s, biet)
   // Chủ thể đứng đầu câu: chữ hoa đầu câu chưa chắc là tên riêng (ctDau).
   if (v) return { kieu: 'day', ve: { ...v, ctDau: !/ của /i.test(s) }, loai: 'khai_niem', cau: goc }
   return { kieu: 'chua_hieu', cau: goc }
+}
+
+// Câu ghép → các bộ ba (≥ 2) hoặc null.
+//   "Sư tử và hổ là thú." → sư tử là thú + hổ là thú;   "Mèo có đuôi và (có) râu." → mèo có đuôi + mèo có râu;
+//   "Voi to nhưng hiền." → voi to + voi hiền (vế sau mượn chủ ngữ vế trước);   "A, còn B …" / "A nhưng B …" có chủ ngữ riêng thì tách riêng.
+const coQh = (x) => /(?:^|\s)(?:là|có|ở|không|của|gây ra|dùng để|nên|vì)(?:\s|$)/i.test(x)
+function tachGhep(s, biet) {
+  let m
+  if ((m = s.match(/^(.{1,30}?) và (.{1,30}?) (là|là một|có|ở|thuộc) (.+)$/i)) && !coQh(m[1]) && !coQh(m[2]) && m[1].split(' ').length <= 4 && m[2].split(' ').length <= 4) {
+    const a = ve(`${m[1]} ${m[3]} ${m[4]}`, biet), b = ve(`${m[2]} ${m[3]} ${m[4]}`, biet)
+    if (a && b) return [a, b]
+  }
+  if ((m = s.match(/^(.+?) (có|ở) (.+?),? và (?:(?:cũng )?\2 )?(.+)$/i)) && !coQh(m[1]) && m[3].split(' ').length <= 4 && m[4].split(' ').length <= 4 && !coQh(m[3]) && !coQh(m[4])) {
+    const b4 = /^màu /i.test(m[3]) && !/^màu /i.test(m[4]) && !/\s/.test(m[4]) ? 'màu ' + m[4] : m[4]
+    const a = ve(`${m[1]} ${m[2]} ${m[3]}`, biet), b = ve(`${m[1]} ${m[2]} ${b4}`, biet)
+    if (a && b && !a.xp) return [a, b]
+  }
+  if ((m = s.match(/^(.+?)(?:,? (?:nhưng mà|nhưng|và)|, còn)(?: lại| thì| cũng| vẫn)? (.+)$/i)) && !/(?:^|\s)của(?:\s|$)|\s(?:để|là|với|bằng|của)$/i.test(m[1])) {
+    const a = ve(m[1], biet)
+    if (!a || !a.ct) return null
+    const r = m[2].split(' ')
+    // Vế sau có chủ ngữ riêng (tên đã biết đứng đầu, hoặc có quan hệ là / có / ở…) → câu riêng; không thì mượn chủ ngữ vế trước.
+    const rieng = coQh(m[2]) || /, còn /i.test(s) || (r.length >= 2 && r.some((_, i) => i >= 1 && biet(r.slice(0, i).join(' '))))
+    const b = rieng ? ve(m[2], biet) : r.length <= 3 && a.qh === 'có' ? ve(`${a.ct} ${m[2]}`, biet) : null
+    if (b && b.ct) return [a, b]
+  }
+  return null
 }
 
 // "chăm sóc cây xoài" → { viec: 'chăm sóc', x: 'cây xoài' }: phần cuối dài nhất là khái niệm đã biết.

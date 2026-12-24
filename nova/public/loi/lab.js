@@ -36,7 +36,7 @@ export function day(kho, cau, nguon = { k: 'chu' }) {
   const pt = phanTich(cau, (t) => kho.biet(t))
   if (pt.kieu === 'ten_khac') return kho.tenKhac(pt.chinh, pt.phu)
   if (pt.kieu !== 'day') throw new Error('không phải câu dạy: ' + cau)
-  return kho.day(pt.ve, nguon, { cau: pt.cau, dk: pt.dk, tg: pt.tg, loai: pt.loai })
+  return hocCau(kho, pt, nguon)
 }
 export function hoiCau(kho, cau) {
   const pt = phanTich(cau, (t) => kho.biet(t))
@@ -958,6 +958,22 @@ export const BAI = [
     ok(k.cua(k.khoaCua('trời sáng')).some((p) => p.qh === 'gây ra' && k.ten(p.dt) === 'gà gáy'), '“Gà gáy vì trời sáng” phải thành “trời sáng gây ra gà gáy”')
     ok(phanTich('Núi Ba Vì có rừng.', () => false).ve?.qh === 'có' && phanTich('Kính thiên văn dùng để nhìn các vì sao.', () => false).ve?.qh === 'dùng để', '“vì” trong tên / “các vì sao” bị đọc nhầm')
     return 'đói → gợi món; buồn → điều gây ra vui; muốn nuôi chó; kể ngắn + kể tiếp không lặp; ủa vậy hả; nên / không nên; X vì Y'
+  } },
+  { gd: 'thêm', so: 30, ten: 'Cấu trúc câu: động từ, bị / được, câu ghép, trạng ngữ, mức độ – so sánh', chay() {
+    const P = (c) => { const p = phanTich(c, () => false); return p.ve ? [p.ve, ...(p.them || [])].map((v) => `${v.ct}|${v.qh}|${v.dt}`).join(' + ') : p.kieu }
+    const mong = {
+      'Nam châm hút sắt.': 'Nam châm|có|hút sắt', 'Thỏ ăn cà rốt.': 'Thỏ|có|ăn cà rốt', 'Con bò ăn cỏ.': 'Con bò|có|ăn cỏ', 'Rùa bò rất chậm.': 'Rùa|có|bò rất chậm',
+      'Mèo thường bắt chuột.': 'Mèo|có|thường bắt chuột', 'Chuột bị mèo bắt.': 'mèo|có|bắt chuột', 'Cây được tưới nước.': 'Cây|có|được tưới nước',
+      'Sư tử và hổ là thú.': 'Sư tử|là|thú + hổ|là|thú', 'Mèo có đuôi và có râu.': 'Mèo|có|đuôi + Mèo|có|râu', 'Voi to nhưng hiền.': 'Voi|có|to + Voi|có|hiền',
+      'Cờ có màu đỏ và vàng.': 'Cờ|có|màu đỏ + Cờ|có|màu vàng', 'Buổi sáng, gà gáy.': 'gà|có|gáy buổi sáng', 'Ở biển, cá heo bơi.': 'cá heo|có|bơi ở biển',
+      'Voi to hơn ngựa nhiều.': 'Voi|lớn hơn|ngựa', 'Hươu cao hơn ngựa.': 'Hươu|có|cao hơn ngựa', 'Voi rất to.': 'Voi|có|to',
+      'Học sinh đi học.': 'Học sinh|có|đi học', 'Máy tính chạy nhanh.': 'Máy tính|có|chạy nhanh', 'Thành phần của sữa là protein và lactose.': 'sữa|thành phần|protein và lactose',
+      'Đầy là không còn chỗ trống.': 'Đầy|là|không còn chỗ trống', 'Núi Ba Vì có rừng.': 'Núi Ba Vì|có|rừng',
+    }
+    for (const [c, m] of Object.entries(mong)) ok(P(c) === m, `“${c}” → ${P(c)} (mong ${m})`)
+    const k = moi(); daySo(k, ['Sư tử và hổ là thú.', 'Chuột bị mèo bắt.'])
+    ok(k.cua(k.khoaCua('hổ')).some((p) => p.qh === 'là' && k.ten(p.dt) === 'thú') && k.cua(k.khoaCua('mèo')).some((p) => /bắt chuột/.test(k.ten(p.dt))), 'câu ghép / bị phải học đủ các vế')
+    return Object.keys(mong).length + ' câu đọc đúng cấu trúc; câu ghép học đủ vế'
   } },
 ]
 

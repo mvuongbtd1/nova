@@ -98,7 +98,7 @@ function dayChu(pt) {
   if (r.ket === 'da_biet') chu = 'Mình đã biết điều này rồi (bạn dạy lại không tính thêm bằng chứng).'
   else if (r.ket === 'them_bang_chung') chu = `Thêm bằng chứng từ nguồn khác: giờ là ${moTa}.`
   else if (r.ket === 'mau_thuan') chu = `Mình đã nhớ, nhưng điều này trái với: ${r.mau_thuan.map((q) => '“' + cauMd(q, T) + '” (' + nguonChu(q) + ')').join(', ')}.`
-  else chu = `Đã nhớ: ${cauMd(p, T)}${p.dk.length ? ' (khi điều kiện đúng)' : ''}. (${moTa})`
+  else chu = `Đã nhớ: ${cauMd(p, T)}${pt.them?.length ? '. ' + pt.them.map((v) => hoa(cauCua(v, Object.assign((x) => x, { viNgu: () => !!v.xp })))).join('. ') : ''}${p.dk.length ? ' (khi điều kiện đúng)' : ''}. (${moTa})`
   const chon = r.ket === 'mau_thuan' ? goiChon({ cx: kho.mauThuanCua(p.id)[0]?.id, a: p, b: r.mau_thuan[0] }) : null
   return { chu, chon, hoanTac: r.ket !== 'da_biet' ? nhom : null }
 }
