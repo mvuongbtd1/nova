@@ -131,7 +131,9 @@ export function khuonDapHopLe(loai, khuon) {
   if (loai !== 'chua_biet' && /chưa biết|không biết/.test(chu)) return null
   return { loai, khuon, thu: dienDap(khuon, L.cau) }
 }
-export const dienDap = (khuon, cau) => hoaDau(khuon.replace('{cau}', cau).replace(/\s+/g, ' ').trim()).replace(/([^.!?…:])$/, '$1.').replace(/([.!?]\s+)(\p{Ll})/gu, (m, a, b) => a + b.toUpperCase())
+// Câu chèn giữa khuôn ("Thực tế là {cau}"): viết thường chữ đầu, trừ tên riêng nhiều chữ hoa (Hà Nội) (chủ 24/12).
+const thuongGiua = (khuon, cau) => (/^\s*\{cau\}/.test(khuon) || /^\p{Lu}\S*\s\p{Lu}/u.test(cau) ? cau : String(cau).replace(/^(\p{Lu})(?=\p{Ll})/u, (c) => c.toLowerCase()))
+export const dienDap = (khuon, cau) => hoaDau(khuon.replace('{cau}', thuongGiua(khuon, cau)).replace(/\s+/g, ' ').trim()).replace(/([^.!?…:])$/, '$1.').replace(/([.!?]\s+)(\p{Ll})/gu, (m, a, b) => a + b.toUpperCase())
 
 // Nói câu trả lời: chọn ngẫu nhiên giữa câu mặc định và các khuôn đã học cùng loại.
 export function noiDap(D, loai, cau, macDinh) {

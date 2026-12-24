@@ -22,6 +22,7 @@ export const BANG_QH = {
   'là':          { bac_cau: true, nghich: 'gồm', xuoi: '{a} là {b}', nguoc: '{b} gồm {a}' },
   'là một':      { bac_cau: true, nghich: 'gồm', xuoi: '{a} là {b}', nguoc: '{b} gồm {a}' },
   'ở':           { bac_cau: true, nghich: 'có', xuoi: '{a} ở {b}', nguoc: '{b} có {a}' },
+  'một số không': { xuoi: 'không phải {a} nào cũng {b}', nguoc: 'không phải {a} nào cũng {b}' },
   'lớn hơn':     { bac_cau: true, nghich: 'nhỏ hơn', xuoi: '{a} lớn hơn {b}', nguoc: '{b} nhỏ hơn {a}' },
   'nhỏ hơn':     { bac_cau: true, nghich: 'lớn hơn', xuoi: '{a} nhỏ hơn {b}', nguoc: '{b} lớn hơn {a}' },
   'trước':       { bac_cau: true, nghich: 'sau', xuoi: '{a} trước {b}', nguoc: '{b} sau {a}' },

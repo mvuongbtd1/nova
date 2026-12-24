@@ -27,6 +27,7 @@ import { rutKhuon, chuLa, khuonGan, doanQuanHe } from './hoc-hieu.js'
 import { tachSoDo } from './ho-so.js'
 import { khongDau, themDauVoi, themDauTen, soKho, chuanKho, suaChuHoi, bienTheKhung } from './them-dau.js'
 import { giaiLoiVan } from './toan-loi-van.js'
+import { chuanHoiXN, chuanCauDay } from './tu-chuc-nang.js'
 import { troChuyen } from './tro-chuyen.js'
 import { timKhoangTrong, capNhatThacMac, thacMacDangHien, traLoiThacMac, ketHop, thuNghiem, loaiSuy, loaiSuyQuanHe, chuyenPhuongPhap, GIOI_HAN, donKhoYTuong } from './to-mo.js'
 
@@ -963,7 +964,7 @@ export const BAI = [
     const P = (c) => { const p = phanTich(c, () => false); return p.ve ? [p.ve, ...(p.them || [])].map((v) => `${v.ct}|${v.qh}|${v.dt}`).join(' + ') : p.kieu }
     const mong = {
       'Nam châm hút sắt.': 'Nam châm|có|hút sắt', 'Thỏ ăn cà rốt.': 'Thỏ|có|ăn cà rốt', 'Con bò ăn cỏ.': 'Con bò|có|ăn cỏ', 'Rùa bò rất chậm.': 'Rùa|có|bò rất chậm',
-      'Mèo thường bắt chuột.': 'Mèo|có|thường bắt chuột', 'Chuột bị mèo bắt.': 'mèo|có|bắt chuột', 'Cây được tưới nước.': 'Cây|có|được tưới nước',
+      'Mèo thường bắt chuột.': 'Mèo|có|bắt chuột', 'Chuột bị mèo bắt.': 'mèo|có|bắt chuột', 'Cây được tưới nước.': 'Cây|có|được tưới nước',
       'Sư tử và hổ là thú.': 'Sư tử|là|thú + hổ|là|thú', 'Mèo có đuôi và có râu.': 'Mèo|có|đuôi + Mèo|có|râu', 'Voi to nhưng hiền.': 'Voi|có|to + Voi|có|hiền',
       'Cờ có màu đỏ và vàng.': 'Cờ|có|màu đỏ + Cờ|có|màu vàng', 'Buổi sáng, gà gáy.': 'gà|có|gáy buổi sáng', 'Ở biển, cá heo bơi.': 'cá heo|có|bơi ở biển',
       'Voi to hơn ngựa nhiều.': 'Voi|lớn hơn|ngựa', 'Hươu cao hơn ngựa.': 'Hươu|có|cao hơn ngựa', 'Voi rất to.': 'Voi|có|to',
@@ -976,6 +977,22 @@ export const BAI = [
     const kn = moi(); daySo(kn, ['Pháp là quốc gia.', 'Thủ đô của Pháp là Pa-ri.', 'Cam là quả.', 'Nước cam là đồ uống.', 'Hồng là hoa.'])
     ok(kn.khoaCua('nước Pháp') === kn.khoaCua('Pháp') && kn.khoaCua('nước cam') !== kn.khoaCua('cam') && kn.khoaCua('sông Hồng') !== kn.khoaCua('hồng'), '“nước Pháp” = Pháp; “nước cam”, “sông Hồng” giữ nguyên')
     return Object.keys(mong).length + ' câu đọc đúng cấu trúc; câu ghép học đủ vế'
+  } },
+  { gd: 'thêm', so: 31, ten: 'Từ chức năng: có phải / à / hả, phủ định, hình như, mọi / không phải … nào cũng, ở … có, của', chay() {
+    const H = { 'Có phải hổ ăn thịt không?': 'Hổ ăn thịt, đúng không?', 'Liệu cá voi có đẻ con không?': 'Cá voi có đẻ con không?', 'Hổ ăn thịt à?': 'Hổ ăn thịt, đúng không?',
+      'Chẳng lẽ gà biết bay?': 'Gà biết bay, đúng không?', 'Phải chăng rắn không có chân?': 'Rắn không có chân, đúng không?', 'Có phải chim nào cũng biết bay không?': 'Chim nào cũng biết bay, đúng không?',
+      'Vì sao trời mưa?': null, 'thật à': null, 'Mèo có mấy chân hả?': null }
+    for (const [c, m] of Object.entries(H)) ok(chuanHoiXN(c) === m, `hỏi “${c}” → ${chuanHoiXN(c)} (mong ${m})`)
+    const D = { 'Cá chẳng có phổi.': 'Cá không có phổi.', 'Rắn đâu có chân.': 'Rắn không có chân.', 'Làm gì có con mèo nào biết bay.': 'Mèo không biết bay.', 'Hình như mèo sợ nước.': 'Mèo sợ nước.|0.4',
+      'Tất cả các loài chim đều đẻ trứng.': 'Chim đẻ trứng.', 'Thú đều có lông.': 'Thú có lông.', 'Chim nào cũng có cánh.': 'Chim có cánh.', 'Không con cá nào biết bay.': 'Cá không biết bay.',
+      'Không phải chim nào cũng biết bay.': 'Không phải chim nào cũng biết bay.|mot_so', 'Ở biển có cá mập.': 'Cá mập ở biển.', 'Đuôi của mèo dài.': 'Mèo có đuôi dài.',
+      'Chỉ dơi là thú biết bay.': 'Dơi là thú biết bay.', 'Mèo ăn chuột.': null, 'Thủ đô của Pháp là Pa-ri.': null, 'Chả giò là món ăn.': null, 'Mèo có thể leo cây.': null }
+    for (const [c, m] of Object.entries(D)) { const r = chuanCauDay(c); const v = r ? r.cau + (r.mot_so ? '|mot_so' : r.tin < 1 ? '|' + r.tin : '') : null; ok(v === m, `dạy “${c}” → ${v} (mong ${m})`) }
+    ok(phanTich('Gấu thường ngủ đông.', () => false).ve?.dt === 'ngủ đông', 'bỏ "thường" trước động từ')
+    const k = moi(); hocCau(k, { ...phanTich('Mèo sợ nước.', () => false), tin: 0.4 }, { k: 'chu', cau: 'x' })
+    const p = k.cua(k.khoaCua('mèo'))[0]; const k2 = moi(); hocCau(k2, phanTich('Mèo sợ nước.', () => false), { k: 'chu', cau: 'x' }); const p2 = k2.cua(k2.khoaCua('mèo'))[0]
+    ok(p && p2 && p.w.t < p2.w.t * 0.5, 'hình như → bằng chứng nhẹ: ' + JSON.stringify(p?.w))
+    return 'hỏi có / không, phủ định, mức chắc chắn, số lượng, ở … có, của'
   } },
 ]
 

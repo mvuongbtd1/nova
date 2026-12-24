@@ -347,6 +347,15 @@ export function hoiCot(D, cau) {
       if (!tat.length) return null
       const khoa = (t) => (D.khoaCua ? D.khoaCua(t) : t)
       const coDs = dsKhung(D, loai, am[1]), coDk = new Set(coDs.map(khoa))
+      // "có 4 chân", "có hai cánh" cũng là "có chân", "có cánh" (chủ 24/12: "con gì không có chân" kể cả mèo, thỏ).
+      const mc = am[1].match(/^có\s+(.+)$/)
+      if (mc) {
+        const reSo = new RegExp('^(?:[1-9]\\d*|hai|ba|bốn|năm|sáu|bảy|tám|chín|mười|nhiều|vài|một đôi|đôi|cặp)\\s+' + mc[1].replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '$')
+        const reDu = new RegExp('^' + mc[1].replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '$')
+        // Kể cả điều thừa hưởng từ loài cha ("chim có 2 chân" → chim sẻ có chân).
+        const coKhong = (k) => [k, ...chaCua(D, k, 2)].some((c) => D.cua(c).some((p) => p.qh === 'có' && dung(p) && (reSo.test(String(ten(D, p.dt))) || reDu.test(String(ten(D, p.dt))))))
+        for (const x of tat) if (!coDk.has(khoa(x)) && coKhong(khoa(x))) { coDk.add(khoa(x)); coDs.push(x) }
+      }
       if (!coDk.size) return null
       // Chưa biết ≠ không (chủ 23/12): chỉ kể vật ĐÃ BIẾT cột đó (cột lấy theo điều của những vật "có"), vd biết mùi mà không thơm.
       const tu = am[1].split(' ').pop(), demCot = new Map(), dau = new Set()
@@ -374,7 +383,10 @@ function thanhVienLoai(D, loai) {
 
 // ---------- so số đo: "con nào nặng hơn, hổ hay báo", "hổ nặng hơn báo không", "con gì nặng nhất" ----------
 const TINH = { 'nặng': ['khoi_luong', 1], 'nhẹ': ['khoi_luong', -1], 'dài': ['chieu_dai', 1], 'ngắn': ['chieu_dai', -1], 'cao': ['chieu_cao', 1], 'thấp': ['chieu_cao', -1],
-  'sống lâu': ['tuoi_tho', 1], 'thọ': ['tuoi_tho', 1], 'nhanh': ['toc_do', 1], 'chậm': ['toc_do', -1] }
+  'sống lâu': ['tuoi_tho', 1], 'thọ': ['tuoi_tho', 1], 'nhanh': ['toc_do', 1], 'chậm': ['toc_do', -1],
+  // "con nào to hơn" = so khối lượng (chỉ dạng hỏi "con nào … hơn", không đổi "X lớn hơn Y" đã học) (chủ 24/12).
+  'to': ['khoi_luong', 1], 'lớn': ['khoi_luong', 1], 'bự': ['khoi_luong', 1], 'nhỏ': ['khoi_luong', -1], 'bé': ['khoi_luong', -1] }
+const RE_TINH2 = '(nặng|nhẹ|dài|ngắn|cao|thấp|sống lâu|thọ|nhanh|chậm|to|lớn|bự|nhỏ|bé)'
 const RE_TINH = '(nặng|nhẹ|dài|ngắn|cao|thấp|sống lâu|thọ|nhanh|chậm)'
 function giaTri(D, k, cot) {
   const L = SO_DO.find((x) => x.cot === cot)
@@ -385,8 +397,8 @@ function giaTri(D, k, cot) {
 }
 function soSanhSoDo(D, s) {
   let m, a, b, tinh
-  if ((m = s.match(new RegExp(`^(?:con|cái|loài|vật|quả|cây)?\\s*(?:nào|gì|ai)\\s+${RE_TINH}\\s+hơn,?\\s+(.+?)\\s+(?:hay|hoặc|với|và)\\s+(.+)$`)))) [, tinh, a, b] = m
-  else if ((m = s.match(new RegExp(`^(.+?),?\\s+(?:con|cái)?\\s*(?:nào|ai)\\s+${RE_TINH}\\s+hơn$`)))) { const ab = m[1].split(/\s+(?:hay|hoặc|với|và)\s+/); if (ab.length !== 2) return null; [a, b] = ab; tinh = m[2] }
+  if ((m = s.match(new RegExp(`^(?:con|cái|loài|vật|quả|cây)?\\s*(?:nào|gì|ai)\\s+${RE_TINH2}\\s+hơn,?\\s+(.+?)\\s+(?:hay|hoặc|với|và)\\s+(.+)$`)))) [, tinh, a, b] = m
+  else if ((m = s.match(new RegExp(`^(.+?),?\\s+(?:con|cái)?\\s*(?:nào|ai)\\s+${RE_TINH2}\\s+hơn$`)))) { const ab = m[1].split(/\s+(?:hay|hoặc|với|và)\s+/); if (ab.length !== 2) return null; [a, b] = ab; tinh = m[2] }
   else if ((m = s.match(new RegExp(`^(.+?)\\s+(?:có\\s+)?${RE_TINH}\\s+hơn\\s+(.+?)(?:\\s+(?:không|hông|ko|chứ|phải không))?$`)))) [, a, tinh, b] = m
   else if ((m = s.match(new RegExp(`^(con|loài|vật|cái|cây)\\s+(?:gì|nào)\\s+${RE_TINH}\\s+nhất$`)))) {
     const [cot, dau] = TINH[m[2]], L = SO_DO.find((x) => x.cot === cot), ds = []

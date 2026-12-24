@@ -168,7 +168,8 @@ export class Kho {
     return this.giaoDich('dạy: ' + (them.cau || ''), () => {
       const t = { ct: this.khaiNiemCua(ve.ct, ve.ctDau), qh: ve.qh, dt: this.khaiNiemCua(ve.dt, false, ve.xp), tg: them.tg ?? null,
         dk: (them.dk || []).map((d) => ({ ct: this.khaiNiemCua(d.ct), qh: d.qh, dt: this.khaiNiemCua(d.dt, false, d.xp), phu: !!d.phu })) }
-      const w0 = nguon.w ?? W_NGUON[nguon.k] ?? 1
+      // them.tin: độ tin của người nói ("hình như …" = 0.4) làm bằng chứng nhẹ hơn (chủ 24/12).
+      const w0 = (nguon.w ?? W_NGUON[nguon.k] ?? 1) * (them.tin ?? 1)
       const d = ve.phu ? 0 : w0
       const kb = khoaBoBa(t)
       const n = { ...nguon, luc: this.gio() }

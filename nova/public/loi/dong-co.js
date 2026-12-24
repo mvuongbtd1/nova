@@ -20,6 +20,7 @@ import { locGiaoAn } from './huan-luyen.js'
 import { hocCau } from './hoc.js'
 import { THAY_URL, cauHoiChoThay, cauChuaHieuChoThay, daGuiChuaHieu, hocBai, baoCaoHoc, chamThi, ngayMay } from './thay-ai.js'
 import { doanYA, chonTheoNghia, boDau, giongChu } from './doan-y.js'
+import { chuanHoiXN, chuanCauDay } from './tu-chuc-nang.js'
 import { taiNghia, daCo as daCoNghia, trangThai as ttNghia, doanYNghia, xoaNghia } from './nghia-gan.js'
 import { rutGon } from './rut-gon.js'
 import { traTu, noiTuDien, taiTuDien } from './tu-dien.js'
@@ -91,11 +92,102 @@ async function doanNghia(cau) {
   if (!r) return null
   return { ...r, chu: `(Hiểu là: “${a.cau}”)\n` + r.chu, ly_do: [`Bộ hiểu nghĩa thấy câu của bạn gần nghĩa với “${a.cau}” (giống ${Math.round(a.d * 100)}%).`, ...(r.ly_do || [])] }
 }
+let tinCau = 1 // độ tin của câu dạy đang xét ("hình như" → 0.4), dayChu dùng rồi trả về 1
+// "Không phải chim nào cũng biết bay": nhớ là chỉ một số (qh 'một số không'), kể ví dụ nếu biết.
+function dayMotSo(cd) {
+  if (laKhach(kho)) return { chu: KHACH_CHU }
+  const { ct, dt } = cd.mot_so
+  const r = hocCau(kho, { kieu: 'day', ve: { ct, qh: 'một số không', dt }, cau: cd.cau }, { k: 'chu', cau: cd.cau })
+  const vd = viDuKhong(ct, dt)
+  return { chu: `Đã nhớ: ${cd.cau.replace(/\.$/, '')}${vd.length ? ` (ví dụ ${vd.join(', ')})` : ''}.`, hoanTac: kho.nk.at(-1).nhom, ly_do: ['“Không phải … nào cũng …” nghĩa là chỉ một số, nên mình không áp điều này cho mọi ' + ct + '.'] }
+}
+// Những loài của X mà mình biết là KHÔNG Y.
+function viDuKhong(ct, dt) {
+  const K = kho.khoaCua(ct), T = tenFn(kho), y = String(dt).toLowerCase()
+  const con = kho.toi(K).filter((p) => (p.qh === 'là' || p.qh === 'là một') && tv(p).f > 0.5).map((p) => p.ct)
+  return [...new Set(con)].filter((c) => kho.cua(c).some((p) => tv(p).f <= 0.5 && String(T(p.dt)).toLowerCase() === y.replace(/^(?:có|biết)\s+/, '') || tv(p).f <= 0.5 && String(T(p.dt)).toLowerCase() === y)).slice(0, 4).map((c) => T(c))
+}
+// "Chim nào cũng biết bay, đúng không?"
+function traMotSo(xn, goc = '') {
+  const m = String(xn).match(/^(.+?)\s+nào\s+cũng\s+(.+?),\s*đúng không\??$/i)
+  if (!m) return null
+  const ct = m[1].replace(/^(?:con|loài|cái)\s+/i, ''), K = kho.khoaCua(ct), T = tenFn(kho)
+  // Giữ chữ người hỏi dùng ("biết bay"), không lấy chữ đã đổi đồng nghĩa ("có bay").
+  const g = String(goc).match(/\snào\s+cũng\s+(.+?)(?:\s+(?:không|chứ|à|hả|đúng không|phải không))?\s*\??$/i), dt = g ? g[1] : m[2]
+  if (!kho.biet(ct)) return null
+  const ms = kho.cua(K).some((p) => p.qh === 'một số không' && String(T(p.dt)).toLowerCase() === dt.toLowerCase())
+  const vd = viDuKhong(ct, dt)
+  if (ms || vd.length) return { chu: `Không phải. Không phải ${ct.toLowerCase()} nào cũng ${dt}${vd.length ? ` – ví dụ ${vd.join(', ')}` : ''}.`, tt: 'tra_cuu', vat: ct }
+  return null
+}
+// "Chuột phá gì?", "Nó còn phá gì nữa?": tìm điều của X bắt đầu bằng động từ đó ("phá hoại mùa màng") (chủ 24/12).
+function traDongTu(cau) {
+  const s = String(cau).trim().replace(/[?!.]+$/, '')
+  const m = s.match(/^(.+?)\s+(?:còn\s+)?(?:có\s+)?(?:hay\s+|thường\s+)?(\S+(?:\s\S+)?)\s+(?:được\s+)?(?:những\s+)?(?:gì|cái gì|những gì|thứ gì|con gì|ai)(\s+(?:khác\s+)?nữa)?(?:\s+không)?$/i)
+  if (!m || !kho.biet(m[1]) || /^(?:là|có|ở|ăn|dùng để|gây ra|cần|sợ|thích)$/i.test(m[2])) return null
+  const ct = m[1], dtu = m[2].toLowerCase(), K = kho.khoaCua(ct), T = tenFn(kho)
+  const dau = [dtu, dtu.split(' ')[0]]
+  const ds = []
+  for (const p of kho.cua(K)) {
+    if (tv(p).f <= 0.5 || p.qh !== 'có') continue
+    const d = String(T(p.dt))
+    const v = dau.find((x) => d.toLowerCase().startsWith(x + ' '))
+    if (v) ds.push(d)
+  }
+  if (!ds.length) return null
+  const nua = !!m[3] || /\scòn\s/.test(' ' + s + ' ')
+  const daNoi = String(luotTruoc?.chu || '') + ' ' + String(luotTruoc?.cau || '')
+  const moi = nua ? ds.filter((d) => !daNoi.toLowerCase().includes(d.toLowerCase())) : ds
+  const Ten = hoa(T(K))
+  if (!moi.length) return { chu: `Ngoài ${ds.join(', ')}, mình chưa biết ${T(K)} còn ${dtu} gì khác.`, tt: 'chua_biet', vat: ct, ly_do: ['Những điều đó bạn vừa nói rồi, mình không kể lại.'] }
+  return { chu: `${Ten} ${moi.slice(0, -1).join(', ')}${moi.length > 1 ? ' và ' : ''}${moi.at(-1)}.`, tt: 'tra_cuu', vat: ct, ly_do: [`Mình tìm những điều về ${T(K)} bắt đầu bằng “${dtu}”.`] }
+}
+// "Đuôi của mèo thế nào?": điều của mèo (và loài cha) bắt đầu bằng "đuôi" (chủ 24/12).
+function traBoPhan(cau) {
+  const m = String(cau).trim().replace(/[?!.]+$/, '').match(/^(\S+(?:\s\S+)?)\s+của\s+(.+?)\s+(?:thì\s+)?(?:thế nào|như thế nào|ra sao|trông thế nào|trông ra sao|ra làm sao|như nào|ra sao vậy)$/i)
+  if (!m || !kho.biet(m[2])) return null
+  const a = m[1].toLowerCase(), K = kho.khoaCua(m[2]), T = tenFn(kho)
+  const ds = []
+  for (const c of [K, ...chaCua(kho, K, 2)]) for (const p of kho.cua(c)) {
+    if (tv(p).f <= 0.5 || p.qh !== 'có') continue
+    const d = String(T(p.dt))
+    if (d.toLowerCase().startsWith(a + ' ') && !ds.includes(d)) ds.push(d)
+  }
+  if (!ds.length) {
+    const co = kho.cua(K).some((p) => p.qh === 'có' && tv(p).f > 0.5 && String(T(p.dt)).toLowerCase() === a)
+    if (!co) return null
+    return { chu: `${hoa(T(K))} có ${a}, nhưng mình chưa biết ${a} của ${T(K)} thế nào. Bạn kể mình nghe nhé.`, tt: 'chua_biet', vat: T(K) }
+  }
+  return { chu: `${hoa(T(K))} có ${ds.join(', ')}.`, tt: 'tra_cuu', vat: T(K), ly_do: [`Mình tìm những điều về ${T(K)} bắt đầu bằng “${a}”.`] }
+}
+// "Sư tử cũng vậy" / "Báo cũng thế": điều vừa nói về vật trước cũng đúng với vật này → hỏi lại trước khi nhớ.
+function cungVay(cau) {
+  const m = String(cau).trim().replace(/[?!.]+$/, '').match(/^(?:còn\s+)?(.+?)\s+(?:cũng|cũng đều)\s+(?:vậy|thế|như vậy|như thế|y vậy|giống vậy)(\s+(?:à|hả|không|chứ|phải không|đúng không))?$/i)
+  if (!m || !luotTruoc || !kho.biet(m[1])) return null
+  const vat = luotTruoc.vat, truoc = String(luotTruoc.cau || '')
+  if (!vat || !truoc) return null
+  const i = truoc.toLowerCase().indexOf(String(vat).toLowerCase())
+  if (i < 0) return null
+  const moi = (truoc.slice(0, i) + m[1] + truoc.slice(i + String(vat).length)).replace(/[?.!]+$/, '')
+  const hoiQ = !!m[2] || /\?$/.test(String(cau)) || /\?$/.test(truoc)
+  if (hoiQ) return { sau: hoa(moi) + '?', chuyen: true }
+  return { chu: `Ý bạn là: “${hoa(moi)}.”?`, doan: { goc: cau, cau: hoa(moi) + '.', ds: [hoa(moi) + '.'], cach: 'mach' }, ly_do: [`“cũng vậy” nghĩa là điều vừa nói về ${vat} cũng đúng với ${m[1]}.`] }
+}
+// "Ở đó có con gì?", "Chỗ đó còn gì nữa?": nơi chốn vừa nhắc trong câu trả lời trước (chủ 24/12).
+function oDo(cau) {
+  const m = String(cau).trim().replace(/[?!.]+$/, '').match(/^(?:vậy |thế |còn )?(?:ở |tại |trong )?(?:đó|chỗ đó|nơi đó|ở đó|vùng đó|chỗ ấy|nơi ấy)\s+(?:thì\s+)?(?:còn\s+)?(?:có\s+)?(con|cây|cái|loài|thứ)?\s*(?:gì|nào)(?:\s+(?:khác\s+)?nữa)?(?:\s+không)?$/i)
+  if (!m || !luotTruoc) return null
+  const n = String(luotTruoc.chu || '').replace(/\s*\([^)]*\)/g, '').match(/(?:sống|ở|mọc|sinh sống)\s+(?:ở\s+)?([^.,;]+?)(?:\s+và\s+[^.,;]+)?[.,;]/i)
+  if (!n) return null
+  return `${hoa(m[1] || 'con')} gì ở ${n[1].trim()}?`
+}
 function dayChu(pt) {
   if (laKhach(kho)) return { chu: KHACH_CHU }
   const la = chuVoNghia(pt, (t) => kho.biet(t))
   if (la) return { chu: `Mình chưa hiểu từ “${la}”, nên chưa ghi nhớ câu này.`, ly_do: ['Mình chỉ ghi nhớ câu có nghĩa bằng tiếng Việt. Tên nước ngoài viết theo kiểu sách giáo khoa, ví dụ Pa-ri, Tô-ky-ô.'] }
   const nguon = { k: 'chu', cau: pt.cau }
+  const tin = tinCau; tinCau = 1
+  if (tin < 1) pt = { ...pt, tin }
   if (pt.kieu === 'ten_khac') {
     const r = hocCau(kho, pt, nguon)
     if (r.ket === 'da_biet') return { chu: 'Mình đã biết hai tên này là một.' }
@@ -113,6 +205,7 @@ function dayChu(pt) {
   else if (r.ket === 'them_bang_chung') chu = `Thêm bằng chứng từ nguồn khác: giờ là ${moTa}.`
   else if (r.ket === 'mau_thuan') chu = `Mình đã nhớ, nhưng điều này trái với: ${r.mau_thuan.map((q) => '“' + cauMd(q, T) + '” (' + nguonChu(q) + ')').join(', ')}.`
   else chu = `Đã nhớ: ${cauMd(p, T)}${pt.them?.length ? '. ' + pt.them.map((v) => hoa(cauCua(v, Object.assign((x) => x, { viNgu: () => !!v.xp })))).join('. ') : ''}${p.dk.length ? ' (khi điều kiện đúng)' : ''}. (${moTa})`
+  if (pt.tin < 1 && r.ket !== 'da_biet') chu += ' Bạn nói chưa chắc (“hình như”, “có lẽ”…) nên mình ghi nhẹ, chưa coi là chắc.'
   const chon = r.ket === 'mau_thuan' ? goiChon({ cx: kho.mauThuanCua(p.id)[0]?.id, a: p, b: r.mau_thuan[0] }) : null
   return { chu, chon, hoanTac: r.ket !== 'da_biet' ? nhom : null }
 }
@@ -294,7 +387,7 @@ function ghiMach(cau, ra) {
   const hoi = hl ? hl[1] : String(cau).trim()
   const day = !laHoiMach(hoi) && !/\?\s*$/.test(hoi)
   const dong = chu.split('\n').filter((x) => !/^\((?:Hiểu là|Tai AI|Tai nơ-ron)/.test(x)).join(' ')
-  ghiLuot(so, { hoi, cts: ra.ho_so ? [String(ra.ho_so).toLowerCase()] : vatCua(hoi), ds: ra.ds || [], ly: ra.ly_do || [], chu: dong, tt: ra.tt, day })
+  ghiLuot(so, { hoi, cts: ra.ho_so ? [String(ra.ho_so).toLowerCase()] : ra.vat ? [String(ra.vat)] : vatCua(hoi), ds: ra.ds || [], ly: ra.ly_do || [], chu: dong, tt: ra.tt, day })
   luuMach(so)
 }
 // Câu thiếu ý: tra sổ (đại từ, câu cụt, "còn …", danh sách, "tại sao", câu dạy có "nó").
@@ -407,7 +500,13 @@ async function hieuCau(cau, choDoan = true) {
   }
   if (pt.kieu === 'day' || pt.kieu === 'ten_khac') return dayChu(pt)
   if (pt.kieu === 'co_biet') return (await traLoiBiet(pt, cau, choDoan)) || chuaHieu(cau, { kieu: 'chua_hieu' })
-  const r = hoi(kho, pt)
+  let r = hoi(kho, pt)
+  // "Sư tử có ăn thịt không?": điều được học dưới dạng quan hệ ("thức ăn: thịt") chứ không phải "có ăn thịt" (chủ 24/12).
+  if (r.chua_biet && pt.kieu === 'co_khong' && pt.ve?.qh === 'có') {
+    const mv = String(pt.ve.dt).match(/^(?:(?:thường|hay)\s+)?(ăn|cần|sống ở|ở|gây ra|dùng để)\s+(.+)$/i)
+    const QH = { 'ăn': 'thức ăn', 'cần': 'cần', 'sống ở': 'ở', 'ở': 'ở', 'gây ra': 'gây ra', 'dùng để': 'dùng để' }
+    if (mv) { const r2 = hoi(kho, { ...pt, ve: { ...pt.ve, qh: QH[mv[1].toLowerCase()], dt: mv[2], xp: false } }); if (!r2.chua_biet) r = r2 }
+  }
   // Hỏi về chính NOVA ("bạn có biết hát không?") mà kho không có: đó là câu trò chuyện, không phải kiến thức thiếu
   // (không gửi thầy AI). Đoán ý trò chuyện; không được thì nói thật mình hiểu được gì.
   const chuNgu = String(pt.ve?.ct || pt.ct || '').toLowerCase()
@@ -1070,7 +1169,43 @@ export const API = {
     cau = apDongNghia(kho, cau)
     // "kể tiếp", "còn gì nữa không", "ủa vậy hả": đáp lại lượt trước TRƯỚC sổ mạch chuyện ("còn X" của mạch bắt nhầm "còn gì nữa").
     if (!dangThi && !khongDau(cau)) { const l = dapLai(kho, chuanTC(cau), luotTruoc); if (l) { if (l.vat) mach = { ct: l.vat, cau: String(cau) }; return l } }
+    // Đáp lại câu NOVA vừa nói (chủ 24/12): "Đâu có, là thú chứ" → sửa: "cá voi là thú"; "Đúng rồi, nó còn …" → nói tiếp.
+    if (!dangThi && !khongDau(cau) && luotTruoc) {
+      const sua = String(cau).match(/^(?:đâu có|đâu phải|không phải|không đúng|chưa đúng|sai rồi|sai|nhầm rồi|bạn nhầm rồi|làm gì có)(?:\s+(?:đâu|mà|nha|nhé|bạn))?\s*[,.!:]\s*(?:(?:mà\s+)?(?:là|nó là)\s+)?(.+?)(?:\s+(?:chứ|mà|đấy|đó|nha|nhé))?[.!]*$/i)
+      const ok = !sua && String(cau).match(/^(?:đúng rồi|đúng vậy|đúng|chuẩn|chính xác|phải rồi|phải|ừ|ờ|vâng|dạ)\s*[,.!]\s*(.+)$/i)
+      const vat = luotTruoc.vat
+      if (sua && sua[1].split(' ').length >= 1) {
+        let c = sua[1].trim()
+        const pt0 = phanTich(c + '.', (t) => kho.biet(t))
+        if (vat && (pt0.kieu !== 'day' || !kho.biet(pt0.ve?.ct || ''))) c = `${vat} ${/^(?:là|có|ở|không|ăn|sống)\s/i.test(c) ? '' : 'là '}${c}`
+        const C = c.replace(/^\p{Ll}/u, (x) => x.toUpperCase()) + '.'
+        const r = await API.gui0(C)
+        return { ...r, chu: `(Hiểu là: “${C}”)\nÀ, bạn sửa mình. ${String(r.chu).replace(/^\(Hiểu là[^\n]*\n/, '')}` }
+      }
+      if (ok) cau = ok[1]
+      if (/^(?:đâu có|đâu phải|không phải|không đúng|chưa đúng|sai rồi|nhầm rồi|bạn nhầm rồi|bạn sai rồi)(?:\s+(?:đâu|mà|nha|nhé|bạn|rồi))*[.!]*$/i.test(String(cau).trim()) && !/^Mình chưa/.test(String(luotTruoc.chu || '')) && !/(?:^|[.!]\s|lẽ\s)(?:không|chưa)\b|không phải|không đúng/i.test(String(luotTruoc.chu || '').slice(0, 60)))
+        return { chu: `Vậy điều đúng là gì? Bạn nói giúp mình${vat ? `, ví dụ “${hoa(vat)} là …”` : ''} để mình sửa nhé.`, tt: 'tro_chuyen', khongMach: true }
+    }
+    if (!dangThi && !khongDau(cau)) {
+      const cv = cungVay(cau); if (cv) { if (!cv.chuyen) return cv; const r = await API.gui0(cv.sau); return { ...r, chu: `(Hiểu là: “${cv.sau}”)\n` + r.chu.replace(/^\(Hiểu là[^\n]*\n/, '') } }
+      const od = oDo(cau); if (od) { const r = await API.gui0(od); return { ...r, chu: `(Hiểu là: “${od}”)\n` + r.chu.replace(/^\(Hiểu là[^\n]*\n/, '') } }
+    }
+    let xn = !dangThi && !khongDau(cau) ? chuanHoiXN(cau) : null
+    if (xn) { const ms = traMotSo(xn, cau); if (ms) return ms; cau = xn }
     { const m = await traMach(cau); if (m) return m }
+    // Từ chức năng (tu-chuc-nang.js, chủ 24/12): "có phải / liệu / … à?" → hỏi có / không; "chẳng / đâu có" → không;
+    // "hình như X" → nhớ X độ tin thấp; "mọi X đều Y" → X Y; "không phải X nào cũng Y" → chỉ một số.
+    if (!dangThi && !khongDau(cau)) {
+      if (xn) { /* đã viết lại ở trên */ }
+      else if (!/\?\s*$/.test(String(cau)) && !HOI_CUOI.test(cau) && !HOI_TU.test(cau)) {
+        const cd = chuanCauDay(cau, (t) => kho.biet(t))
+        if (cd?.mot_so) return dayMotSo(cd)
+        if (cd) { cau = cd.cau; tinCau = cd.tin ?? 1 }
+      }
+      const tv0 = traDongTu(cau); if (tv0) return tv0
+      const bp = traBoPhan(cau); if (bp) return bp
+
+    }
     // Câu hỏi nói tự nhiên (chủ 22/12): rút về khuôn chuẩn ("nằm chỗ nào" → "ở đâu", "kể tên vài loài chim" → "Những gì là chim?"),
     // rồi các kiểu hỏi mới (so sánh hai vật, nhiều / ít … nhất).
     if (!khongDau(cau)) {

@@ -113,7 +113,7 @@ export const GIAO_TIEP_GOC = [
     dap: ['Xin lỗi {ten}, mình còn ít hiểu biết. Nếu mình sai, {ten} gõ lại câu đúng (ví dụ “Sẻ không bay.”) là mình nhớ ngay, và sẽ hỏi lại khi hai nguồn nói khác nhau.'] },
   { y: 'khong_hieu', mau: [r('{T} (?:không|chưa) hiểu(?: (?:lắm|gì cả|gì|ý bạn))*'), r('(?:nói lại|giải thích lại|nói rõ hơn)(?: (?:đi|được không|giúp {T}))*'), r('là sao'), r('nghĩa là (?:sao|gì)')],
     dap: ['Mình nói gọn lại nhé: {ten} dạy mình bằng câu ngắn như “Chim có cánh.”, hỏi bằng câu như “Sẻ có bay không?”. Dưới mỗi câu trả lời có nút “Vì sao?” để xem mình nghĩ thế nào.'] },
-  { y: 'dong_y', mau: [r('(?:ok|oke|okay|ừ|ừm|vâng|dạ|được|được rồi|đúng rồi|đúng|ờ|uh|ok bạn|ừ nhỉ|chuẩn|chuẩn rồi)')],
+  { y: 'dong_y', mau: [r('(?:ok|oke|okay|ừ|ừm|vâng|dạ|được|được rồi|đúng rồi|đúng|ờ|uh|ok bạn|ừ nhỉ|chuẩn|chuẩn rồi|chuẩn luôn|chính xác|đúng vậy|phải rồi|phải|chứ sao|đúng thế)')],
     dap: ['Vâng!', 'Ừ, {ten} cứ hỏi hay dạy tiếp nhé.'] },
   { y: 'khong', mau: [r('(?:không|thôi|không cần|thôi khỏi|để sau|lúc khác|không sao)(?: (?:đâu|nhé|bạn|rồi))*')],
     dap: ['Vâng, khi nào cần {ten} cứ gọi mình.', 'Được thôi {ten}.'] },

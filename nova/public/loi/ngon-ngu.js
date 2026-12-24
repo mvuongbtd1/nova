@@ -1,5 +1,6 @@
 import { rutGon } from './rut-gon.js'
 import { MANH, YEU, TRUOC_DT, DAU_DANH } from './dong-tu.js'
+const BO_TRANG = new Set(['thường', 'hay', 'luôn', 'đã', 'đang', 'vẫn', 'cũng', 'đều', 'từng'])
 // NOVA – tiếng Việt có kiểm soát. Chỉ nhận các mẫu câu đã định; ngoài mẫu thì báo chưa hiểu, không đoán.
 // Mẫu câu là dữ liệu (MAU_DAY, MAU_HOI) để giai đoạn 5 sửa được.
 
@@ -103,6 +104,9 @@ function ve(s, biet = () => false) {
     }
     if (laDongTu(r, 0)) return { ct: m[1], qh: 'có', dt: `${m[2].toLowerCase()} ${m[3]}`, xp: true }
   }
+  // Trạng từ tần suất / thời gian trước động từ không đổi điều được nói (chủ 24/12): "Gấu thường ngủ đông" = gấu ngủ đông,
+  // "Sư tử cũng ăn thịt", "Khủng long đã tuyệt chủng". Giữ "thỉnh thoảng / đôi khi / ít khi / sẽ / chỉ" (đổi nghĩa).
+  const boTrang = (ds) => { let i = 0; while (i < ds.length - 1 && BO_TRANG.has(ds[i].toLowerCase())) i++; return ds.slice(i).join(' ') }
   // Loại 1 – câu có động từ: "Nam châm hút sắt." → [nam châm] hút sắt (không phải "nam châm hút" có "sắt").
   {
     const w = s.split(' ')
@@ -110,7 +114,7 @@ function ve(s, biet = () => false) {
     for (let i = Math.min(w.length - 1, 5); i >= 1; i--) {
       if (!biet(w.slice(0, i).join(' '))) continue
       let j = i; while (j < w.length - 1 && TRUOC_DT.has(w[j].toLowerCase())) j++
-      if (laDongTu(w, j)) return { ct: w.slice(0, i).join(' '), qh: 'có', dt: w.slice(i).join(' '), xp: true }
+      if (laDongTu(w, j)) return { ct: w.slice(0, i).join(' '), qh: 'có', dt: boTrang(w.slice(i)), xp: true }
       break
     }
     // Chưa biết tên: động từ mạnh đầu tiên, không có thì động từ yếu (con BÒ ăn cỏ / Rùa BÒ chậm).
@@ -119,7 +123,7 @@ function ve(s, biet = () => false) {
         if (!laDongTu(w, i, bac) || (DAU_DANH.has(w[i - 1].toLowerCase()) && !(i === 1 && biet(w[0])))) continue
         let k = i; while (k > 1 && TRUOC_DT.has(w[k - 1].toLowerCase())) k--
         if (bac === YEU && w.slice(0, k).some((x) => MANH.has(x.toLowerCase()))) break
-        return { ct: w.slice(0, k).join(' '), qh: 'có', dt: w.slice(k).join(' '), xp: true }
+        return { ct: w.slice(0, k).join(' '), qh: 'có', dt: boTrang(w.slice(k)), xp: true }
       }
     }
   }

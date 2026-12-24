@@ -30,6 +30,12 @@ export function ghiLuot(so, luot) {
 }
 // Vật đang nói tới (lượt gần nhất có vật).
 function vatGan(so) { for (let i = so.luot.length - 1; i >= 0; i--) if (so.luot[i].cts.length) return so.luot[i]; return null }
+// Hai vật khác nhau gần nhất (lượt có hai vật, hoặc hai lượt gần nhất).
+function haiGan(so) {
+  const ds = []
+  for (let i = so.luot.length - 1; i >= Math.max(0, so.luot.length - 4) && ds.length < 2; i--) for (const c of so.luot[i].cts) if (!ds.some((x) => x.toLowerCase() === c.toLowerCase())) ds.push(c)
+  return ds.length >= 2 ? ds.slice(0, 2) : null
+}
 function dsGan(so) { for (let i = so.luot.length - 1; i >= Math.max(0, so.luot.length - 3); i--) if (so.luot[i].ds.length) return so.luot[i]; return null }
 
 const DAI = '(?:chúng nó|tụi nó|bọn nó|con đó|con này|con ấy|cái đó|cái này|cái ấy|thứ đó|thứ này|quả đó|quả này|trái đó|cây đó|cây này|chỗ đó|nơi đó|ông ấy|bà ấy|anh ấy|chị ấy|cô ấy|nó)'
@@ -71,6 +77,14 @@ export function theoMach(cau, so, o) {
     }
     const t = s.match(TRONG)
     if (t) return { loc: { ds: d.ds.slice(0, 10), vi_ngu: t[2], loai: t[1] || '' } }
+  }
+  // Hai vật vừa nói (chủ 24/12): "con nào to hơn?" → "con nào to hơn, hổ hay sư tử?"; "hai con đó giống nhau không?" → liên quan.
+  const hai = haiGan(so)
+  if (hai && hoi) {
+    const ch = s.match(/^(?:vậy |thế )?(?:con|cái|loài|thứ|quả|cây|ai)\s+nào\s+(.+?\s+hơn)$/i)
+    if (ch) return { cau: hoaDau(`${ch[1].includes(' hơn') ? 'con nào ' + ch[1] : ch[1]}, ${hai[0]} hay ${hai[1]}`) + '?', cach: `so ${hai[0]} và ${hai[1]} vừa nói` }
+    if (/^(?:hai|cả hai|2)\s+(?:con|cái|thứ|loài|quả|cây)?\s*(?:đó|này|ấy|kia)?\s*(?:có\s+)?(?:giống|khác|liên quan|giống nhau|khác nhau)/i.test(s) || /^(?:chúng|chúng nó|tụi nó|bọn nó)\s+(?:có\s+)?(?:giống|khác|liên quan)/i.test(s))
+      return { cau: `${hoaDau(hai[0])} và ${hai[1]} liên quan thế nào?`, cach: `“hai con đó” là ${hai[0]} và ${hai[1]}` }
   }
   // "cả hai / tất cả / mấy con đó …": hỏi từng vật.
   const nh = s.match(NHIEU)
