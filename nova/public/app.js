@@ -551,7 +551,7 @@ async function veHoc() {
   document.querySelectorAll('#cdTNR button').forEach((b) => b.classList.toggle('hien', (b.dataset.v === '1') === cd.tai_no_ron))
   document.querySelectorAll('#cdNG button').forEach((b) => b.classList.toggle('hien', (b.dataset.v === '1') === cd.nghia_gan))
   const ng = bc.nghia_gan || {}
-  $('nghiaGan').innerHTML = !cd.nghia_gan ? '<div class="mo">Đang tắt.</div>'
+  $('nghiaGan').innerHTML = !cd.nghia_gan ? '<div class="mo">Đang tắt.</div><button class="nut" id="batNG" style="margin-top:6px">⬇️ Bật và tải (~120 MB)</button>'
     : ng.san ? '<div>✓ Đã sẵn sàng trên máy.</div>'
     : ng.loi ? `<div class="mo">Tải chưa được (${thoat(ng.loi).slice(0, 80)}). Tắt rồi bật lại để thử lại.</div>`
     : `<div>Đang tải… <b>${ng.tien || 0}%</b></div>`
@@ -590,6 +590,7 @@ async function veVinhDanh() {
   } catch { o.textContent = 'Không có mạng.' }
 }
 $('bieuDo').addEventListener('click', (e) => { const c = e.target.closest('.cot'); if (c) { ngayXem = c.dataset.ngay; veHoc() } })
+$('nghiaGan').addEventListener('click', async (e) => { if (e.target.id !== 'batNG') return; e.target.disabled = true; e.target.textContent = 'Đang bắt đầu tải…'; await goi('caiDatThay', 'nghia_gan', true); ve() })
 for (const [id, ten] of [['cdThay', 'thay_bat'], ['cdHuan', 'huan_luyen'], ['cdDoan', 'doan_y_ai'], ['cdTM', 'tai_mieng'], ['cdTA', 'tai_ai'], ['cdTNR', 'tai_no_ron'], ['cdNG', 'nghia_gan']])
   $(id).addEventListener('click', async (e) => { const v = e.target.dataset.v; if (v == null) return; await goi('caiDatThay', ten, v === '1'); if (ten === 'thay_bat' && v === '1') hocThay(true); ve() })
 
