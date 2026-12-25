@@ -1,7 +1,7 @@
 // NOVA Lab – bài thử tự chấm cho giai đoạn 1–4. Chạy trong app (thẻ Lab) và trong kiểm thử (npm test).
 // Bài nào cần máy thật (tắt tab giữa lúc ghi, đo trên điện thoại, chủ chấm) thì ghi "cần máy thật".
 import { traLoiConVat } from './con-vat.js'
-import { Kho, tv } from './kho.js'
+import { Kho, tv, nhe } from './kho.js'
 import { phanTich, chuVoNghia } from './ngon-ngu.js'
 import { rutGon } from './rut-gon.js'
 import { hoi, hoiKhung, bietVe } from './suy-luan.js'
@@ -30,6 +30,7 @@ import { giaiLoiVan } from './toan-loi-van.js'
 import { chuanHoiXN, chuanCauDay } from './tu-chuc-nang.js'
 import { danCua, themDan } from './ten-noi.js'
 import { doanKT } from './doan-kt.js'
+import { tuSuy, tuHoiThay } from './tu-hoc.js'
 import { keChuyen, KE_RE, DO_RE } from './vui.js'
 import { suaTenNoi, ghiTenNoi, tachNghia, theoNghia } from './loc-rac.js'
 import { troChuyen } from './tro-chuyen.js'
@@ -981,6 +982,18 @@ export const BAI = [
     const kn = moi(); daySo(kn, ['Pháp là quốc gia.', 'Thủ đô của Pháp là Pa-ri.', 'Cam là quả.', 'Nước cam là đồ uống.', 'Hồng là hoa.'])
     ok(kn.khoaCua('nước Pháp') === kn.khoaCua('Pháp') && kn.khoaCua('nước cam') !== kn.khoaCua('cam') && kn.khoaCua('sông Hồng') !== kn.khoaCua('hồng'), '“nước Pháp” = Pháp; “nước cam”, “sông Hồng” giữ nguyên')
     return Object.keys(mong).length + ' câu đọc đúng cấu trúc; câu ghép học đủ vế'
+  } },
+  { gd: 'thêm', so: 34, ten: 'Tự học lúc rảnh: tự suy từ loài cha đã xác minh, tự tìm câu hỏi gửi thầy', chay() {
+    const k = moi(); daySo(k, ['Cá là động vật.', 'Cá chép là cá.', 'Cá voi là cá.', 'Cá voi là thú.', 'Thú là động vật.', 'Mèo là thú.', 'Mèo có lông.'])
+    for (const c of ['Cá có vây.', 'Cá có mang.', 'Thú không có mang.', 'Thú có lông.']) { hocCau(k, phanTich(c, (t) => k.biet(t)), { k: 'thay', cau: c }); hocCau(k, phanTich(c, (t) => k.biet(t)), { k: 'goi', cau: c }) }
+    const n = tuSuy(k, { xet: 50 })
+    const co = (x, y) => k.cua(k.khoaCua(x)).find((p) => p.qh === 'có' && p.dt === k.khoaCua(y))
+    ok(co('cá chép', 'vây') && co('cá chép', 'vây').nguon[0].k === 'suy', 'cá chép có vây (tự suy)')
+    ok(!co('cá voi', 'mang'), 'cá voi: cá có mang nhưng thú không có mang → không suy')
+    ok(co('cá chép', 'vây') && nhe(co('cá chép', 'vây')), 'điều tự suy là điều nhẹ (không làm tiền đề)')
+    daySo(k, ['Mèo là động vật.', 'Mèo có 4 chân.', 'Mèo ăn cá.'])
+    const h = tuHoiThay(k, { han: 5 }); ok(h >= 1 && k.tatCa('tm:').some((q) => q.tu_hoc && /^Mèo sống ở đâu\?$/.test(q.cau)), 'tự hỏi thầy: mèo sống ở đâu')
+    return `tự suy ${n} điều, tự hỏi ${h} câu`
   } },
   { gd: 'thêm', so: 33, ten: 'Đoán có ghi rõ (con giống nhất) và trò chuyện vui (kể chuyện, đố vui)', chay() {
     const k = moi(); daySo(k, ['Chó là thú.', 'Mèo là thú.', 'Hổ là thú.', 'Sóc là thú.', 'Gà là chim.', 'Chó có lông.', 'Mèo có lông.', 'Hổ có lông.', 'Gà có cánh.',

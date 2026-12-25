@@ -151,7 +151,7 @@ export function capNhatThacMac(kho) {
     }
     // Câu hỏi không còn là khoảng trống (đã có câu trả lời) thì tự đóng.
     const con = new Set(ds.map((x) => 'q' + bamNgan(x.ma)))
-    for (const q of kho.tatCa('tm:')) if (q.tt === 'cho' && !q.sang_tao && !q.y_tuong && !con.has(q.id)) kho.dat('tm:' + q.id, { ...q, tt: 'tu_dong' }, 'tò mò', 'không còn là khoảng trống')
+    for (const q of kho.tatCa('tm:')) if (q.tt === 'cho' && !q.sang_tao && !q.y_tuong && !q.tu_hoc && !con.has(q.id)) kho.dat('tm:' + q.id, { ...q, tt: 'tu_dong' }, 'tò mò', 'không còn là khoảng trống')
   })
   return tao
 }

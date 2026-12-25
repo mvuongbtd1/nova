@@ -23,6 +23,7 @@ import { doanYA, chonTheoNghia, boDau, giongChu } from './doan-y.js'
 import { chuanHoiXN, chuanCauDay } from './tu-chuc-nang.js'
 import { xungLoai, suaTenNoi, ghiTenNoi } from './loc-rac.js'
 import { doanKT } from './doan-kt.js'
+import { tuSuy, tuHoiThay } from './tu-hoc.js'
 import { KE_RE, keChuyen, DO_RE, raDo, chamDo, timConVat, noiVeThich } from './vui.js'
 import { taiNghia, daCo as daCoNghia, trangThai as ttNghia, doanYNghia, xoaNghia } from './nghia-gan.js'
 import { rutGon } from './rut-gon.js'
@@ -1432,6 +1433,8 @@ export const API = {
     let viec = null
     hocTai()
     try { viec = nhip(kho, buoc).viec } catch (e) { console.error(e) }
+    // Tự học lúc rảnh (chủ 25/12 "A + B"): tự suy ra điều mới, tự tìm câu hỏi gửi thầy.
+    try { if (!laKhach(kho)) { if (buoc % 2 === 0) tuSuy(kho); if (buoc % 15 === 7) tuHoiThay(kho) } } catch (e) { console.error('Tự học lỗi', e) }
     const ms = performance.now() - t0
     await kho.choLuu()
     return { ms, viec }
