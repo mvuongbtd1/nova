@@ -22,6 +22,8 @@ import { THAY_URL, cauHoiChoThay, cauChuaHieuChoThay, daGuiChuaHieu, hocBai, bao
 import { doanYA, chonTheoNghia, boDau, giongChu } from './doan-y.js'
 import { chuanHoiXN, chuanCauDay } from './tu-chuc-nang.js'
 import { xungLoai, suaTenNoi, ghiTenNoi } from './loc-rac.js'
+import { doanKT } from './doan-kt.js'
+import { KE_RE, keChuyen, DO_RE, raDo, chamDo, timConVat, noiVeThich } from './vui.js'
 import { taiNghia, daCo as daCoNghia, trangThai as ttNghia, doanYNghia, xoaNghia } from './nghia-gan.js'
 import { rutGon } from './rut-gon.js'
 import { traTu, noiTuDien, taiTuDien } from './tu-dien.js'
@@ -957,6 +959,31 @@ async function quenDieu(cau) {
 }
 
 // ---------- tự học cách hiểu câu hỏi (hoc-hieu.js, chủ 23/12) – chạy SAU mọi cách hiểu cũ ----------
+// Mức 1–2 (chủ 25/12): đoán có ghi rõ (doan-kt.js) và trò chuyện thoải mái (vui.js): kể chuyện, đố vui, hỏi lại.
+let doanCho = null, doCho = null, hoiCho = null
+const DUNG_RE = /^(?:đúng|đúng rồi|ừ|ừ đúng|ừm|phải|phải rồi|chuẩn|chuẩn rồi|đúng vậy|đúng thế|chính xác|ok|ừ đúng rồi)(?: (?:đó|nha|nhé|bạn|rồi))*[.!]*$/i
+const SAI_RE = /^(?:sai|sai rồi|không phải|không đúng|không|chưa đúng|nhầm rồi)(?: (?:đâu|rồi|bạn|nha))*[.!]*$/i
+async function vuiTruoc(cau) {
+  if (dangThi) return null
+  const c = String(cau || '').trim()
+  if (doanCho) {
+    const d = doanCho; doanCho = null
+    if (DUNG_RE.test(c)) { const r = await API.xacNhanMach(d.day); return { ...r, chu: 'Cảm ơn bạn! ' + String(r.chu || '') } }
+    if (SAI_RE.test(c)) return { chu: d.sai, tt: 'tro_chuyen' }
+  }
+  if (doCho && !DO_RE.test(c) && !KE_RE.test(c) && !/^(?:thôi|dừng|không chơi|chán)/i.test(c) && !/\?\s*$/.test(c) && c.split(/\s+/).length <= 6) {
+    const r = chamDo(kho, c, doCho); doCho.lan++
+    if (r.xong) doCho = null
+    return { chu: r.chu, tt: 'tro_chuyen' }
+  }
+  doCho = null
+  if (DO_RE.test(c)) { const d = raDo(kho); if (d) { doCho = { ...d, lan: 0 }; return { chu: d.chu, tt: 'tro_chuyen' } } }
+  const mk = c.match(KE_RE)
+  if (mk) { const r = keChuyen(kho, mk[1] ? mk[1].trim() : null); if (r) { hoiCho = r.hoiLai ? 'thich' : null; return { chu: r.chu + (r.hoiLai ? '\n' + r.hoiLai : ''), tt: 'tro_chuyen', vat: r.vat } } }
+  if (hoiCho === 'thich' && (/\?\s*$/.test(c) || /\b(?:gì|không|đâu|sao|nào|mấy|bao nhiêu)\s*$/i.test(c))) hoiCho = null
+  if (hoiCho === 'thich' && !/\?\s*$/.test(c) && !/\b(?:gì|không|đâu|sao|nào|mấy|bao nhiêu)\s*$/i.test(c)) { hoiCho = null; const k = timConVat(kho, c); if (k) return { chu: noiVeThich(kho, k), tt: 'tro_chuyen', vat: kho.ten(k) } }
+  return null
+}
 // Từ nhiều nghĩa (chủ 25/12, loc-rac ghiNghia): câu có tên mang nhiều nghĩa ("áo", "sáo", "cái bè"). Hỏi không ra → thử nghĩa khác
 // ("áo ở đâu" → "nước Áo ở đâu"); hỏi "X là gì" → kể thêm nghĩa khác.
 async function thuNghia(cau, ra) {
@@ -1130,7 +1157,10 @@ export const API = {
   quenId(ids, chu) { return quenId(ids, chu) },
   async gui(cau) {
     { const q = await quenDieu(cau); if (q) return q }
+    { const v = await vuiTruoc(cau); if (v) { luotTruoc = { cau, chu: v.chu, vat: v.vat || null }; return v } }
     let ra = await API.gui1(cau)
+    try { const d = !dangThi && (HONG_RE.test(String(ra?.chu || '')) || ra?.tt === 'chua_biet') && doanKT(kho, String(cau).replace(/^\(Hiểu là[^\n]*\n/, ''))
+      if (d) { doanCho = d; ra = { chu: d.chu, tt: 'gia_thuyet', vat: d.x, doan: { cach: 'doan_kt', goc: cau, cau: d.day, ds: [d.day], sai: d.sai } } } } catch (e) { console.error('Đoán lỗi', e) }
     try { ra = await thuNghia(cau, ra) } catch (e) { console.error('Nghĩa khác lỗi', e) }
     try { ra = trucGiac(cau, ra) } catch (e) { console.error('Trực giác lỗi', e) }
     try { ghiMach(cau, ra) } catch (e) { console.error('Mạch chuyện lỗi', e) }
@@ -1144,6 +1174,7 @@ export const API = {
   },
   // Chủ bấm chọn câu NOVA hiểu theo mạch chuyện ("Bạn hỏi về gà hay vịt?", "Ý bạn là: Mi-lu 3 tuổi?"): làm theo câu đó, KHÔNG nhớ cách nói.
   async xacNhanMach(cau) {
+    doanCho = null
     dangMach = true
     let ra; try { ra = await API.gui0(cau) } finally { dangMach = false }
     try { ghiMach(cau, ra) } catch (e) {}

@@ -29,6 +29,8 @@ import { khongDau, themDauVoi, themDauTen, soKho, chuanKho, suaChuHoi, bienTheKh
 import { giaiLoiVan } from './toan-loi-van.js'
 import { chuanHoiXN, chuanCauDay } from './tu-chuc-nang.js'
 import { danCua, themDan } from './ten-noi.js'
+import { doanKT } from './doan-kt.js'
+import { keChuyen, KE_RE, DO_RE } from './vui.js'
 import { suaTenNoi, ghiTenNoi, tachNghia, theoNghia } from './loc-rac.js'
 import { troChuyen } from './tro-chuyen.js'
 import { timKhoangTrong, capNhatThacMac, thacMacDangHien, traLoiThacMac, ketHop, thuNghiem, loaiSuy, loaiSuyQuanHe, chuyenPhuongPhap, GIOI_HAN, donKhoYTuong } from './to-mo.js'
@@ -980,6 +982,18 @@ export const BAI = [
     ok(kn.khoaCua('nước Pháp') === kn.khoaCua('Pháp') && kn.khoaCua('nước cam') !== kn.khoaCua('cam') && kn.khoaCua('sông Hồng') !== kn.khoaCua('hồng'), '“nước Pháp” = Pháp; “nước cam”, “sông Hồng” giữ nguyên')
     return Object.keys(mong).length + ' câu đọc đúng cấu trúc; câu ghép học đủ vế'
   } },
+  { gd: 'thêm', so: 33, ten: 'Đoán có ghi rõ (con giống nhất) và trò chuyện vui (kể chuyện, đố vui)', chay() {
+    const k = moi(); daySo(k, ['Chó là thú.', 'Mèo là thú.', 'Hổ là thú.', 'Sóc là thú.', 'Gà là chim.', 'Chó có lông.', 'Mèo có lông.', 'Hổ có lông.', 'Gà có cánh.',
+      'Chó không có cánh.', 'Mèo không có cánh.', 'Chó có 4 chân.', 'Sóc có 4 chân.', 'Mèo có 4 chân.', 'Chó ở trong nhà.', 'Mèo ở trong nhà.', 'Hổ ở rừng.', 'Sóc ở rừng.', 'Thú là động vật.', 'Chim là động vật.'])
+    const d = doanKT(k, 'Sóc có lông không?')
+    ok(d && /mình đoán/.test(d.chu) && d.day === 'Sóc có lông.', 'đoán sóc có lông: ' + d?.chu)
+    const d2 = doanKT(k, 'Sóc có cánh không?'); ok(d2 && d2.day === 'Sóc không có cánh.', 'đoán sóc không có cánh (so với thú, không so với gà): ' + d2?.day)
+    ok(doanKT(k, 'Chó có lông không?') === null, 'đã biết thì không đoán')
+    ok(doanKT(k, 'Gà có lông không?') === null, 'không có anh em gần biết điều đó thì không đoán')
+    const c = keChuyen(k, 'hổ'); ok(c && /hổ/i.test(c.chu) && /bịa cho vui/.test(c.chu), 'kể chuyện về hổ: ' + c?.chu)
+    ok(KE_RE.test('kể chuyện về con mèo đi') && DO_RE.test('đố vui đi') && DO_RE.test('đố tiếp') && !KE_RE.test('mèo kể gì'), 'nhận lệnh kể / đố')
+    return 'đoán: ' + d.day + ' / ' + d2.day
+  } },
   { gd: 'thêm', so: 32, ten: 'Tên nơi có chữ dẫn đầu: núi Con Voi, quận Cái Răng (không dựa vào chữ hoa)', chay() {
     ok(danCua('dãy núi') === 'núi' && danCua('một quận') === 'quận' && danCua('động vật') === null && danCua('cầu thủ') === null, 'danCua')
     ok(themDan('Cái Răng', 'quận') === 'quận Cái Răng' && themDan('cái răng', 'quận') === 'quận cái răng' && themDan('Hà Nội', 'thành phố') === null && themDan('Con mèo', 'động vật') === null && themDan('Núi Con Voi', 'dãy núi') === null, 'themDan')
@@ -995,7 +1009,7 @@ export const BAI = [
     ok(tachNghia(k2, 'Sáo là nhạc cụ.') === 'Cây sáo là nhạc cụ.', 'tách nghĩa sáo')
     ok(theoNghia(k2, 'Sáo dùng để thổi.') === 'Cây sáo dùng để thổi.', 'câu sau đi theo nghĩa đồ vật')
     ok(tachNghia(k2, 'Áo là quần áo.') === null && k2.cua(k2.khoaCua('nước Áo')).length >= 2 && !k2.cua(k2.khoaCua('áo')).length, 'Áo quốc gia dời sang nước Áo')
-    ok(k2.khoaCua('cái bè') !== k2.khoaCua('huyện Cái Bè'), 'tên lạ giữ nguyên'); day(k2, 'Huyện Cái Bè là huyện.'); ok(k2.khoaCua('cái bè') === k2.khoaCua('huyện Cái Bè'), 'cái bè → huyện Cái Bè')
+    ok(k2.khoaCua('cái bè') !== k2.khoaCua('huyện Cái Bè'), 'tên lạ giữ nguyên'); day(k2, 'Sông Tiền là sông.'); day(k2, 'Tiền dùng để mua hàng.'); ok(k2.ten(k2.khoaCua('sông Tiền')) === 'Sông Tiền' && k2.khoaCua('tiền') !== k2.khoaCua('sông Tiền'), 'tiền không gộp vào sông Tiền')
     return moiC.join(' / ')
   } },
   { gd: 'thêm', so: 31, ten: 'Từ chức năng: có phải / à / hả, phủ định, hình như, mọi / không phải … nào cũng, ở … có, của', chay() {

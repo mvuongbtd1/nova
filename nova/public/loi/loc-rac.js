@@ -6,7 +6,7 @@ import { chaCua } from './ho-so.js'
 export const NHOM = {
   'động vật': /^(?:động vật|thú|chim|cá|côn trùng|bò sát|lưỡng cư|con vật|động vật có vú|động vật có xương sống|động vật không xương sống|gia cầm|gia súc|thú nuôi|loài chim|loài cá)$/i,
   'nơi chốn': /^(?:dãy núi|núi|ngọn núi|sông|con sông|hồ|đảo|hòn đảo|quần đảo|bán đảo|tỉnh|thành phố|quốc gia|đất nước|quận|huyện|xã|phường|thị xã|thị trấn|vịnh|đại dương|châu lục|địa danh|thủ đô|làng|vùng|thắng cảnh|di tích|danh lam thắng cảnh)$/i,
-  'thực vật': /^(?:thực vật|cây|loài cây|hoa|loài hoa|rau|cỏ|cây ăn quả|cây gỗ|cây cảnh|cây thuốc)$/i,
+  'thực vật': /^(?:thực vật|cây|loài cây|hoa|loài hoa|rau|cỏ|cây ăn quả|cây gỗ|cây cảnh|cây thuốc|trái cây|loại quả|quả)$/i,
   'đồ vật': /^(?:đồ vật|dụng cụ|đồ dùng|máy|máy móc|phương tiện|thiết bị|công cụ|vũ khí|nhạc cụ|đồ chơi|đồ gia dụng|quần áo|trang phục|vật dụng|đồ vật dụng|đồ dùng học tập|đồ trang sức)$/i,
 }
 const XUNG = [['động vật', 'nơi chốn'], ['động vật', 'đồ vật'], ['động vật', 'thực vật'], ['thực vật', 'nơi chốn'], ['thực vật', 'đồ vật'], ['nơi chốn', 'đồ vật']]
@@ -96,7 +96,7 @@ export function tachNghia(kho, cau) {
     })
     return null
   }
-  const dan = /nhạc cụ/i.test(pt.ve.dt) ? 'cây' : DAN_NHOM[xl.moi]
+  const dan = /nhạc cụ/i.test(pt.ve.dt) ? 'cây' : /trái cây|quả/i.test(pt.ve.dt) ? 'quả' : DAN_NHOM[xl.moi]
   if (!dan) return null
   const tenMoi = dan + ' ' + ten0
   ghiNghia(kho, pt.ve.ct, tenMoi, xl.moi)

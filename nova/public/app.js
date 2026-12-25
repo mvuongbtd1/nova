@@ -249,7 +249,11 @@ function traLoi(r) {
   if (r.doan) {
     const c = document.createElement('div'); c.className = 'hang-nut'
     const nut = (chu, phu, lam) => { const b = document.createElement('button'); b.className = 'nut nho' + (phu ? ' phu' : ''); b.textContent = chu; b.onclick = async () => { c.remove(); try { traLoi(await lam()) } catch (e) { traLoi({ chu: 'Lỗi: ' + e.message }) } ve() }; c.appendChild(b) }
-    if (r.doan.cach === 'mach') {
+    if (r.doan.cach === 'doan_kt') {
+      // NOVA đoán điều chưa học (chủ 25/12): Đúng → nhớ; Sai → hỏi điều đúng.
+      nut('Đúng', false, () => goi('xacNhanMach', r.doan.cau))
+      nut('Sai', true, async () => ({ chu: r.doan.sai }))
+    } else if (r.doan.cach === 'mach') {
       // Theo mạch chuyện: chọn thì làm theo câu đó, không nhớ cách nói; "Không phải" thì nhờ nói rõ tên.
       if (r.doan.ds.length > 1) for (const c2 of r.doan.ds) nut(c2, false, () => goi('xacNhanMach', c2))
       else nut('Đúng', false, () => goi('xacNhanMach', r.doan.cau))

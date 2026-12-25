@@ -6,7 +6,6 @@
 // 'ki:' kinh nghiệm theo phép, 'ch_hinh' cấu hình.
 import { W_NGUON, tuBangChung, kyVong } from './chan-tri.js'
 import { khoa, chuan } from './ngon-ngu.js'
-import { LEAD } from './ten-noi.js'
 // Tầng 4 chặn rác (chủ 24/12): điều "nhẹ" – chỉ một nguồn yếu (người lạ, "hình như…") hoặc đang mâu thuẫn – vẫn nhớ và trả lời
 // khi hỏi thẳng, nhưng CHƯA dùng làm tiền đề để suy ra điều khác (kế thừa, bắc cầu), để một câu sai không lan ra cả nghìn điều.
 export const nhe = (p) => !!p && ((p.w?.t ?? 9) < 2 || p.tt === 'mau_thuan')
@@ -81,7 +80,13 @@ export class Kho {
     if (/^(?:con|loài) vật$/.test(k)) return bd('động vật')
     // Không dựa vào chữ hoa (chủ 24/12): "con voi" luôn là con vật; dãy núi phải viết "núi Con Voi" (ten-noi.js).
     const m = k.match(TU_LOAI)
-    const goc = m && !TU_GHEP.has(k) ? bd(m[2]) : k
+    let goc = m && !TU_GHEP.has(k) ? bd(m[2]) : k
+    // Từ chỉ loại trái với loại đã biết thì không bỏ (chủ 25/12): "quả cóc" ≠ con cóc (lưỡng cư); "con dao"… vẫn như cũ.
+    if (goc !== k && co(goc)) {
+      const la = (this.cua(goc) || []).filter((p) => (p.qh === 'là' || p.qh === 'là một') && p.tt !== 'bi_bac_bo').map((p) => khoa(this.S.get('kn:' + p.dt)?.ten || p.dt))
+      const DV = /^(?:động vật|thú|chim|cá|côn trùng|bò sát|lưỡng cư|gia súc|gia cầm|con vật)$/, TV = /^(?:thực vật|cây|trái cây|quả|hoa|rau)$/
+      if ((/^(?:quả|trái|cái|chiếc)$/.test(m[1]) && la.some((x) => DV.test(x))) || (m[1] === 'con' && la.some((x) => TV.test(x)) && !la.some((x) => DV.test(x)))) goc = k
+    }
     if (goc !== k && co(goc)) return goc
     // "nước Pháp" = "Pháp", "thành phố Huế" = "Huế", "sông Mê Kông" = "Mê Kông" (chủ 24/12): chỉ khi tên sau đúng là loại đó
     // ("nước cam" không phải nước Cam vì cam không là quốc gia; "sông Hồng" không thành hoa hồng).
@@ -91,8 +96,7 @@ export class Kho {
       if (co(k3) && (this.cua(k3) || []).some((p) => (p.qh === 'là' || p.qh === 'là một') && p.tt !== 'bi_bac_bo' && LOAI_NOI[mn[1]].test(String(this.S.get('kn:' + p.dt)?.ten || p.dt)))) return k3
     }
     for (const l of LOAI_THEM) { const k2 = bd(l + ' ' + goc); if (k2 !== k && co(k2) && !TU_GHEP.has(l + ' ' + goc)) return k2 }
-    // Tên chưa biết mà có đúng một nơi "<chữ dẫn đầu> tên" ("cái bè" → "huyện cái bè", chủ 25/12).
-    if (!co(goc)) { const ds = LEAD.map((l) => bd(l + ' ' + k)).filter(co); if (ds.length === 1) return ds[0] }
+    // KHÔNG tự quy tên trơn về "<chữ dẫn đầu> tên" (từng làm "tiền" thành sông Tiền); "cái bè" → huyện Cái Bè do dấu nghĩa khác (loc-rac ghiNghia, dong-co thuNghia) lo.
     return goc
   }
   biet(ten) { return this.S.has('kn:' + this.khoaCua(ten)) }
