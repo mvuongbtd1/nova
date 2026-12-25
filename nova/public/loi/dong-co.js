@@ -957,6 +957,27 @@ async function quenDieu(cau) {
 }
 
 // ---------- tự học cách hiểu câu hỏi (hoc-hieu.js, chủ 23/12) – chạy SAU mọi cách hiểu cũ ----------
+// Từ nhiều nghĩa (chủ 25/12, loc-rac ghiNghia): câu có tên mang nhiều nghĩa ("áo", "sáo", "cái bè"). Hỏi không ra → thử nghĩa khác
+// ("áo ở đâu" → "nước Áo ở đâu"); hỏi "X là gì" → kể thêm nghĩa khác.
+async function thuNghia(cau, ra) {
+  if (!ra || dangThi) return ra
+  const c = String(cau || ''), thuong = ' ' + khoa(c.replace(/[?.!,;:“”"]/g, ' ')).replace(/\s+/g, ' ') + ' '
+  let tim = null
+  for (const [key, v] of kho.S) if (key.startsWith('ng:') && v?.ds?.length) { const t = key.slice(3); if (thuong.includes(' ' + t + ' ') && (!tim || t.length > tim.t.length)) tim = { t, ds: v.ds } }
+  if (!tim) return ra
+  const ds = tim.ds.filter((x) => !thuong.includes(' ' + khoa(x.ten) + ' '))
+  if (!ds.length) return ra
+  const re = new RegExp(tim.t.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'iu'), chu = String(ra.chu || '')
+  if (HONG_RE.test(chu) || ra.tt === 'chua_biet') {
+    for (const x of ds) {
+      const q2 = c.replace(re, x.ten), r2 = await API.gui1(q2)
+      if (r2 && !HONG_RE.test(String(r2.chu || '')) && r2.tt !== 'chua_biet') return { ...r2, chu: `(Hiểu là: “${q2}”)\n` + String(r2.chu).replace(/^\(Hiểu là[^\n]*\n/, '') }
+    }
+    return ra
+  }
+  if (/(?:^|\s)là (?:gì|con gì|cái gì|ai|nước nào|nơi nào)(?=[\s?.!]|$)/i.test(c)) return { ...ra, chu: chu + `\nNgoài ra, “${tim.t}” còn chỉ: ${ds.map((x) => `${x.ten} (${x.nhom})`).join(', ')}.` }
+  return ra
+}
 const HONG_RE = /^(?:\(Hiểu là[^\n]*\n)?(?:Mình chưa hiểu|Mình chưa biết|Bạn gõ có dấu|Thành thật mà nói|Thì mình chưa biết)/
 const traLoiDuoc = (r) => !!r && !r.doan && r.tt !== 'chua_biet' && r.tt !== 'chua_hieu' && !r.chua_biet && !HONG_RE.test(String(r.chu || ''))
 // Thử một cách hiểu (im lặng: không gửi thầy, không ghi mạch).
@@ -1110,6 +1131,7 @@ export const API = {
   async gui(cau) {
     { const q = await quenDieu(cau); if (q) return q }
     let ra = await API.gui1(cau)
+    try { ra = await thuNghia(cau, ra) } catch (e) { console.error('Nghĩa khác lỗi', e) }
     try { ra = trucGiac(cau, ra) } catch (e) { console.error('Trực giác lỗi', e) }
     try { ghiMach(cau, ra) } catch (e) { console.error('Mạch chuyện lỗi', e) }
     luotTruoc = { cau, chu: ra?.chu, vat: ra?.vat || ra?.ho_so || mach?.ct || null }

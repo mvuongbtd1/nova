@@ -6,6 +6,7 @@
 // 'ki:' kinh nghiệm theo phép, 'ch_hinh' cấu hình.
 import { W_NGUON, tuBangChung, kyVong } from './chan-tri.js'
 import { khoa, chuan } from './ngon-ngu.js'
+import { LEAD } from './ten-noi.js'
 // Tầng 4 chặn rác (chủ 24/12): điều "nhẹ" – chỉ một nguồn yếu (người lạ, "hình như…") hoặc đang mâu thuẫn – vẫn nhớ và trả lời
 // khi hỏi thẳng, nhưng CHƯA dùng làm tiền đề để suy ra điều khác (kế thừa, bắc cầu), để một câu sai không lan ra cả nghìn điều.
 export const nhe = (p) => !!p && ((p.w?.t ?? 9) < 2 || p.tt === 'mau_thuan')
@@ -90,6 +91,8 @@ export class Kho {
       if (co(k3) && (this.cua(k3) || []).some((p) => (p.qh === 'là' || p.qh === 'là một') && p.tt !== 'bi_bac_bo' && LOAI_NOI[mn[1]].test(String(this.S.get('kn:' + p.dt)?.ten || p.dt)))) return k3
     }
     for (const l of LOAI_THEM) { const k2 = bd(l + ' ' + goc); if (k2 !== k && co(k2) && !TU_GHEP.has(l + ' ' + goc)) return k2 }
+    // Tên chưa biết mà có đúng một nơi "<chữ dẫn đầu> tên" ("cái bè" → "huyện cái bè", chủ 25/12).
+    if (!co(goc)) { const ds = LEAD.map((l) => bd(l + ' ' + k)).filter(co); if (ds.length === 1) return ds[0] }
     return goc
   }
   biet(ten) { return this.S.has('kn:' + this.khoaCua(ten)) }

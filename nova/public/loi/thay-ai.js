@@ -2,7 +2,7 @@
 // Mỗi câu thầy dạy đã được HAI AI đồng ý (AI soạn + AI chấm) → ghi là hai nguồn độc lập 'thay:gpt' và 'thay:gemma'
 // (mỗi nguồn bằng chứng 2 → c = 0,8, hai nguồn → "đã xác minh").
 // Chế độ "Đang huấn luyện" (mặc định bật): thầy nói khác điều đã biết thì theo thầy. Tắt: theo điều chủ dạy.
-import { xungLoai, suaTenNoi, ghiTenNoi } from './loc-rac.js'
+import { xungLoai, suaTenNoi, ghiTenNoi, tachNghia, theoNghia } from './loc-rac.js'
 import { phanTich, khoa } from './ngon-ngu.js'
 import { boDau } from './doan-y.js'
 import { hocCau } from './hoc.js'
@@ -46,7 +46,9 @@ export function hocBai(kho, bai, huanLuyen = kho.cauHinh('huan_luyen', true)) {
     // Tên nơi thiếu chữ dẫn đầu (ten-noi.js): lượt 1 tìm "X là quận / dãy núi…" để ghi dấu, lượt 2 viết lại mọi câu của bài.
     for (const [c] of ds) { const s = suaTenNoi(kho, c, true); if (s) ghiTenNoi(kho, s.ct, s.ten) }
     for (const d of ds) { const s = suaTenNoi(kho, d[0], true); if (s) { d[0] = s.cau; kq.ten_noi = (kq.ten_noi || 0) + 1 } }
-    for (const [cau] of ds) {
+    // Từ nhiều nghĩa: câu xung loại tách nghĩa ("Sáo là nhạc cụ" → "Cây sáo là nhạc cụ"; Áo quốc gia → nước Áo), câu khác đi theo nghĩa hợp vị ngữ.
+    for (let [cau] of ds) {
+      { const t = tachNghia(kho, cau) || theoNghia(kho, cau); if (t) { cau = t; kq.nghia = (kq.nghia || 0) + 1 } }
       const pt = phanTich(cau, (t) => kho.biet(t))
       if (pt.kieu !== 'day' && pt.kieu !== 'ten_khac') { kq.khong_hieu++; continue }
       if (pt.kieu === 'ten_khac') { const r = hocCau(kho, pt, { ...NG[0], cau }); r.ket === 'da_biet' ? kq.da_biet++ : kq.moi++; continue }

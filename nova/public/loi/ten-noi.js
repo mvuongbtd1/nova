@@ -7,8 +7,9 @@
 export const DAN = [['dãy núi', 'núi'], ['ngọn núi', 'núi'], ['núi', 'núi'], ['con sông', 'sông'], ['dòng sông', 'sông'], ['sông', 'sông'], ['hồ', 'hồ'],
   ['quần đảo', 'quần đảo'], ['hòn đảo', 'đảo'], ['đảo', 'đảo'], ['vịnh', 'vịnh'], ['quận', 'quận'], ['huyện', 'huyện'], ['tỉnh', 'tỉnh'],
   ['thành phố', 'thành phố'], ['thị xã', 'thị xã'], ['thị trấn', 'thị trấn'], ['xã', 'xã'], ['phường', 'phường'], ['chợ', 'chợ'], ['ngôi chùa', 'chùa'],
-  ['chùa', 'chùa'], ['ngôi đền', 'đền'], ['đền', 'đền'], ['bãi biển', 'bãi biển'], ['đèo', 'đèo'], ['thác', 'thác'], ['thác nước', 'thác'], ['làng', 'làng'], ['cửa biển', 'cửa biển']]
-const LEAD = [...new Set(DAN.map((d) => d[1]))].sort((a, b) => b.length - a.length)
+  ['chùa', 'chùa'], ['ngôi đền', 'đền'], ['đền', 'đền'], ['bãi biển', 'bãi biển'], ['đèo', 'đèo'], ['thác', 'thác'], ['thác nước', 'thác'], ['làng', 'làng'], ['cửa biển', 'cửa biển'],
+  ['quốc gia', 'nước'], ['đất nước', 'nước'], ['vương quốc', 'nước']]
+export const LEAD = [...new Set(DAN.map((d) => d[1]))].sort((a, b) => b.length - a.length)
 export const DAN_RE = new RegExp('^(?:' + LEAD.join('|') + ') \\S', 'i')
 // Tên bắt đầu bằng từ chỉ loại của vật ("Con Voi", "Cái Răng", "Cái Bè", "Con Cuông") mà lại là nơi → chắc chắn thiếu chữ dẫn đầu.
 const LOAI = /^(?:con|cái|cây|quả|trái|chiếc|bông|tờ|cuốn|quyển|tấm|bức) \S/i
@@ -17,7 +18,7 @@ const nho = (s) => String(s || '').toLowerCase().replace(/\s+/g, ' ').trim()
 // "dãy núi" / "một quận" / "quận của Cần Thơ" / "huyện ở Nghệ An" → chữ dẫn đầu; không phải loại nơi → null. So KHỚP CẢ CỤM ("động vật", "cầu thủ" không phải nơi).
 export function danCua(dt) {
   const d = nho(dt).replace(/^(?:một|là) /, '').replace(/ (?:của|ở|thuộc|tại|nằm ở|lớn nhất|nổi tiếng|cao nhất|dài nhất)(?: .*)?$/, '')
-  const x = DAN.find((p) => p[0] === d)
+  const x = DAN.find((p) => p[0] === d) || DAN.find((p) => p[0].includes(' ') && d.startsWith(p[0] + ' '))
   return x ? x[1] : null
 }
 // ct = tên trong câu, dt = vị ngữ của câu "là". trung(ct) = tên đó đã chỉ thứ khác (NOVA truyền vào; bộ lọc thầy để trống).

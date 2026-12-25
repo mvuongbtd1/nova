@@ -29,7 +29,7 @@ import { khongDau, themDauVoi, themDauTen, soKho, chuanKho, suaChuHoi, bienTheKh
 import { giaiLoiVan } from './toan-loi-van.js'
 import { chuanHoiXN, chuanCauDay } from './tu-chuc-nang.js'
 import { danCua, themDan } from './ten-noi.js'
-import { suaTenNoi, ghiTenNoi } from './loc-rac.js'
+import { suaTenNoi, ghiTenNoi, tachNghia, theoNghia } from './loc-rac.js'
 import { troChuyen } from './tro-chuyen.js'
 import { timKhoangTrong, capNhatThacMac, thacMacDangHien, traLoiThacMac, ketHop, thuNghiem, loaiSuy, loaiSuyQuanHe, chuyenPhuongPhap, GIOI_HAN, donKhoYTuong } from './to-mo.js'
 
@@ -990,6 +990,12 @@ export const BAI = [
     ok(moiC.join('|') === 'Quận Cái Răng là quận.|Quận Cái Răng ở Cần Thơ.|Núi Con Voi là dãy núi.|Núi Con Voi ở Lào Cai.|Hà Nội là thành phố.', 'viết lại: ' + moiC.join('|'))
     ok(k.khoaCua('con voi') === k.khoaCua('voi') && k.khoaCua('Con Voi') === k.khoaCua('voi'), '"con voi" (hoa hay thường) luôn là con vật')
     ok(suaTenNoi(k, 'Con voi ở rừng.', false) === null, 'chủ nói "con voi ở rừng" không đổi')
+    // Từ nhiều nghĩa: sáo (chim) / cây sáo (nhạc cụ); Áo (quốc gia) có trước → dời sang nước Áo, "áo" cho cái áo.
+    const k2 = moi(); day(k2, 'Sáo là chim.'); day(k2, 'Áo là quốc gia.'); day(k2, 'Thủ đô của Áo là Viên.')
+    ok(tachNghia(k2, 'Sáo là nhạc cụ.') === 'Cây sáo là nhạc cụ.', 'tách nghĩa sáo')
+    ok(theoNghia(k2, 'Sáo dùng để thổi.') === 'Cây sáo dùng để thổi.', 'câu sau đi theo nghĩa đồ vật')
+    ok(tachNghia(k2, 'Áo là quần áo.') === null && k2.cua(k2.khoaCua('nước Áo')).length >= 2 && !k2.cua(k2.khoaCua('áo')).length, 'Áo quốc gia dời sang nước Áo')
+    ok(k2.khoaCua('cái bè') !== k2.khoaCua('huyện Cái Bè'), 'tên lạ giữ nguyên'); day(k2, 'Huyện Cái Bè là huyện.'); ok(k2.khoaCua('cái bè') === k2.khoaCua('huyện Cái Bè'), 'cái bè → huyện Cái Bè')
     return moiC.join(' / ')
   } },
   { gd: 'thêm', so: 31, ten: 'Từ chức năng: có phải / à / hả, phủ định, hình như, mọi / không phải … nào cũng, ở … có, của', chay() {
