@@ -535,6 +535,12 @@ export function hoi(D, pt, nsTuy) {
   }
   if (pt.kieu === 'vi_sao') {
     const t = kk(pt.ve)
+    // Lý do đã được dạy (chủ 28/12): "Sư tử gầm to vì muốn báo lãnh thổ" (lưu: muốn báo lãnh thổ gây ra sư tử gầm to),
+    // "Mèo ngủ ban ngày để đi săn ban đêm" (lưu: mèo có "ngủ ban ngày để …"). So theo vai, bỏ chữ đệm ("vào", "hay", "lại").
+    if (pt.vai) {
+      const ly = timLyDo(D, pt, K, T)
+      if (ly) return { chu: ly.chu, tt: tv(ly.p).c >= 0.9 ? 'da_xac_minh' : 'chua_chac', ly_do: (ly.ds || [ly.p]).map((p) => `• ${cauCua(p, T)}: ${nguonChu(p)}`) }
+    }
     const r = chungDem(D, t, ns)
     if (r && r.luat !== 'mau_thuan' && kyVong(r) >= 0.6 && r.luat !== 'tra_truc_tiep') {
       const gt = giaiThich(D, t, r)
@@ -552,13 +558,53 @@ export function hoi(D, pt, nsTuy) {
       }
       return { chu: `${hoa(cauCua(t, T))}: ${r && r.luat === 'tra_truc_tiep' ? 'mình biết điều này (' + nguonChu(r.mdGoc[0]) + ')' : 'mình chưa chắc điều này'}. Các giải thích có thể (giả thuyết):`, tt: 'gia_thuyet', ly_do: dong }
     }
-    if (r && r.luat === 'tra_truc_tiep') return { chu: `Mình biết vì ${nguonChu(r.mdGoc[0])}; chưa có lý do sâu hơn.`, tt: r.tt, ly_do: giaiThich(D, t, r) }
+    // Hiểu câu theo vai mà chưa có lý do (chủ 28/12): nói rõ đã hiểu gì, không nói trống "chưa biết vì sao".
+    const vai = pt.vai ? [`Mình hiểu theo vai: “vì sao” = hỏi lý do · ${pt.vai.vat} = vật · ${pt.vai.viec} = việc làm${pt.vai.cach ? ` · ${pt.vai.cach} = cách` : ''}${pt.vai.hc ? ` · ${pt.vai.hc} = hoàn cảnh` : ''}${pt.dem && pt.dem.length ? ` · ${[...new Set(pt.dem)].map((x) => '“' + x + '”').join(', ')} = chữ đệm, bỏ qua` : ''}.`] : []
+    const viec = `${T(t.ct)} ${t.qh === 'có' && pt.ve.xp ? T(t.dt) : t.qh + ' ' + T(t.dt)}${pt.hc ? ' ' + pt.hc : ''}`
+    if (r && r.luat === 'tra_truc_tiep') return pt.vai ? { chu: `Mình biết ${T(t.ct)} ${pt.ve.xp ? T(t.dt) : t.qh + ' ' + T(t.dt)} (${nguonChu(r.mdGoc[0])}), nhưng chưa có dữ liệu vì sao ${viec}.`, tt: 'chua_biet', chua_biet: true, ly_do: [...vai, ...giaiThich(D, t, r)] }
+      : { chu: `Mình biết vì ${nguonChu(r.mdGoc[0])}; chưa có lý do sâu hơn.`, tt: r.tt, ly_do: giaiThich(D, t, r) }
+    // Biết việc chính mà chưa biết phần "cách": "sư tử gầm" đã biết, hỏi "vì sao sư tử gầm to".
+    if (pt.vai && pt.vai.cach && pt.ve.xp) {
+      const t2 = kk({ ...pt.ve, dt: pt.vai.viec }), r2 = t2.dt ? chungDem(D, t2, ns) : null
+      if (r2 && r2.luat === 'tra_truc_tiep') return { chu: `Mình biết ${T(t2.ct)} ${pt.vai.viec} (${nguonChu(r2.mdGoc[0])}), nhưng chưa có dữ liệu vì sao ${viec}.`, tt: 'chua_biet', chua_biet: true, ly_do: vai }
+    }
+    if (pt.vai) return { chu: `Mình hiểu bạn hỏi lý do ${viec}, nhưng mình chưa có dữ liệu về lý do này.`, tt: 'chua_biet', chua_biet: true, ly_do: vai }
     return { chu: `Mình chưa biết vì sao.`, tt: 'chua_biet', chua_biet: true, ly_do: [] }
   }
   if (pt.kieu === 'phan_thuc') return phanThuc(D, kk(pt.ve), ns)
   return { chu: 'Mình chưa hiểu câu hỏi này.', tt: 'chua_hieu', ly_do: [] }
 }
 
+const DEM_LY = new Set(['vào', 'hay', 'lại', 'thường', 'luôn', 'cũng', 'vẫn', 'được', 'hay là', 'con', 'cái', 'những', 'các'])
+const gonLy = (x) => String(x).toLowerCase().replace(/[.!?,]/g, ' ').split(/\s+/).filter((w) => w && !DEM_LY.has(w)).join(' ')
+function timLyDo(D, pt, K, T) {
+  const ct = pt.ve.ct, dt = pt.ve.xp ? String(pt.ve.dt) : `${pt.ve.qh} ${pt.ve.dt}`
+  const viec = [gonLy(`${dt} ${pt.hc || ''}`), gonLy(dt)]
+  const ten = [gonLy(ct), gonLy(T(K(ct)))]
+  const cauV = new Set(); for (const a of ten) for (const b of viec) cauV.add(`${a} ${b}`.trim())
+  // 1. "Y gây ra X": X là cả câu "sư tử gầm to".
+  const vi = [], da = new Set()
+  for (const c of cauV) {
+    const k = D.khoaCua ? D.khoaCua(c) : null
+    for (const p of k ? D.toi(k) : []) if (p.qh === 'gây ra' && dung(p) && !da.has(p.ct)) { da.add(p.ct); vi.push({ p, c }) }
+  }
+  if (vi.length) return { p: vi[0].p, ds: vi.slice(0, 3).map((x) => x.p), chu: `${hoa(vi[0].c)} vì ${vi.slice(0, 3).map((x) => T(x.p.ct).toLowerCase()).join(', cũng có thể vì ')}.` }
+  // 2. "X V … để Y": so cả câu theo chữ (không phụ thuộc chỗ tách tên / việc, "Gà mái cục tác sau khi đẻ trứng để …").
+  const full = [...cauV].sort((a, b) => b.length - a.length)
+  const w = full[0].split(' '), da2 = new Set()
+  for (let n = 1; n <= Math.min(4, w.length); n++) {
+    const k = D.khoaCua ? D.khoaCua(w.slice(0, n).join(' ')) : null
+    if (!k || da2.has(k)) continue
+    da2.add(k)
+    for (const p of D.cua(k)) {
+      if (!dung(p)) continue
+      const cau = `${T(p.ct)} ${p.qh === 'có' ? '' : p.qh + ' '}${T(p.dt)}`.replace(/\s+/g, ' ')
+      const g = gonLy(cau)
+      for (const c of full) if (g.startsWith(c + ' ') && /^(?:để|nhằm|vì|bởi vì|do) /.test(g.slice(c.length + 1))) return { p, chu: `${hoa(cau.trim())}.` }
+    }
+  }
+  return null
+}
 // Chuyển phương pháp: chưa ai dạy "cách V X" thì mượn của loại gần nhất (chưa chắc) hoặc của vật giống X (giả thuyết).
 export function timPhuongPhap(D, x, qh, ns) {
   for (const a of toTien(D, x, ns)) {

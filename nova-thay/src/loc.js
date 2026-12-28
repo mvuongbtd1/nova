@@ -11,9 +11,10 @@ export function sua(c) {
 }
 function veHop(v) {
   if (!v || !v.ct || !v.dt) return false
-  if (DO_DAI(v.ct) > 4 || DO_DAI(v.dt) > 5) return false
+  // Câu lý do "X V … để Y" (trả lời "vì sao", chủ 28/12) được dài hơn.
+  if (DO_DAI(v.ct) > (v.qh === 'gây ra' ? 7 : 4) || DO_DAI(v.dt) > (/\s(?:để|nhằm)\s/.test(' ' + v.dt + ' ') ? 9 : 5)) return false
   // Chủ ngữ là chính động từ một chữ ("Chạy là di chuyển nhanh", "Ăn trái với nhịn") thì được; "Cá sống", "Chim bay" thì không.
-  if (DO_DAI(v.ct) > 1 && DONG_TU_CT.test(v.ct)) return false
+  if (v.qh !== 'gây ra' && DO_DAI(v.ct) > 1 && DONG_TU_CT.test(v.ct)) return false
   // "Bò sát bò.": tính chất chỉ là chữ lặp trong tên.
   if (v.xp && v.ct.toLowerCase().split(' ').includes(v.dt.toLowerCase())) return false
   if (/[,;:"“”()]/.test(v.ct + v.dt) && !v.qh.startsWith('cách ')) return false
@@ -37,6 +38,13 @@ export function traLoiCho(hoi, cau) {
   const q = phanTich(hoi, () => false), a = phanTich(cau, () => false)
   if (a.kieu !== 'day' || a.dk) return false
   const v = a.ve, K = (x) => khoa(x || '')
+  // "Vì sao X V?": đáp "Y gây ra X V" (viết "X V vì Y") hoặc "X V … để Y".
+  if (q.kieu === 'vi_sao' && q.ve) {
+    const g = (x) => K(x).split(' ').filter((w) => w && !['vào', 'hay', 'lại', 'thường', 'được', 'con', 'cái'].includes(w)).join(' ')
+    const viec = g(`${q.ve.ct} ${q.ve.xp ? q.ve.dt : q.ve.qh + ' ' + q.ve.dt}`)
+    if (v.qh === 'gây ra') return !!viec && (g(v.dt).startsWith(viec) || viec.startsWith(g(v.dt)))
+    return K(v.ct) === K(q.ve.ct) && /\s(?:để|nhằm)\s/.test(' ' + v.dt + ' ') && g(`${v.ct} ${v.dt}`).startsWith(viec)
+  }
   const ct = q.ve ? q.ve.ct : q.ct
   if (!ct || K(v.ct) !== K(ct)) return false
   if (q.kieu === 'co_khong') return K(v.dt) === K(q.ve.dt) || (q.ve.qh === 'là' && v.qh.startsWith('là'))

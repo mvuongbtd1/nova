@@ -6,6 +6,7 @@ import { readFileSync } from 'fs'
 const P = new URL('../public', import.meta.url).pathname
 globalThis.fetch = async (u) => {
   u = String(u)
+  if (u.startsWith('file://')) { try { return new Response(readFileSync(new URL(u)), { status: 200 }) } catch (e) { return new Response('', { status: 404 }) } } // từ điển (tu-dien.json)
   if (u.startsWith('/')) { try { return new Response(readFileSync(P + u.split('?')[0]), { status: 200 }) } catch (e) { return new Response('', { status: 404 }) } }
   return new Response('{}', { status: 200, headers: { 'content-type': 'application/json' } })
 }

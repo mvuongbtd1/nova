@@ -1,6 +1,6 @@
 import { rutGon } from './rut-gon.js'
 import { MANH, YEU, TRUOC_DT, DAU_DANH } from './dong-tu.js'
-const BO_TRANG = new Set(['thường', 'hay', 'luôn', 'đã', 'đang', 'vẫn', 'cũng', 'đều', 'từng'])
+const BO_TRANG = new Set(['thường', 'hay', 'luôn', 'đã', 'đang', 'vẫn', 'cũng', 'đều', 'từng', 'lại'])
 // NOVA – tiếng Việt có kiểm soát. Chỉ nhận các mẫu câu đã định; ngoài mẫu thì báo chưa hiểu, không đoán.
 // Mẫu câu là dữ liệu (MAU_DAY, MAU_HOI) để giai đoạn 5 sửa được.
 
@@ -67,6 +67,36 @@ const bo = (s) => boCuoi(s).replace(/^(một|cái|con(?! vật$)) (?=\S)/i, (m) 
 
 // Một vế câu khẳng định → bộ ba { ct, qh, dt, phu } (tên hiển thị, chưa đổi thành khóa).
 // biet(ten) cho biết tên đã là khái niệm trong kho chưa (để tách "X P" đúng chỗ).
+// Đọc câu "vì sao" theo vai từng chữ (chủ 28/12: "vì sao = hỏi, sư tử = hiểu, gầm = hiểu, to = hiểu"):
+// từ hỏi lý do (vì sao / tại sao / sao / do đâu mà…) + VẬT + VIỆC + CÁCH + HOÀN CẢNH (khi… / vào buổi sáng…);
+// chữ đệm "lại" bỏ qua ("Vì sao sư tử lại gầm to?" = "Vì sao sư tử gầm to?"). Trả về { ve, hc, vai, dem } hoặc null.
+const VI_SAO_RE = /^(?:vì sao|tại sao|tại làm sao|tại vì sao|vì đâu|do đâu|vì lý do gì|lý do gì|vì cái gì|sao)(?:\s+(?:mà|lại))?\s+(.+)$/i
+const HC_RE = /^(.+?)\s+((?:(?:mỗi|vào|trong|những|các|sau|trước)\s+)?(?:khi|lúc|buổi|ban|mùa|đêm|hằng ngày|mỗi ngày|mỗi sáng|mỗi tối|ngày (?:mưa|nắng|lạnh|nóng|đêm))(?:\s.*)?)$/i
+export function docViSao(s, biet = () => false) {
+  const m = String(s).trim().replace(/\?+\s*$/, '').match(VI_SAO_RE)
+  if (!m) return null
+  // "Sao Hỏa…", "sao không…", "sao vậy": không phải hỏi lý do của một việc.
+  if (/^sao\s/i.test(s) && (/^\p{Lu}/u.test(m[1]) || /^(?:vậy|thế|rồi|không|hông|ko|nữa|chứ|đâu|kìa|ạ)(?:\s|$)/i.test(m[1]) || /\s(?:gì|nào|đâu|ai|mấy)$/i.test(m[1]))) return null
+  let loi = m[1].trim(), hc = ''
+  const h = loi.match(HC_RE)
+  if (h && h[1].split(' ').length >= 2) { loi = h[1]; hc = h[2] }
+  const dem = []
+  loi = loi.replace(/(^|\s)(?<!(?:quay|trở|ở|đi|về|lùi|chạy|lặp|nhắc|lấy|dừng|đứng|ngồi|nằm)\s)lại(?=\s)/gi, (x, a) => { dem.push('lại'); return a }).replace(/\s+/g, ' ').trim()
+  const v = ve(loi, biet)
+  if (!v) return { ve: null }
+  if (v.xp && /\s+được$/i.test(v.dt)) { v.dt = v.dt.replace(/\s+được$/i, ''); dem.push('được') } // "chim bay được" = "chim bay"
+  for (const x of loi.split(' ')) if (TRUOC_DT.has(x.toLowerCase()) && !String(v.ct).split(' ').includes(x) && !String(v.dt).split(' ').includes(x)) dem.push(x)
+  // Vai: vật = chủ thể; việc = động từ đầu của vị ngữ; cách = phần còn lại của vị ngữ.
+  const vai = { hoi: 'lý do', vat: v.ct }
+  if (v.qh === 'có' && v.xp) {
+    const w = String(v.dt).split(' ')
+    let i = 0; while (i < w.length - 1 && TRUOC_DT.has(w[i].toLowerCase())) i++
+    const k = laDongTu(w, i)
+    if (k) { vai.viec = w.slice(i, i + k).join(' '); if (w.length > i + k) vai.cach = w.slice(i + k).join(' ') } else vai.viec = w.slice(i).join(' ')
+  } else vai.viec = `${v.qh} ${v.dt}`
+  if (hc) vai.hc = hc
+  return { ve: v, hc, vai, dem }
+}
 function ve(s, biet = () => false) {
   s = boCuoi(s)
   let m
@@ -223,7 +253,7 @@ function phanTich0(cau, biet) {
     if (v) return { kieu: 'co_khong', ve: v, xac_nhan: true, cau: goc }
   }
   if (hoi) {
-    if ((m = s.match(/^vì sao (.+)$/i))) { const v = ve(m[1], biet); return v ? { kieu: 'vi_sao', ve: v, cau: goc } : { kieu: 'chua_hieu', cau: goc } }
+    { const p = docViSao(s, biet); if (p) return p.ve ? { ...p, kieu: 'vi_sao', cau: goc } : { kieu: 'chua_hieu', cau: goc } }
     if ((m = s.match(/^nếu (.+?) thì sao$/i))) { const v = ve(m[1], biet); return v ? { kieu: 'phan_thuc', ve: v, cau: goc } : { kieu: 'chua_hieu', cau: goc } }
     if ((m = s.match(/^(.+?) có (mấy|bao nhiêu|bao nhiu) (\S+(?: \S+){0,2})$/i))) return { kieu: 'dem', ct: m[1], dv: m[3].toLowerCase(), cau: goc }
     if ((m = s.match(/^(.+?) có (nhiều|ít) (.+?) hơn (.+?)(?: không| hông| ko| chứ)?$/i)) ) return { kieu: 'so_dem', a: m[1], b: m[4], dv: m[3].toLowerCase(), it: m[2].toLowerCase() === 'ít', cau: goc }

@@ -453,6 +453,7 @@ async function thuTaiNR(cau) {
   const sau = await hieuCau(c, false)
   return { ...sau, chu: `(Tai nơ-ron nghe là: “${c}”)\n` + sau.chu, tn: { goc: cau, cau: c } }
 }
+const HIEU_VAI_RE = /^(?:\([^\n]*\n)?Mình (?:hiểu bạn hỏi |biết .+, nhưng chưa có dữ liệu vì sao )/
 const NHO_RE = /^(?:(?:bạn|nova|cậu|em)\s+(?:ơi\s*,?\s*)?)?(?:hãy|mời bạn|cho (?:mình|tôi|tớ|em|tui) (?:biết|nghe|hỏi)|kể|nói (?:cho|về|thử|sơ)|giới thiệu|mô tả|miêu tả|tả|liệt kê|giải thích|bạn (?:có thể |nói |kể |mô tả )?(?:kể|nói|mô tả|miêu tả|thử))/i
 async function taiTraLoi(cau) {
   if (!batTNR() || !tai || kho.lay('ts:' + boDau(cau))) return null
@@ -1256,7 +1257,8 @@ export const API = {
     let ra
     try { ra = await API.gui0(cau) } finally { imLang = false }
     // Đã hiểu câu (có "(Hiểu là …)") mà chỉ chưa biết đáp thì không so chữ đoán câu khác (chủ 23/12: "con meo co duoi khong").
-    const hong = !ra.doan && !(/^\(Hiểu là/.test(String(ra.chu || '')) && ra.tt === 'chua_biet') && (ra.tt === 'chua_biet' || /^(?:\(Hiểu là[^\n]*\n)?(?:Mình chưa hiểu|Mình chưa biết|Bạn gõ có dấu)/.test(String(ra.chu || '')))
+    // Hiểu câu theo vai mà chỉ chưa có dữ liệu ('Mình hiểu bạn hỏi lý do ...') cũng là đã hiểu (chủ 28/12).
+    const hong = !ra.doan && !HIEU_VAI_RE.test(String(ra.chu || '')) && !(/^\(Hiểu là/.test(String(ra.chu || '')) && ra.tt === 'chua_biet') && (ra.tt === 'chua_biet' || /^(?:\(Hiểu là[^\n]*\n)?(?:Mình chưa hiểu|Mình chưa biết|Bạn gõ có dấu)/.test(String(ra.chu || '')))
     // Đã "hiểu là" một câu khác (sửa chữ) mà chưa biết đáp: cách mới thử thêm, tìm ra cách hiểu trả lời được thì hỏi lại.
     if (!hong && ra.tt === 'chua_biet' && /^\(Hiểu là/.test(String(ra.chu || '')) && !ra.doan) { const t = await taiTraLoi(cau); if (t) return t; const m = await hieuMoi(cau, false); if (m) return m }
     if (!hong) return ra

@@ -57,6 +57,7 @@ export const HE_SOAN = `Bạn là thầy giáo dạy NOVA, một trí tuệ ch�
 - Nếu A thì B. (A, B là câu ngắn theo các mẫu trên: "Nếu trời mưa thì đường ướt.")
 - A gây ra B. · X giống Y. · X trái với Y. · X lớn hơn Y. · X nhỏ hơn Y. · X dùng để Y.
 - Năm N, X P. ("Năm 1945, Việt Nam độc lập.")
+- Lý do (để trả lời câu "vì sao / tại sao"): "X V vì Y." hoặc "X V để Y." ("Sư tử gầm to để báo lãnh thổ.", "Gà trống gáy buổi sáng vì nhạy với ánh sáng.", "Gấu ngủ đông vì mùa đông thiếu thức ăn."). Phần trước "vì / để" viết GIỐNG câu hỏi (bỏ "vì sao", "lại").
 - X P. với P là MỘT từ chỉ việc làm hoặc tính chất ("Chim bay.", "Băng lạnh.")
 - X còn gọi là Y. (tên khác của cùng một vật)
 Luật: X, Y là danh từ ngắn 1–4 từ, viết ĐỦ chữ (viết "bò sát", không viết "bò"; "giáp xác", không viết "giáp"). Một vật luôn dùng đúng một tên. Không dấu phẩy trong tên. Tên nước ngoài viết theo kiểu sách giáo khoa Việt Nam (Tô-ky-ô, Pa-ri, Luân Đôn, Bắc Kinh, Oa-sinh-tơn).

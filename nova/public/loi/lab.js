@@ -985,6 +985,21 @@ export const BAI = [
     ok(kn.khoaCua('nước Pháp') === kn.khoaCua('Pháp') && kn.khoaCua('nước cam') !== kn.khoaCua('cam') && kn.khoaCua('sông Hồng') !== kn.khoaCua('hồng'), '“nước Pháp” = Pháp; “nước cam”, “sông Hồng” giữ nguyên')
     return Object.keys(mong).length + ' câu đọc đúng cấu trúc; câu ghép học đủ vế'
   } },
+  { gd: 'thêm', so: 38, ten: 'Câu "vì sao" theo vai từng chữ: bỏ chữ đệm "lại", tách hoàn cảnh, hiểu mà chưa biết thì nói rõ, trả lời bằng lý do đã dạy (vì / để)', chay() {
+    const k = moi(); daySo(k, ['Sư tử là thú.', 'Sư tử gầm.', 'Chó là thú.', 'Gấu ngủ đông vì mùa đông thiếu thức ăn.', 'Mèo ngủ ban ngày để đi săn ban đêm.'])
+    const h = (c) => hoiCau(k, c).chu
+    const p = phanTich('Vì sao sư tử lại gầm to?', (x) => k.biet(x))
+    ok(p.kieu === 'vi_sao' && p.vai.vat === 'sư tử' && p.vai.viec === 'gầm' && p.vai.cach === 'to' && p.dem.includes('lại'), JSON.stringify(p))
+    const p2 = phanTich('Vì sao chó hay sủa khi có người lạ?', (x) => k.biet(x))
+    ok(p2.kieu === 'vi_sao' && p2.hc === 'khi có người lạ' && p2.vai.viec === 'sủa', JSON.stringify(p2))
+    ok(phanTich('Tại sao sư tử lại gầm to?', (x) => k.biet(x)).kieu === 'vi_sao' && phanTich('Sao con chó sủa?', (x) => k.biet(x)).kieu === 'vi_sao', 'tại sao / sao')
+    ok(phanTich('Sao Hỏa là gì?', (x) => k.biet(x)).kieu !== 'vi_sao', '“Sao Hỏa” không phải hỏi lý do')
+    ok(/^Mình biết sư tử gầm .*nhưng chưa có dữ liệu vì sao sư tử gầm to/.test(h('Vì sao sư tử lại gầm to?')), h('Vì sao sư tử lại gầm to?'))
+    ok(/^Mình hiểu bạn hỏi lý do chó sủa khi có người lạ/.test(h('Vì sao chó hay sủa khi có người lạ?')), h('Vì sao chó hay sủa khi có người lạ?'))
+    ok(h('Tại sao con gấu lại ngủ đông?') === 'Gấu ngủ đông vì mùa đông thiếu thức ăn.', h('Tại sao con gấu lại ngủ đông?'))
+    ok(h('Vì sao mèo hay ngủ vào ban ngày?') === 'Mèo ngủ ban ngày để đi săn ban đêm.', h('Vì sao mèo hay ngủ vào ban ngày?'))
+    return 'phân vai đúng, nói rõ đã hiểu gì, trả lời bằng lý do đã dạy'
+  } },
   { gd: 'thêm', so: 37, ten: 'Hiểu câu theo vai, học từ dữ liệu: ý mới (ăn gì, kể về, dùng để, liệt kê, khác nhau…), chữ phụ, đuôi hoàn cảnh, viết tắt', chay() {
     const k = moi(); daySo(k, ['Mèo là thú.', 'Chó là thú.', 'Gà trống là gà.', 'Gà là chim.', 'Mèo ăn chuột.', 'Cái kéo dùng để cắt.', 'Điện thoại dùng để gọi.', 'Cây cần nước.', 'Chó Phú Quốc là chó.', 'Hổ là thú.', 'Sư tử là thú.', 'Ếch là lưỡng cư.', 'Bò sát là động vật.'])
     const t = new TaiNoRon(); t.chuanBi(k); t.hocHet()
