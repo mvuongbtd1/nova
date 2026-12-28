@@ -453,6 +453,18 @@ async function thuTaiNR(cau) {
   const sau = await hieuCau(c, false)
   return { ...sau, chu: `(Tai nơ-ron nghe là: “${c}”)\n` + sau.chu, tn: { goc: cau, cau: c } }
 }
+const NHO_RE = /^(?:(?:bạn|nova|cậu|em)\s+(?:ơi\s*,?\s*)?)?(?:hãy|mời bạn|cho (?:mình|tôi|tớ|em|tui) (?:biết|nghe|hỏi)|kể|nói (?:cho|về|thử|sơ)|giới thiệu|mô tả|miêu tả|tả|liệt kê|giải thích|bạn (?:có thể |nói |kể |mô tả )?(?:kể|nói|mô tả|miêu tả|thử))/i
+async function taiTraLoi(cau) {
+  if (!batTNR() || !tai || kho.lay('ts:' + boDau(cau))) return null
+  const r = tai.nghe(cau, (t) => kho.biet(t), 0.7, (t) => (kho.biet(t) ? kho.cua(kho.khoaCua(t)).length + 1 : 0))
+  const c = r && taiHopLe(cau, r.cau)
+  if (!c || boDau(c) === boDau(cau)) return null
+  imLang = true
+  let sau; try { sau = await API.gui0(c) } catch (e) { return null } finally { imLang = false }
+  const chu = String(sau?.chu || '')
+  if (!sau || sau.doan || /^(?:\(Hiểu là[^\n]*\n)?(?:Mình chưa hiểu|Bạn gõ có dấu|Ý bạn là|Mình chưa biết vật)/.test(chu)) return null
+  return { ...sau, chu: `(Tai nơ-ron nghe là: “${c}”)\n` + chu.replace(/^\(Hiểu là[^\n]*\n/, ''), tn: { goc: cau, cau: c } }
+}
 // Học từng lát ≤ 25 ms, nghỉ 15 ms giữa các lát (bộ não vẫn trả lời được trong lúc học); xong thì lưu trọng số.
 let dangHocTai = false
 async function hocTai() {
@@ -493,8 +505,9 @@ async function hieuCau(cau, choDoan = true) {
     // Khung hỏi chung: "Cây trắc dùng để làm gì?", "Con gì ăn chuột?" (chủ 21/12).
     const kh = pt.kieu === 'chua_hieu' ? (hoiKhung(kho, rg.hoi ? rg.gon : cau) || hoiKhung(kho, cau)) : null
     if (kh && !kh.chua_biet) return { chu: kh.chu, tt: kh.tt, ly_do: kh.ly_do, ds: kh.ds }
-    if (choDoan && pt.kieu === 'chua_hieu') { const k = await thuKhuon(cau); if (k) return k }
+    // Tai nơ-ron trước khuôn đoán (khuôn đoán hay hỏi lại "Ý bạn là…"; tai chỉ trả lời khi nghe chắc và bộ não trả lời được).
     if (choDoan && pt.kieu === 'chua_hieu') { const k = await thuTaiNR(cau); if (k) return k }
+    if (choDoan && pt.kieu === 'chua_hieu') { const k = await thuKhuon(cau); if (k) return k }
     if (choDoan && pt.kieu === 'chua_hieu') { const k = await thuTai(cau); if (k) return k }
     const d = choDoan && pt.kieu !== 'rong' && !pt.viec ? await thuDoan(cau) : null
     if (d && d.gt) return dapTheoY(kho, d.gt)
@@ -964,6 +977,7 @@ async function quenDieu(cau) {
 // ---------- tự học cách hiểu câu hỏi (hoc-hieu.js, chủ 23/12) – chạy SAU mọi cách hiểu cũ ----------
 // Mức 1–2 (chủ 25/12): đoán có ghi rõ (doan-kt.js) và trò chuyện thoải mái (vui.js): kể chuyện, đố vui, hỏi lại.
 let doanCho = null, doCho = null, hoiCho = null, nghiCho = null
+const TG_RE = /^(?:vào\s+|về\s+)?((?:mùa (?:xuân|hạ|hè|thu|đông|mưa|khô)|ban (?:ngày|đêm)|buổi (?:sáng|trưa|chiều|tối)|ngày (?:mưa|nắng|lạnh|nóng)|trời (?:mưa|nắng|lạnh|nóng)|ban đêm|hôm nay|ngày xưa|ban sáng))\s*(?:,\s*|\s+thì\s+)(.+)$/i
 const LA_HOI_RE = /\?\s*$|(?:^|\s)(?:gì|nào|không|chưa|sao|đâu|mấy|bao nhiêu|ai|hả|à|chứ)\s*[?.!]*$/i
 const DUNG_RE = /^(?:đúng|đúng rồi|ừ|ừ đúng|ừm|phải|phải rồi|chuẩn|chuẩn rồi|đúng vậy|đúng thế|chính xác|ok|ừ đúng rồi)(?: (?:đó|nha|nhé|bạn|rồi))*[.!]*$/i
 const SAI_RE = /^(?:sai|sai rồi|không phải|không đúng|không|chưa đúng|nhầm rồi)(?: (?:đâu|rồi|bạn|nha))*[.!]*$/i
@@ -1170,6 +1184,8 @@ export const API = {
   async gui(cau) {
     { const q = await quenDieu(cau); if (q) return q }
     { const v = await vuiTruoc(cau); if (v) { luotTruoc = { cau, chu: v.chu, vat: v.vat || null }; return v } }
+    // Trạng ngữ thời gian đầu câu hỏi ("Mùa đông thì con gấu làm gì?"): vật được hỏi là con gấu, không phải mùa đông (chủ 28/12).
+    { const m = String(cau).trim().match(TG_RE); if (m && LA_HOI_RE.test(m[2])) { const sau = m[2][0].toUpperCase() + m[2].slice(1); const r = await API.gui(sau); return { ...r, chu: `(Hiểu là: “${sau}”; mình chưa biết riêng lúc ${m[1].toLowerCase()})\n` + String(r.chu || '').replace(/^\((?:Hiểu là|Tai nơ-ron nghe là)[^\n]*\n/, '') } } }
     let ra = await API.gui1(cau)
     // Vòng nghĩ (chủ 28/12): câu có / không, "con gì vừa … vừa …": nghĩ cả hai phía, tự soát, kết luận có lý do.
     nghiCho = null
@@ -1202,6 +1218,8 @@ export const API = {
     return ra
   },
   // Nút 💭 trong "Xem NOVA nghĩ": nghĩ đúng / sai → rút kinh nghiệm (vong-nghi.js).
+  // Quên mạch chuyện đang nói (bắt đầu chuyện mới; công cụ thi hiểu câu dùng giữa hai câu).
+  moiChuyen() { mach = null; luotTruoc = null; so = soMoi(); doanCho = doCho = hoiCho = nghiCho = null; return true },
   async hocNghi(luat, tot, cau) { if (laKhach(kho)) return 0; const so = hocNghi(kho, luat, tot); if (!tot && cau) { const da = ghiCauChuaBiet(kho, cau); if (da) guiThaySau() } nghiCho = null; await kho.choLuu(); return so },
   // Chủ bấm 👍 / 👎 dưới câu trả lời: mối nối giữa các vật trong câu mạnh lên / yếu đi (Hebb).
   async chamDap(cap, tot) {
@@ -1231,16 +1249,22 @@ export const API = {
     }
     // "con cọp" (không dấu hỏi) là tên một con vật, không phải câu dạy.
     if (/^con\s/i.test(tron) && tron.split(/\s+/).length <= 7) { const cv = conVat(kho, await taiTuDien(), tron); const t = cv && await hoiTen(cv.ten + '?', true); if (t) return t }
+    // Lời nhờ ("cho mình biết chút về ếch nhé", "hãy miêu tả…", "kể tên vài loại chó đi"): không phải câu dạy. Tai nghe ra câu hỏi
+    // và bộ não trả lời được thì trả lời luôn, không để gui0 ghi nhớ nhầm (chủ 28/12).
+    if (NHO_RE.test(String(cau).trim())) { const t = await taiTraLoi(cau); if (t) return t }
     imLang = true
     let ra
     try { ra = await API.gui0(cau) } finally { imLang = false }
     // Đã hiểu câu (có "(Hiểu là …)") mà chỉ chưa biết đáp thì không so chữ đoán câu khác (chủ 23/12: "con meo co duoi khong").
     const hong = !ra.doan && !(/^\(Hiểu là/.test(String(ra.chu || '')) && ra.tt === 'chua_biet') && (ra.tt === 'chua_biet' || /^(?:\(Hiểu là[^\n]*\n)?(?:Mình chưa hiểu|Mình chưa biết|Bạn gõ có dấu)/.test(String(ra.chu || '')))
     // Đã "hiểu là" một câu khác (sửa chữ) mà chưa biết đáp: cách mới thử thêm, tìm ra cách hiểu trả lời được thì hỏi lại.
-    if (!hong && ra.tt === 'chua_biet' && /^\(Hiểu là/.test(String(ra.chu || '')) && !ra.doan) { const m = await hieuMoi(cau, false); if (m) return m }
+    if (!hong && ra.tt === 'chua_biet' && /^\(Hiểu là/.test(String(ra.chu || '')) && !ra.doan) { const t = await taiTraLoi(cau); if (t) return t; const m = await hieuMoi(cau, false); if (m) return m }
     if (!hong) return ra
     // Cách mới (chắc): khuôn đã học khớp đúng.
     { const m = await hieuMoi(cau, true); if (m) return m }
+    // Tai nơ-ron (chủ 28/12 "học vai từ dữ liệu"): nghe ra câu theo mẫu đủ chắc (≥ 0.7, không thêm chữ mới) mà bộ não
+    // trả lời được thì dùng luôn, TRƯỚC khi so chữ / hỏi lại "Ý bạn là…". Nút ✓ / ✗ dưới câu trả lời vẫn dạy lại tai.
+    { const t = await taiTraLoi(cau); if (t) return t }
     let sk = soKho(kho, cau)
     // Chỉ sửa chữ gõ sai: mọi chữ bị đổi đều là chữ có nghĩa trong từ điển ("nơi" → "nồi", "ta" → "tạ") thì không phải gõ sai.
     if (sk && sk.cau !== cau) {

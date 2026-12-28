@@ -842,7 +842,7 @@ export const BAI = [
       ok(/chua/.test(hoiKhung(k6, 'Sấu có vị gì?')?.chu || '') && /chua/.test(hoiKhung(k6, 'Trái sấu có vị gì?')?.chu || ''), 'tên gõ khác tên kho: ' + hoiKhung(k6, 'Sấu có vị gì?')?.chu)
       const t6 = new TaiNoRon(); t6.chuanBi(k6); t6.hocHet()
       const biet6 = (x) => k6.biet(x), so6 = (x) => (k6.biet(x) ? k6.cua(k6.khoaCua(x)).length + 1 : 0)
-      const CAP6 = [['mít vị gì vậy', /mít có vị gì\?/i], ['thanh long có vỏ màu gì thế', /thanh long có vỏ màu gì\?/i], ['con gì mà có vây', /^con gì có vây\?/i], ['quả nào có vị chua vậy ta', /^quả gì có vị chua\?/i], ['cái chổi dùng để làm gì', /chổi dùng để gì\?/i]]
+      const CAP6 = [['mít vị gì vậy', /mít có vị gì\?/i], ['thanh long có vỏ màu gì thế', /thanh long có vỏ màu gì\?/i], ['con gì mà có vây', /^con gì có vây\?/i], ['quả nào có vị chua vậy ta', /^quả gì có vị chua\?/i], ['cái chổi dùng để làm gì', /chổi dùng để (?:làm )?gì\?/i]]
       let d6 = 0; const lai = []
       for (const [noi, re] of CAP6) { const r = t6.nghe(noi, biet6, 0.7, so6); if (r && re.test(r.cau) && taiHopLe(noi, r.cau)) d6++; else lai.push(noi + ' → ' + (r && r.cau)) }
       ok(d6 >= 4, `tai hỏi chung nghe đúng ${d6}/${CAP6.length}: ${lai.join('; ')}`)
@@ -984,6 +984,19 @@ export const BAI = [
     const kn = moi(); daySo(kn, ['Pháp là quốc gia.', 'Thủ đô của Pháp là Pa-ri.', 'Cam là quả.', 'Nước cam là đồ uống.', 'Hồng là hoa.'])
     ok(kn.khoaCua('nước Pháp') === kn.khoaCua('Pháp') && kn.khoaCua('nước cam') !== kn.khoaCua('cam') && kn.khoaCua('sông Hồng') !== kn.khoaCua('hồng'), '“nước Pháp” = Pháp; “nước cam”, “sông Hồng” giữ nguyên')
     return Object.keys(mong).length + ' câu đọc đúng cấu trúc; câu ghép học đủ vế'
+  } },
+  { gd: 'thêm', so: 37, ten: 'Hiểu câu theo vai, học từ dữ liệu: ý mới (ăn gì, kể về, dùng để, liệt kê, khác nhau…), chữ phụ, đuôi hoàn cảnh, viết tắt', chay() {
+    const k = moi(); daySo(k, ['Mèo là thú.', 'Chó là thú.', 'Gà trống là gà.', 'Gà là chim.', 'Mèo ăn chuột.', 'Cái kéo dùng để cắt.', 'Điện thoại dùng để gọi.', 'Cây cần nước.', 'Chó Phú Quốc là chó.', 'Hổ là thú.', 'Sư tử là thú.', 'Ếch là lưỡng cư.', 'Bò sát là động vật.'])
+    const t = new TaiNoRon(); t.chuanBi(k); t.hocHet()
+    const biet = (x) => k.biet(x)
+    const CAP = [['Mèo thích ăn gì nhất?', 'Mèo ăn gì?'], ['Hãy miêu tả con gà trống', 'Kể về gà trống?'], ['cái kéo để làm j', 'Kéo dùng để làm gì?'], ['Điện thoại dùng để làm gì trong cuộc sống?', 'Điện thoại dùng để làm gì?'],
+      ['kể tên vài loại chó đi', 'Có những loại chó nào?'], ['hổ với sư tử khác nhau sao', 'Hổ và sư tử khác nhau thế nào?'], ['cây cần gì để lớn nhanh', 'Cây cần gì?'], ['mèo nhà mình hay ăn gì vậy', 'Mèo ăn gì?'],
+      ['ếch có phải bò sát ko', 'Ếch có phải là bò sát không?'], ['con gì ăn chuột vậy bạn', 'Con gì ăn chuột?']]
+    let dung = 0; const sai = []
+    for (const [noi, mau] of CAP) { const r = t.nghe(noi, biet); if (r && boDau(r.cau.replace(/^cái /i, '')) === boDau(mau)) dung++; else sai.push(`${noi} → ${r ? r.cau : t.vi}`) }
+    ok(dung >= 8, `nghe đúng ${dung}/${CAP.length}: ${sai.join('; ')}`)
+    for (const c of ['cảm ơn nha', 'Chó là thú', 'Mèo ăn chuột']) { const r = t.nghe(c, biet); ok(!r || r.loai === 'khac', `“${c}” không phải câu hỏi mà tai nghe thành “${r && r.cau}”`) }
+    return `nghe đúng ${dung}/${CAP.length} câu có chữ phụ`
   } },
   { gd: 'thêm', so: 36, ten: 'Vòng nghĩ: hai loại rời nhau, ngoại lệ, loại trừ, "vừa … vừa …", rút kinh nghiệm', chay() {
     const k = moi(); daySo(k, ['Cá là động vật.', 'Thú là động vật.', 'Chim là động vật.', 'Cá mập là cá.', 'Mèo là thú.', 'Chim cánh cụt là chim.', 'Sẻ là chim.', 'Vịt là chim.', 'Thú đẻ con.', 'Chim đẻ trứng.', 'Cá đẻ trứng.', 'Rùa đẻ trứng.', 'Chim bay.', 'Chim cánh cụt không bay.', 'Vịt bơi.', 'Cá bơi.'])

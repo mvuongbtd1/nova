@@ -25,7 +25,7 @@ export function novaHieu(cau, K) {
 }
 
 const HE_NOI = `Bạn dạy NOVA (trí tuệ chỉ hiểu tiếng Việt theo mẫu) CÁCH NÓI tự nhiên của người Việt. Chỉ viết tiếng Việt có dấu.
-- "khuon_hoi": với mỗi mẫu đích, viết nhiều CÁCH HỎI KHÁC cùng nghĩa, kiểu người thường hay nói (cả kiểu nói tắt: hông, ko, chứ, vậy, hả, được không, biết không…). Dùng đúng chỗ trống {X} {Y} như mẫu đích, mỗi chỗ trống đúng một lần. Khuôn phải CHUNG, không gắn với một vật cụ thể (viết "{X} {Y} được hông", KHÔNG viết "chim bay được hông").
+- "khuon_hoi": với mỗi mẫu đích, viết nhiều CÁCH HỎI KHÁC cùng nghĩa, kiểu người thường hay nói (cả kiểu nói tắt: hông, ko, chứ, vậy, hả, được không, biết không…). Dùng đúng chỗ trống {X} {Y} như mẫu đích, mỗi chỗ trống đúng một lần. Khuôn phải CHUNG, không gắn với một vật cụ thể (viết "{X} {Y} được hông", KHÔNG viết "chim bay được hông"). Viết cả cách hỏi có CHỮ PHỤ như người thật (chủ 28/12): lời gọi / nhờ đầu câu (bạn ơi, cho mình hỏi, hãy, kể cho mình nghe), chữ sau tên ({X} nhà mình, {X} thường, {X} hay, {X} thích), đuôi hoàn cảnh sau từ hỏi (hằng ngày, để lớn nhanh, trong cuộc sống, nhất).
 - "khuon_dap": với mỗi loại trả lời, viết nhiều cách nói có chỗ trống {cau} (mệnh đề trả lời, ví dụ "sẻ bay"). GIỮ ĐÚNG mức chắc chắn: loại chắc chắn thì KHÔNG dùng "có lẽ / chắc là / hình như / có thể"; loại chưa chắc thì PHẢI có một trong các từ đó. Ngắn, thân thiện.
 - "gv": với mỗi ý trò chuyện (câu người dùng nói với NOVA), viết nhiều cách nói khác cùng ý.
 - "sua": với mỗi câu NOVA chưa hiểu, viết MỘT khuôn hỏi chung có chỗ trống phủ được câu đó, kèm mẫu đích.
@@ -45,7 +45,7 @@ export async function motLoNoi(env, tt, dem, ai, h) {
   if (layNguoi.length) await env.KHO.put('chua', JSON.stringify(cuaNguoi.slice(layNguoi.length)))
   const chua = [...new Set([...layNguoi, ...(tt.pv_chua || [])])].slice(0, 10)
   const vatLieu = Object.values(tt.gan || {}).flat().sort(() => Math.random() - 0.5).slice(0, 15)
-  let yeu = `Mẫu đích cho "khuon_hoi" (mỗi mẫu viết 8 cách hỏi khác):\n${mau.map((m) => `- "${m.y}" (ví dụ: "${m.y.replace('{X}', m.vd.X).replace('{Y}', m.vd.Y || '')}?")`).join('\n')}`
+  let yeu = `Mẫu đích cho "khuon_hoi" (mỗi mẫu viết 10 cách hỏi khác):\n${mau.map((m) => `- "${m.y}" (ví dụ: "${m.y.replace('{X}', m.vd.X).replace('{Y}', m.vd.Y || '')}?")`).join('\n')}`
   yeu += `\nLoại cho "khuon_dap" (viết 6 khuôn): "${loaiDap}" = ${LOAI_DAP[loaiDap].mo}. Mặc định NOVA đang nói: "${LOAI_DAP[loaiDap].vd}" với {cau} = "${LOAI_DAP[loaiDap].cau}".`
   yeu += `\nÝ trò chuyện cho "gv" (mỗi ý 6 cách nói khác):\n${yGt.map((y) => `- "${y}": ${VI_DU[y].map((c) => `"${c}"`).join(', ')}`).join('\n')}`
   yeu += chua.length ? `\nCâu NOVA chưa hiểu, cho "sua" (mẫu đích phải là một trong: ${MAU_DICH.map((m) => `"${m.y}"`).join(', ')}):\n${chua.map((c) => '- ' + c).join('\n')}` : '\n"sua": [].'

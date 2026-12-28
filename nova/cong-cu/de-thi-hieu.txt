@@ -1,0 +1,168 @@
+# ĐỀ THI HIỂU CÂU (chủ 28/12). Thầy AI soạn, Claude lọc và sửa nhãn. KHÔNG dùng để dạy NOVA.
+# Mỗi dòng: câu hỏi tự nhiên | câu chuẩn NOVA đã hiểu. Chấm: hai câu được trả lời giống nhau = hiểu.
+Mèo nhà mình có bay được không ạ? | Mèo có bay không?
+Bạn ơi, chó có biết đẻ trứng không nhỉ? | Chó có đẻ trứng không?
+Gà có phải là loài chim không? | Gà có phải là chim không?
+Hổ mình có phải là thú săn mồi không? | Hổ có phải là thú săn mồi không?
+Cá heo là gì vậy? | Cá heo là gì?
+Bạn có biết rùa là loài gì không? | Rùa là gì?
+Kể cho mình nghe về bão nhé! | Kể về bão.
+Hãy miêu tả xe đạp đi | Kể về xe đạp.
+Cây dừa thường có ở đâu? | Cây dừa ở đâu?
+Mèo hằng ngày ăn gì? | Mèo ăn gì?
+Vịt ăn gì vào buổi sáng? | Vịt ăn gì?
+Con gì ăn cá heo được? | Con gì ăn cá heo?
+Kéo dùng để làm gì? | Kéo dùng để làm gì?
+Xe đạp dùng để làm gì nhỉ? | Xe đạp dùng để làm gì?
+Cam có màu gì vậy? | Cam màu gì?
+Con gì có móng vuốt? | Con gì có móng vuốt?
+Có những loại cá nào? | Có những loại cá nào?
+Bạn biết các loại chim không? | Có những loại chim nào?
+Thủ đô của Việt Nam là gì nhỉ? | Thủ đô của Việt Nam là gì?
+Dân số của Hà Nội hiện nay bao nhiêu? | Dân số của Hà Nội là gì?
+Bạn ơi, trâu có mấy chân? | Trâu có mấy chân?
+Cá heo có bao nhiêu vây? | Cá heo có mấy vây?
+Vì sao gà gáy vào buổi sáng? | Vì sao gà gáy?
+Bão gây ra hiện tượng nào? | Bão gây ra gì?
+Mèo cần gì để sống khỏe? | Mèo cần gì?
+Xe đạp có những bộ phận gì? | Xe đạp có những bộ phận gì?
+Kéo gồm những phần nào? | Kéo có những bộ phận gì?
+Mèo và chó khác nhau chỗ nào? | Mèo và chó khác nhau thế nào?
+Bạn ơi, hổ và cá heo khác nhau thế nào? | Hổ và cá heo khác nhau thế nào?
+Mèo và hổ có họ hàng gì không? | Mèo và hổ liên quan thế nào?
+Thỏ có thể nhảy cao không nhỉ? | Thỏ có nhảy cao không?
+Rắn có phải là loài bò sát không? | Rắn có phải là bò sát không?
+Cá sấu có phải là loài cá không nhỉ? | Cá sấu có phải là cá không?
+Sư tử là gì vậy? | Sư tử là gì?
+Bạn ơi, hươu là loài gì? | Hươu là gì?
+Hãy kể cho mình nghe về con bò nhé. | Kể về bò.
+Mời bạn mô tả chim bồ câu một chút được không? | Kể về chim bồ câu.
+Thỏ thường sinh sống ở đâu? | Thỏ ở đâu?
+Cá mập thường sống ở đâu nhỉ? | Cá mập ở đâu?
+Con gì ăn thỏ nhỉ? | Con gì ăn thỏ?
+Con gì ăn cá mập? | Con gì ăn cá mập?
+Xe máy dùng để làm gì thường ngày? | Xe máy dùng để làm gì?
+Ô tô dùng để làm gì? | Ô tô dùng để làm gì?
+Con gì có móng vuốt sắc nhọn? | Con gì có móng vuốt?
+Con gì có vây? | Con gì có vây?
+Thủ đô của Pháp là gì? | Thủ đô của Pháp là gì?
+Bò có mấy chân? | Bò có mấy chân?
+Vì sao sư tử lại gầm to? | Vì sao sư tử gầm?
+Gió mạnh gây ra hiện tượng gì? | Gió gây ra gì?
+Cây chuối cần gì để lớn? | Cây chuối cần gì?
+Thỏ có những bộ phận gì? | Thỏ có những bộ phận gì?
+Thỏ và rắn khác nhau chỗ nào? | Thỏ và rắn khác nhau thế nào?
+Xe máy và ô tô khác nhau thế nào? | Xe máy và ô tô khác nhau thế nào?
+Cách trồng cây chuối là gì? | Cách trồng cây chuối là gì?
+chuột có bay được không ạ? | Chuột có bay không?
+gấu có đẻ trứng không nhỉ? | Gấu có đẻ trứng không?
+cáo có phải là loài thú không? | Cáo có phải là thú không?
+dơi là gì vậy? | Dơi là gì?
+nhện là loài nào nhỉ? | Nhện là gì?
+kể cho mình nghe về bướm đi nhé | Kể về bướm.
+cho mình biết chút ít về ếch nhé | Kể về ếch.
+chim cánh cụt ở đâu thế? | Chim cánh cụt ở đâu?
+chuột ăn gì mà béo thế? | Chuột ăn gì?
+cáo thích ăn gì nhất? | Cáo ăn gì?
+con gì ăn chuột nhỉ? | Con gì ăn chuột?
+quạt dùng để làm gì hả? | Quạt dùng để làm gì?
+lửa dùng để làm gì? | Lửa dùng để làm gì?
+bưởi màu gì nhỉ? | Bưởi màu gì?
+dứa có vị gì? | Dứa có vị gì?
+con gì có cánh? | Con gì có cánh?
+con nào có lông vậy? | Con gì có lông?
+vì sao lửa lại cháy? | Vì sao lửa cháy?
+tại sao dơi lại bay ban đêm? | Vì sao dơi bay ban đêm?
+chuột cần gì để sống? | Chuột cần gì?
+tủ lạnh có những bộ phận gì? | Tủ lạnh có những bộ phận gì?
+cáo và chó khác nhau chỗ nào? | Cáo và chó khác nhau thế nào?
+sói và gấu khác nhau ở đâu? | Sói và gấu khác nhau thế nào?
+chuột và dơi có họ hàng không? | Chuột và dơi liên quan thế nào?
+cách trồng dứa là gì? | Cách trồng dứa là gì?
+Lợn có thể bay được không? | Lợn có bay không?
+Bạn ơi, dê có biết đẻ trứng không ạ? | Dê có đẻ trứng không?
+Cừu có phải là loài thú không? | Cừu có phải là thú không?
+Cá chép là gì vậy? | Cá chép là gì?
+Kể cho mình nghe về cá voi nhé. | Kể về cá voi.
+Bạn có thể kể một chút về máy bay không? | Kể về máy bay.
+Sông Hồng ở đâu nhỉ? | Sông Hồng ở đâu?
+Lợn ăn gì thường ngày? | Lợn ăn gì?
+Con gì ăn cá vàng? | Con gì ăn cá vàng?
+Dao dùng để làm gì nhỉ? | Dao dùng để làm gì?
+Điện thoại dùng để làm gì trong cuộc sống? | Điện thoại dùng để làm gì?
+Cá chép màu gì? | Cá chép màu gì?
+Thức ăn của sóc là gì? | Thức ăn của sóc là gì?
+Dân số của Việt Nam là bao nhiêu? | Dân số của Việt Nam là gì?
+Đại bàng có mấy cánh? | Đại bàng có mấy cánh?
+Bạn ơi, tại sao cá voi lại to lớn thế? | Vì sao cá voi to?
+Cây lúa mì cần gì để phát triển tốt? | Cây lúa mì cần gì?
+Dao có những bộ phận gì? | Dao có những bộ phận gì?
+Máy bay gồm những phần nào? | Máy bay có những bộ phận gì?
+Lợn và dê khác nhau chỗ nào? | Lợn và dê khác nhau thế nào?
+Sóc và nhím khác nhau thế nào? | Sóc và nhím khác nhau thế nào?
+Hươu cao cổ có thể bay được không nhỉ? | Hươu cao cổ có bay không?
+Chuồn chuồn biết đẻ trứng không ạ? | Chuồn chuồn có đẻ trứng không?
+Cá ngừ có phải là cá mập không vậy? | Cá ngừ có phải là cá mập không?
+Rùa biển là gì thế? Cho mình hỏi nhé. | Rùa biển là gì?
+Hoa sen là loại hoa gì nhỉ? | Hoa sen là gì?
+Bạn ơi, kể cho mình nghe về hươu cao cổ đi. | Kể về hươu cao cổ.
+Voi châu Phi thường sinh sống ở đâu? | Voi châu Phi ở đâu?
+Mực ăn gì? | Mực ăn gì?
+Chuồn chuồn ăn gì vậy? | Chuồn chuồn ăn gì?
+Con gì ăn hươu cao cổ? | Con gì ăn hươu cao cổ?
+Bàn chải đánh răng dùng để làm gì? | Bàn chải đánh răng dùng để làm gì?
+Nồi dùng để làm gì? | Nồi dùng để làm gì?
+Hoa hồng màu gì? | Hoa hồng màu gì?
+Con gì có cổ cao? | Con gì có cổ dài?
+Hươu cao cổ có mấy sừng? | Hươu cao cổ có mấy sừng?
+Cá ngừ cần gì để sống? | Cá ngừ cần gì?
+Bàn chải đánh răng có những bộ phận gì? | Bàn chải đánh răng có những bộ phận gì?
+Hươu cao cổ và voi châu Phi khác nhau chỗ nào? | Hươu cao cổ và voi châu Phi khác nhau thế nào?
+Chuồn chuồn và ruồi khác nhau thế nào? | Chuồn chuồn và ruồi khác nhau thế nào?
+Hoa sen và hoa hồng liên quan gì đến nhau? | Hoa sen và hoa hồng liên quan thế nào?
+Cách trồng khoai lang là gì? | Cách trồng khoai lang là gì?
+gà trống có bay được không ạ? | Gà trống có bay không?
+cho mình hỏi gà mái có đẻ trứng không nhỉ? | Gà mái có đẻ trứng không?
+vịt con có phải là loài chim không? | Vịt con có phải là chim không?
+bạn ơi, chó Phú Quốc là gì vậy? | Chó Phú Quốc là gì?
+kể cho mình nghe về trâu nước đi | Kể về trâu nước.
+nói cho mình nghe về ngựa vằn nhé | Kể về ngựa vằn.
+cú mèo thường ở đâu nhỉ? | Cú mèo ở đâu?
+gà mái ăn gì thường ngày? | Gà mái ăn gì?
+bánh mì dùng để làm gì? | Bánh mì dùng để làm gì?
+nước dùng để làm gì trong sinh hoạt hằng ngày? | Nước dùng để làm gì?
+xoài có màu gì nhỉ? | Xoài màu gì?
+thức ăn chính của bò sữa là gì? | Thức ăn của bò sữa là gì?
+trâu nước có mấy chân? | Trâu nước có mấy chân?
+vì sao gà trống gáy vào buổi sáng? | Vì sao gà trống gáy?
+cây cần gì để sinh trưởng mạnh? | Cây cần gì?
+người có những bộ phận nào quan trọng nhất? | Người có những bộ phận gì?
+gà mái và gà trống khác nhau chỗ nào? | Gà mái và gà trống khác nhau thế nào?
+Hãy miêu tả con gà trống | Kể về gà trống.
+Mèo thích ăn gì nhất? | Mèo ăn gì?
+Con chó nhà mình hay ăn gì? | Chó ăn gì?
+Cá sống được trên cạn không? | Cá có sống trên cạn không?
+Cây lúa trồng ở đâu? | Lúa ở đâu?
+Muốn trồng rau thì cần gì? | Rau cần gì?
+Con voi và con chuột con nào nặng hơn? | Voi và chuột con nào nặng hơn?
+cho mình hỏi mấy con hổ thường sống chỗ nào thế | Hổ ở đâu?
+cái kéo để làm j | Kéo dùng để làm gì?
+con ong mật nó ăn cái gì vậy bạn | Ong mật ăn gì?
+hổ với sư tử khác nhau sao | Hổ và sư tử khác nhau thế nào?
+ếch có phải bò sát ko | Ếch có phải là bò sát không?
+nhện mấy chân vậy | Nhện có mấy chân?
+cho tớ biết rắn ăn gì với | Rắn ăn gì?
+giải thích giúp mình cá heo là gì | Cá heo là gì?
+mèo có râu hông | Mèo có râu không?
+bạn có biết con gì ăn kiến không | Con gì ăn kiến?
+trâu thì dùng để làm gì | Trâu dùng để làm gì?
+kể tên vài loại chó đi | Có những loại chó nào?
+Hà Nội nằm ở đâu thế bạn | Hà Nội ở đâu?
+con rùa sống được bao lâu | Tuổi thọ của rùa là gì?
+màu của lá cây là gì | Lá cây màu gì?
+cá voi có phải cá không bạn | Cá voi có phải là cá không?
+Bạn nói thử xem con sư tử nó trông thế nào | Kể về sư tử.
+giới thiệu về voi cho mình với | Kể về voi.
+con muỗi gây ra bệnh gì | Muỗi gây ra gì?
+chim cánh cụt có biết bay hay không | Chim cánh cụt có bay không?
+con gà có mấy cái chân vậy ta | Gà có mấy chân?

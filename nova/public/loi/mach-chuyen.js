@@ -135,6 +135,8 @@ export function theoMach(cau, so, o) {
   // 2. Câu cụt thiếu tên vật: "vậy mấy chân?", "có bay không?", "màu gì?".
   // Câu tự đủ ý (chủ 28/12): "có những giống gà nào", "gà nào có chân to", "con gà có da đen là gà gì".
   if (/^có\s+(?:những|các)\s/i.test(s) || NAO_RE.test(s) || GI_RE.test(s)) return null
+  // Câu hỏi chung về một việc ("Ăn nhiều đường có tốt không?", "Thức khuya có hại không?"): không ghép vật vừa nói (chủ 28/12).
+  if (/\s(?:có\s+)?(?:tốt|hại|nên|lợi|sao|được)\s+(?:không|ko|hông|chứ)\s*$|\scó\s+(?:tốt|hại|nên|lợi)(?:\s|$)/i.test(' ' + s)) return null
   const k = s.match(CUT)
   if (k) {
     const dau = k[1].split(' ')[0]

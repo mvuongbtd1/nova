@@ -28,6 +28,10 @@ export const MAU_DICH_MOI = [
   { loai: 'bo_phan', y: '{X} có những bộ phận gì', vd: { X: 'xe đạp' } },
   { loai: 'can_gi', y: '{X} cần gì', vd: { X: 'lúa' } },
   { loai: 'lien_quan', y: '{X} và {Y} liên quan thế nào', vd: { X: 'hổ', Y: 'mèo' } },
+  { loai: 'ke_ve', y: 'kể về {X}', vd: { X: 'mèo' } },
+  { loai: 'dung_de', y: '{X} dùng để làm gì', vd: { X: 'cái kéo' } },
+  { loai: 'liet_ke', y: 'có những loại {X} nào', vd: { X: 'chó' } },
+  { loai: 'khac_nhau', y: '{X} và {Y} khác nhau thế nào', vd: { X: 'hổ', Y: 'sư tử' } },
 ]
 export const MAU_DICH_HET = [...MAU_DICH, ...MAU_DICH_MOI]
 // Loại câu trả lời có khuôn. {cau} = mệnh đề trả lời NOVA đã suy ra. rao: phải / không được có từ rào đón.

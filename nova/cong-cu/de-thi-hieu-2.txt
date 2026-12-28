@@ -1,0 +1,68 @@
+# ĐỀ THI HIỂU CÂU SỐ 2 (chủ 28/12): đề mới thầy AI soạn, Claude chỉ bỏ câu vô lý và ghi câu chuẩn, KHÔNG nhìn NOVA trả lời trước khi chấm.
+# Mỗi dòng: câu hỏi tự nhiên | câu chuẩn NOVA đã hiểu.
+chó có thể bay được không ạ? | Chó có bay không?
+Bạn ơi, mèo có biết đẻ trứng không? | Mèo có đẻ trứng không?
+gà có phải là loài chim không nhỉ? | Gà có phải là chim không?
+vịt có phải là loài chim không? | Vịt có phải là chim không?
+bò là gì vậy? | Bò là gì?
+lợn là loài gì? | Lợn là gì?
+nói cho mình nghe về cá chép nhé! | Kể về cá chép.
+hãy kể chút ít về hổ cho mình nghe | Kể về hổ.
+voi ở đâu trời? | Voi ở đâu?
+khỉ thường sinh sống ở đâu nhỉ? | Khỉ ở đâu?
+chim sẻ ăn gì thế? | Chim sẻ ăn gì?
+ong ăn gì nhỉ? | Ong ăn gì?
+con gì ăn muỗi? | Con gì ăn muỗi?
+kéo dùng để làm gì đấy? | Kéo dùng để làm gì?
+dao dùng để làm gì nhỉ? | Dao dùng để làm gì?
+cam có vị gì nhỉ? | Cam có vị gì?
+con gì có đuôi dài? | Con gì có đuôi dài?
+có những loại trái cây nào? | Có những loại trái cây nào?
+liệt kê các loài chim nhé | Có những loại chim nào?
+dân số của Việt Nam là bao nhiêu? | Dân số của Việt Nam là gì?
+thủ đô của Thái Lan là gì? | Thủ đô của Thái Lan là gì?
+gà có mấy cánh? | Gà có mấy cánh?
+vì sao chó lại sủa liên tục? | Vì sao chó sủa?
+tại sao muỗi lại hút máu? | Vì sao muỗi hút máu?
+bò do đâu mà có sừng? | Vì sao bò có sừng?
+cây xoài cần gì để ra trái? | Cây xoài cần gì?
+muỗi cần gì để sinh sản? | Muỗi cần gì?
+kéo có những bộ phận gì? | Kéo có những bộ phận gì?
+chó và mèo khác nhau chỗ nào? | Chó và mèo khác nhau thế nào?
+gà và vịt khác nhau thế nào? | Gà và vịt khác nhau thế nào?
+hổ và sư tử có họ hàng không? | Hổ và sư tử liên quan thế nào?
+cá chép và cá hồi liên quan gì? | Cá chép và cá hồi liên quan thế nào?
+nếu trời mưa thì sao? | Nếu trời mưa thì sao?
+nếu không ăn sáng thì sao? | Nếu không ăn sáng thì sao?
+cách trồng xoài là gì? | Cách trồng xoài là gì?
+Bạn ơi, ngựa có bay được không hả? | Ngựa có bay không?
+Cho mình hỏi, thỏ có thể đẻ trứng không? | Thỏ có đẻ trứng không?
+Cá mập có phải là loài cá ăn thịt không nhỉ? | Cá mập có phải là cá ăn thịt không?
+Đại bàng có phải là chim săn mồi không nhỉ? | Đại bàng có phải là chim săn mồi không?
+Cái bút chì là gì vậy? | Bút chì là gì?
+Xe đạp là gì ạ? | Xe đạp là gì?
+Hãy kể cho mình nghe về rùa nhé. | Kể về rùa.
+Bạn có thể miêu tả chút về nhện không? | Kể về nhện.
+Cá heo sống ở đâu thế? | Cá heo ở đâu?
+Thỏ ăn gì nhỉ? | Thỏ ăn gì?
+Cá mập ăn gì mà to như vậy? | Cá mập ăn gì?
+Con gì ăn ếch? | Con gì ăn ếch?
+Bưởi màu gì ạ? | Bưởi màu gì?
+Mít có vị gì nhỉ? | Mít có vị gì?
+Có những loại cá nào? | Có những loại cá nào?
+Bạn có thể liệt kê các loài chim nào không? | Có những loại chim nào?
+Thức ăn chính của sư tử là gì? | Sư tử ăn gì?
+Vì sao ngựa lại chạy nhanh? | Vì sao ngựa chạy nhanh?
+Rắn độc gây ra những hậu quả gì? | Rắn độc gây ra gì?
+Rùa do đâu mà sống lâu thế? | Vì sao rùa sống lâu?
+Cá heo cần gì để sinh sống? | Cá heo cần gì?
+Bạn ơi, thỏ cần gì để sinh tồn? | Thỏ cần gì?
+Xe đạp có những bộ phận gì? | Xe đạp có những bộ phận gì?
+Ô tô gồm những phần nào? | Ô tô có những bộ phận gì?
+Ngựa và lừa khác nhau chỗ nào? | Ngựa và lừa khác nhau thế nào?
+Cá mập và cá voi khác nhau như thế nào? | Cá mập và cá voi khác nhau thế nào?
+Ngựa và ngựa vằn có họ hàng không? | Ngựa và ngựa vằn liên quan thế nào?
+Bạn biết cá heo và cá voi liên quan thế nào không? | Cá heo và cá voi liên quan thế nào?
+Nếu rắn bị lạnh thì sẽ ra sao? | Nếu rắn bị lạnh thì sao?
+Cách trồng dứa như thế nào? | Cách trồng dứa là gì?
+Bạn có biết cách chăm sóc bưởi sao không? | Cách chăm sóc bưởi là gì?
