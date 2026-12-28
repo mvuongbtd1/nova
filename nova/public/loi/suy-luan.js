@@ -681,7 +681,11 @@ export function hoiKhung(D, cau, nsTuy) {
   if (!tim.length) return { chua_biet: true, hieu: !!x || !k.trai, chu: `Mình chưa biết ${k.s}.`, tt: 'chua_biet', ly_do: [] }
   const ly = tim.slice(0, 10).map((o) => `• ${cauCua({ ...o.p, phu: false }, T)}: ${nguonChu(o.p)}`)
   if (!k.trai) {
-    const ten = [...new Set(tim.map((o) => o.o))]
+    // Tên riêng giữ chữ hoa (chủ 28/12: "chó phú quốc" → "chó Phú Quốc").
+    // Chỉ hạ chữ đầu khi chữ đầu là tên loại đang hỏi ("Chó Bắc Hà" trong "… là chó"), không đụng "Cần Thơ", "Bắc Kinh".
+    const loai1 = String(k.phai || '').replace(/^(?:là|là một)\s+/i, '').split(' ')[0].toLowerCase()
+    const thuong1 = (t) => { const w = t.split(' '); return w.length > 1 && /^\p{Lu}/u.test(t) && loai1 && w[0].toLowerCase() === loai1 ? t[0].toLowerCase() + t.slice(1) : t }
+    const ten = [...new Set(tim.map((o) => { try { return thuong1(T(o.o) || o.o) } catch { return o.o } }))]
     return { chu: `${hoa(ten.slice(0, 10).join(', '))}${ten.length > 10 ? '…' : ''} ${k.phai}.`, tt: 'tra_cuu', ly_do: ly, khung: true, ds: ten }
   }
   if (tim[0].ke) {
