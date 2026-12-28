@@ -23,4 +23,20 @@ export const CHUONG_TRINH = [
   ['Đời sống', 'ngày lễ, Tết Việt Nam'], ['Đời sống', 'thể thao'], ['Đời sống', 'nhạc cụ'], ['Đời sống', 'màu sắc của sự vật'],
   ['Đạo đức', 'việc nên làm và không nên làm (dạng Nếu … thì …)'], ['Khoa học', 'nguyên nhân và kết quả (dạng A gây ra B)'],
   ['Khoa học', 'quy luật tự nhiên (dạng Nếu … thì …)'],
+  // Phân biệt giống / loại trong một loài (chủ 28/12): mỗi giống một câu "X là một giống Y." + 2–4 đặc điểm RIÊNG.
+  ['Vật nuôi', 'các giống gà Việt Nam: gà ri, gà Đông Tảo, gà Hồ, gà Mía, gà ác, gà tre, gà chọi, gà H\'Mông'],
+  ['Vật nuôi', 'gà công nghiệp, gà nước ngoài và cách phân biệt gà trống, gà mái, gà con'],
+  ['Vật nuôi', 'các giống vịt, ngan, ngỗng: vịt bầu, vịt cỏ, vịt trời, ngan, ngỗng'],
+  ['Vật nuôi', 'các giống trâu và bò: trâu ta, trâu Murrah, bò vàng, bò sữa, bò lai, bò tót'],
+  ['Vật nuôi', 'các giống chó: chó Phú Quốc, chó H\'Mông cộc đuôi, chó Bắc Hà, chó ta, chó becgie, chó Nhật, chó Pug'],
+  ['Vật nuôi', 'các giống mèo: mèo ta, mèo mướp, mèo tam thể, mèo Xiêm, mèo Ba Tư, mèo Anh lông ngắn'],
+  ['Vật nuôi', 'các giống lợn: lợn Móng Cái, lợn Ỉ, lợn Mán, lợn rừng, lợn nái, lợn cỏ, lợn ỉ mỡ'],
+  ['Vật nuôi', 'các giống dê, cừu, ngựa, thỏ, chim bồ câu'],
+  ['Vật nuôi', 'các loại cá nuôi: cá tra, cá basa, cá rô phi, cá chép, cá trắm, cá mè, cá rô đồng, cá lóc'],
+  ['Vật nuôi', 'các loại chim cảnh: chào mào, sáo, vẹt, khướu, họa mi, yến'],
+  ['Tự nhiên và Xã hội', 'các loài khỉ, vượn và các loài rắn (rắn hổ mang, rắn lục, trăn)'],
+  ['Tự nhiên và Xã hội', 'phân biệt các con dễ nhầm: ếch và cóc, ong và ruồi, bướm và ngài, cá heo và cá mập, vịt và ngỗng'],
 ]
+// Lần đầu thêm chủ đề mới thì thầy chuyển ngay tới chủ đề mới đầu tiên (không đợi hết vòng).
+export const CT_PHIEN = 'giong-28-12'
+export const CT_MOI = CHUONG_TRINH.findIndex(([m]) => m === 'Vật nuôi')

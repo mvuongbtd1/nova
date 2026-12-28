@@ -1,4 +1,5 @@
 // NOVA – SỔ MẠCH CHUYỆN (chủ 23/12: "làm thế nào cho nova hiểu xuyên suốt 1 cuộc trò chuyện").
+import { NAO_RE, GI_RE } from './giong.js'
 // Sổ giữ vài lượt hỏi gần nhất: vật đang nói tới (một hay hai vật), câu hỏi đã hiểu, danh sách vừa trả lời, lý do.
 // Câu mới thiếu ý thì tra sổ để hiểu:
 //   1. đại từ ở mọi chỗ: nó, con đó, cái đó, chúng nó, "con mèo đó"…; "con kia" = vật còn lại.
@@ -132,6 +133,8 @@ export function theoMach(cau, so, o) {
     return { cau: hoaDau(`${ctl} có ${x} không`) + '?', cach: `hỏi tiếp về ${ctl}` }
   }
   // 2. Câu cụt thiếu tên vật: "vậy mấy chân?", "có bay không?", "màu gì?".
+  // Câu tự đủ ý (chủ 28/12): "có những giống gà nào", "gà nào có chân to", "con gà có da đen là gà gì".
+  if (/^có\s+(?:những|các)\s/i.test(s) || NAO_RE.test(s) || GI_RE.test(s)) return null
   const k = s.match(CUT)
   if (k) {
     const dau = k[1].split(' ')[0]

@@ -24,6 +24,7 @@ import { chuanHoiXN, chuanCauDay } from './tu-chuc-nang.js'
 import { xungLoai, suaTenNoi, ghiTenNoi } from './loc-rac.js'
 import { doanKT } from './doan-kt.js'
 import { tuSuy, tuHoiThay } from './tu-hoc.js'
+import { timTheoDacDiem } from './giong.js'
 import { KE_RE, keChuyen, DO_RE, raDo, chamDo, timConVat, noiVeThich } from './vui.js'
 import { taiNghia, daCo as daCoNghia, trangThai as ttNghia, doanYNghia, xoaNghia } from './nghia-gan.js'
 import { rutGon } from './rut-gon.js'
@@ -1293,6 +1294,8 @@ export const API = {
       const cau0 = cau
       const mc = String(cau).match(/^\s*con\s+(.+?)(\s+(?:là|có|ở|ăn|sống)\s.+)$/i)
       if (mc && !TU_GHEP.has('con ' + mc[1].toLowerCase()) && conVat(kho, await taiTuDien(), mc[1])) cau = mc[1].replace(/^\p{Ll}/u, (c) => c.toUpperCase()) + mc[2]
+      // Phân biệt giống (chủ 28/12): "gà nào có chân to", "con gà có da đen là gà gì".
+      { const gg = timTheoDacDiem(kho, cau); if (gg) return gg }
       const ch = chuanHoi(cau)
       if (ch && !tinhToan(cau) && ch !== String(cau).trim() && ch.replace(/[?.!]+$/, '').toLowerCase() !== String(cau).trim().replace(/[?.!]+$/, '').toLowerCase()) cau = ch
       // Hồ sơ / cột (chủ 23/12): số đo ("hổ nặng bao nhiêu kg"), "kể hết về hổ", họ, nhiều điều kiện, phủ định.

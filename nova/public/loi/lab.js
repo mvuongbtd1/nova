@@ -31,6 +31,7 @@ import { chuanHoiXN, chuanCauDay } from './tu-chuc-nang.js'
 import { danCua, themDan } from './ten-noi.js'
 import { doanKT } from './doan-kt.js'
 import { tuSuy, tuHoiThay } from './tu-hoc.js'
+import { timTheoDacDiem } from './giong.js'
 import { keChuyen, KE_RE, DO_RE } from './vui.js'
 import { suaTenNoi, ghiTenNoi, tachNghia, theoNghia } from './loc-rac.js'
 import { troChuyen } from './tro-chuyen.js'
@@ -982,6 +983,17 @@ export const BAI = [
     const kn = moi(); daySo(kn, ['Pháp là quốc gia.', 'Thủ đô của Pháp là Pa-ri.', 'Cam là quả.', 'Nước cam là đồ uống.', 'Hồng là hoa.'])
     ok(kn.khoaCua('nước Pháp') === kn.khoaCua('Pháp') && kn.khoaCua('nước cam') !== kn.khoaCua('cam') && kn.khoaCua('sông Hồng') !== kn.khoaCua('hồng'), '“nước Pháp” = Pháp; “nước cam”, “sông Hồng” giữ nguyên')
     return Object.keys(mong).length + ' câu đọc đúng cấu trúc; câu ghép học đủ vế'
+  } },
+  { gd: 'thêm', so: 35, ten: 'Phân biệt giống: "là một giống gà", gà nào có…, con gà có … là gà gì', chay() {
+    const k = moi(); daySo(k, ['Gà là gia cầm.', 'Gà có lông.', 'Gà ri là một giống gà.', 'Gà Đông Tảo là một giống gà.', 'Gà ác là một loại gà.', 'Gà Đông Tảo có chân to.', 'Gà ác có da đen.', 'Gà ác có xương đen.', 'Gà ác được dùng để hầm thuốc bắc.', 'Hổ là một loài thú.', 'Thú có lông.'])
+    const la = (x, y) => k.cua(k.khoaCua(x)).some((p) => p.qh === 'là' && p.dt === k.khoaCua(y))
+    ok(la('gà ri', 'gà') && la('gà ác', 'gà') && la('hổ', 'thú') && k.khoaCua('giống gà') === k.khoaCua('gà'), 'giống gà / loài thú = gà / thú')
+    ok(k.cua(k.khoaCua('gà ác')).some((p) => p.qh === 'dùng để'), '"được dùng để" không dính vào tên')
+    const a1 = timTheoDacDiem(k, 'Gà nào có chân to?'); ok(a1 && /Đông Tảo/i.test(a1.chu) && !/gà ác/i.test(a1.chu), a1?.chu)
+    const a2 = timTheoDacDiem(k, 'Con gà có da đen và xương đen là gà gì?'); ok(a2 && /^Đó là gà ác/i.test(a2.chu), a2?.chu)
+    const a3 = timTheoDacDiem(k, 'Gà nào có mào xanh?'); ok(a3 && a3.tt === 'chua_biet', a3?.chu)
+    ok(!timTheoDacDiem(k, 'Con nào có 8 chân?') && !timTheoDacDiem(k, 'Gà nào có mấy chân?'), 'không giành câu hỏi khác')
+    return a2.chu
   } },
   { gd: 'thêm', so: 34, ten: 'Tự học lúc rảnh: tự suy từ loài cha đã xác minh, tự tìm câu hỏi gửi thầy', chay() {
     const k = moi(); daySo(k, ['Cá là động vật.', 'Cá chép là cá.', 'Cá voi là cá.', 'Cá voi là thú.', 'Thú là động vật.', 'Mèo là thú.', 'Mèo có lông.'])

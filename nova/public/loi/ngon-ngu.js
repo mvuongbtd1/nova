@@ -81,12 +81,14 @@ function ve(s, biet = () => false) {
     return { ct: m[1], qh, dt: qh === 'có' ? soHoa(bo(m[3])) : bo(m[3]), phu: true }
   }
   if ((m = s.match(/^(.+?) không (\S+)$/i))) return { ct: m[1], qh: 'có', dt: m[2], phu: true, xp: true }
+  // "Gà ri là một giống gà", "Hổ là một loài thú" → là gà / là thú (chủ 28/12).
+  if ((m = s.match(/^(.+?) là (?:một |1 )?(?:giống|loài|loại) (?!người\b|vật\b)(.+)$/i))) return { ct: m[1], qh: 'là', dt: bo(m[2]) }
   if ((m = s.match(/^(.+?) là một (.+)$/i))) return { ct: m[1], qh: 'là một', dt: m[2] }
   if ((m = s.match(/^(.+?) của (.+?) là (.+)$/i))) return { ct: m[2], qh: m[1].toLowerCase(), dt: m[3] }
   if ((m = s.match(/^(.+?) gây ra (.+)$/i))) return { ct: m[1], qh: 'gây ra', dt: m[2] }
   if ((m = s.match(/^(.+?) có bộ phận (.+)$/i))) return { ct: m[1], qh: 'có bộ phận', dt: m[2] }
   if ((m = s.match(/^(.+?) (lớn hơn|nhỏ hơn|trước|sau|giống|trái với|dùng để) (.+)$/i)))
-    return { ct: m[1], qh: m[2].toLowerCase(), dt: m[3] }
+    return { ct: m[2].toLowerCase() === 'dùng để' ? m[1].replace(/\s+(?:thường |hay |chủ yếu )?được$/i, '') : m[1], qh: m[2].toLowerCase(), dt: m[3] }
   if ((m = s.match(/^(.+?) là (.+)$/i))) return { ct: m[1], qh: 'là', dt: bo(m[2]) }
   if ((m = s.match(/^(.+?) có (.+)$/i))) return { ct: m[1], qh: 'có', dt: soHoa(m[2]) }
   if ((m = s.match(/^(.+?) ở (.+)$/i))) return { ct: m[1], qh: 'ở', dt: m[2] }

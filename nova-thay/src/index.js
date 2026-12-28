@@ -2,7 +2,7 @@
 // Mỗi 15 phút: lấy câu NOVA thắc mắc + soạn bài theo chương trình (gpt-oss-120b), lọc theo tiếng Việt có kiểm soát,
 // AI thứ hai (gemma-4) chấm lại, chỉ giữ câu hai AI cùng đồng ý. Điện thoại tải bài khi mở NOVA.
 // Dùng hết hạn mức miễn phí mỗi ngày (10.000 neuron), dừng khi gần hết. Xem SO-TAY.md.
-import { CHUONG_TRINH } from './chuong-trinh.js'
+import { CHUONG_TRINH, CT_PHIEN, CT_MOI } from './chuong-trinh.js'
 import { hopLe, maCau, traLoiCho } from './loc.js'
 import { motLoNoi, docKhuon } from './noi.js'
 import { motLoHoSo, conHoSo, chonLo, traLaiLo, themUuTien, SO_DO_TOI } from './so-do.js'
@@ -61,6 +61,7 @@ export const HE_SOAN = `Bạn là thầy giáo dạy NOVA, một trí tuệ ch�
 - X còn gọi là Y. (tên khác của cùng một vật)
 Luật: X, Y là danh từ ngắn 1–4 từ, viết ĐỦ chữ (viết "bò sát", không viết "bò"; "giáp xác", không viết "giáp"). Một vật luôn dùng đúng một tên. Không dấu phẩy trong tên. Tên nước ngoài viết theo kiểu sách giáo khoa Việt Nam (Tô-ky-ô, Pa-ri, Luân Đôn, Bắc Kinh, Oa-sinh-tơn).
 Tên nơi chốn LUÔN có chữ chỉ nơi đứng trước: "Núi Con Voi ở Lào Cai.", "Quận Cái Răng ở Cần Thơ.", "Đảo Cái Chiên ở Quảng Ninh.", "Sông Hồng ở miền Bắc." (không viết "Con Voi là dãy núi.", "Cái Răng là quận." – dễ lẫn với con voi, cái răng).
+Giống / loại trong một loài: "Gà Đông Tảo là một giống gà.", "Chó Phú Quốc là một giống chó.", rồi 2–4 câu đặc điểm RIÊNG để phân biệt với giống khác, đặc điểm ngắn 1–3 từ: "Gà Đông Tảo có chân to.", "Gà ác có da đen.", "Gà ác có xương đen.", "Chó Phú Quốc có xoáy lưng.", "Mèo Xiêm có mắt xanh.", "Gà Đông Tảo ở Hưng Yên.", "Bò sữa dùng để lấy sữa.", "Gà chọi dùng để đá gà.". Tên giống luôn viết đủ tên loài đứng đầu ("gà ác", không viết "ác"). Không viết đặc điểm chung của cả loài ("Gà ác có lông." là thừa).
 Chỉ viết điều CHẮC CHẮN đúng với mọi trường hợp, kiến thức phổ thông tiểu học. Không dùng "thường", "có thể", "một số", "nhiều", "rất". Không ý kiến, không câu dài.
 "hoi_thu": câu hỏi KIỂM TRA, hỏi tự nhiên như người dùng hỏi (đa dạng: "… là gì?", "… là con gì?", "… ăn gì?", "Con gì …?", "… ở đâu?", "… có … không?", "…, đúng không?", "… có mấy …?", "Bạn có biết … không?"), mỗi câu hỏi hỏi tới đúng MỘT câu trong "cau" (ghi y nguyên câu đó).
 Trả về đúng JSON: {"cau":["...", "..."], "tra_loi":[{"hoi":"câu hỏi y nguyên","cau":["..."]}], "hoi_thu":[{"hoi":"...?","cau":"câu y nguyên trong cau"}]}`
@@ -94,6 +95,7 @@ async function cham(ai, ds, dem) {
 // ai: env.AI (thầy chính) hoặc AI của người góp. Đề bài, bộ lọc, giám khảo luôn là của thầy chính: người góp chỉ góp "sức AI".
 // Các lô có thể chạy song song: chủ đề được nhận ngay đầu lô, câu trùng được bỏ ở cuối lô (không có await xen giữa).
 export async function motLo(env, tt, hoiCho, dem, ai = env.AI) {
+  if (tt.cd_v !== CT_PHIEN && CT_MOI >= 0) { tt.cd_v = CT_PHIEN; tt.chu_de = CT_MOI }
   const cd = tt.chu_de % CHUONG_TRINH.length
   tt.chu_de = (cd + 1) % CHUONG_TRINH.length
   const [mon, chuDe] = CHUONG_TRINH[cd]

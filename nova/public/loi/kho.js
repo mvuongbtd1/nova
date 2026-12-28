@@ -75,6 +75,8 @@ export class Kho {
     const bd = (k) => { for (let i = 0; i < 5; i++) { const b = this.S.get('bd:' + k); if (!b) break; k = b.ve } return k }
     const co = (k) => this.S.has('kn:' + k)
     const k = bd(khoa(ten))
+    // "loài thú", "giống gà", "loại chó" là thú / gà / chó (chủ 28/12 dạy các giống vật nuôi): "Gà ri là một giống gà" → gà ri là gà.
+    { const mg = k.match(/^(?:loài|loại|giống|các giống|các loài) (.+)$/); if (mg && !TU_GHEP.has(k)) { const g = bd(mg[1]); if (co(g)) return g } }
     if (co(k)) return k
     // "con vật / loài vật" là động vật, không phải "vật" (đồ vật, vật thể) (chủ 23/12).
     if (/^(?:con|loài) vật$/.test(k)) return bd('động vật')
@@ -330,6 +332,8 @@ export class Kho {
       const lienQuan = this.menhDe().filter((p) => p.ct === phu || p.dt === phu || (p.dk || []).some((d) => d.ct === phu || d.dt === phu))
       for (const p of lienQuan) {
         const q = { ...sao(p), ct: doi(p.ct), dt: doi(p.dt), dk: (p.dk || []).map((d) => ({ ...d, ct: doi(d.ct), dt: doi(d.dt) })) }
+        // "Lợn là heo" + heo = lợn → "lợn là lợn": bỏ, không giữ điều tự chỉ mình (chủ 28/12).
+        if (q.ct === q.dt && /^(?:là|là một|giống|ở|còn gọi là)$/.test(q.qh)) { this.dat('md:' + p.id, null, 'bỏ điều tự chỉ mình', 'gộp tên', 'chu'); continue }
         const trung = this.cua(q.ct).find((x) => x.id !== p.id && khoaBoBa(x) === khoaBoBa(q) && (tv(x).f > 0.5) === (tv(q).f > 0.5))
         if (trung) {
           const m = sao(trung), co = new Set(m.nguon.map(maNguon))
