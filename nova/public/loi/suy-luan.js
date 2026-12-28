@@ -32,7 +32,7 @@ export class LopTam {
   menhDe() { return (this.goc.menhDe ? this.goc.menhDe() : []).filter((p) => !this.tat.has(p.id)).concat(this.them) }
 }
 
-function moiNganSach(ns = {}) { const n = { ...NGAN_SACH, ...ns }; return { ...n, con: n.buoc, het: Date.now() + n.ms, can: false } }
+export function moiNganSach(ns = {}) { const n = { ...NGAN_SACH, ...ns }; return { ...n, con: n.buoc, het: Date.now() + n.ms, can: false } }
 function tieu(ns) { if (--ns.con < 0 || Date.now() > ns.het) { ns.can = true; return false } return true }
 
 const ttCua = (p) => (p.tt === 'mau_thuan' ? 'chua_chac' : p.tt)

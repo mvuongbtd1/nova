@@ -25,6 +25,7 @@ import { xungLoai, suaTenNoi, ghiTenNoi } from './loc-rac.js'
 import { doanKT } from './doan-kt.js'
 import { tuSuy, tuHoiThay } from './tu-hoc.js'
 import { timTheoDacDiem } from './giong.js'
+import { nghi, hocNghi, kiemGoiY, bietQuanh } from './vong-nghi.js'
 import { KE_RE, keChuyen, DO_RE, raDo, chamDo, timConVat, noiVeThich } from './vui.js'
 import { taiNghia, daCo as daCoNghia, trangThai as ttNghia, doanYNghia, xoaNghia } from './nghia-gan.js'
 import { rutGon } from './rut-gon.js'
@@ -962,12 +963,21 @@ async function quenDieu(cau) {
 
 // ---------- tự học cách hiểu câu hỏi (hoc-hieu.js, chủ 23/12) – chạy SAU mọi cách hiểu cũ ----------
 // Mức 1–2 (chủ 25/12): đoán có ghi rõ (doan-kt.js) và trò chuyện thoải mái (vui.js): kể chuyện, đố vui, hỏi lại.
-let doanCho = null, doCho = null, hoiCho = null
+let doanCho = null, doCho = null, hoiCho = null, nghiCho = null
+const LA_HOI_RE = /\?\s*$|(?:^|\s)(?:gì|nào|không|chưa|sao|đâu|mấy|bao nhiêu|ai|hả|à|chứ)\s*[?.!]*$/i
 const DUNG_RE = /^(?:đúng|đúng rồi|ừ|ừ đúng|ừm|phải|phải rồi|chuẩn|chuẩn rồi|đúng vậy|đúng thế|chính xác|ok|ừ đúng rồi)(?: (?:đó|nha|nhé|bạn|rồi))*[.!]*$/i
 const SAI_RE = /^(?:sai|sai rồi|không phải|không đúng|không|chưa đúng|nhầm rồi)(?: (?:đâu|rồi|bạn|nha))*[.!]*$/i
 async function vuiTruoc(cau) {
   if (dangThi) return null
   const c = String(cau || '').trim()
+  // Chủ bảo NOVA nghĩ đúng / sai (chủ 28/12 vòng nghĩ): luật đã dùng mạnh lên / yếu đi.
+  if (nghiCho && !doanCho && (DUNG_RE.test(c) || SAI_RE.test(c))) {
+    const n = nghiCho; nghiCho = null
+    const tot = DUNG_RE.test(c), so = hocNghi(kho, n.luat, tot)
+    if (!tot && n.cau && !imLang) { const da = ghiCauChuaBiet(kho, n.cau); if (da) guiThaySau() }
+    await kho.choLuu()
+    return { chu: tot ? `Cảm ơn bạn! Mình nhớ cách nghĩ này là đúng${so ? ` (${so} luật mạnh lên)` : ''}.` : `Mình ghi lại: cách nghĩ vừa rồi sai${so ? `, ${so} luật đã yếu đi, lần sau mình cân nhắc kỹ hơn` : ''}. Mình đã hỏi thầy AI câu này.` }
+  }
   if (doanCho) {
     const d = doanCho; doanCho = null
     if (DUNG_RE.test(c)) { const r = await API.xacNhanMach(d.day); return { ...r, chu: 'Cảm ơn bạn! ' + String(r.chu || '') } }
@@ -1161,6 +1171,28 @@ export const API = {
     { const q = await quenDieu(cau); if (q) return q }
     { const v = await vuiTruoc(cau); if (v) { luotTruoc = { cau, chu: v.chu, vat: v.vat || null }; return v } }
     let ra = await API.gui1(cau)
+    // Vòng nghĩ (chủ 28/12): câu có / không, "con gì vừa … vừa …": nghĩ cả hai phía, tự soát, kết luận có lý do.
+    nghiCho = null
+    try {
+      const n = !dangThi && nghi(kho, cau)
+      if (n && n.nghi) {
+        const yeu = HONG_RE.test(String(ra?.chu || '')) || ra?.tt === 'chua_biet' || ra?.tt === 'gia_thuyet' || (ra?.doan && ra.doan.cach !== 'mach')
+        const am = (x) => /(?:^|\s)(?:không|chẳng|chưa)(?:\s|$)/i.test(String(x || '').split(/[.:]/)[0])
+        if ((yeu || n.vua) && n.tt !== 'chua_biet') ra = { ...n, vat: ra?.vat }
+        else if (ra && !yeu && am(ra.chu) === am(n.chu)) ra = { ...ra, nghi: n.nghi }
+        if (ra?.nghi === n.nghi && n.nghi.luat.length) nghiCho = n.nghi
+      }
+    } catch (e) { console.error('Vòng nghĩ lỗi', e) }
+    // C. Mượn thầy khi bí: hỏi ngay thầy AI (có mạng, chủ bật thầy), NOVA tự kiểm gợi ý trước khi tin.
+    try {
+      const bi = !dangThi && !imLang && !laKhach(kho) && kho.cauHinh('thay_bat', true) && (typeof navigator === 'undefined' || navigator.onLine !== false) && (HONG_RE.test(String(ra?.chu || '')) || ra?.tt === 'chua_biet') && LA_HOI_RE.test(String(cau).trim())
+      if (bi) {
+        const goc = String(cau).replace(/^\(Hiểu là[^\n]*\n/, '')
+        const g = await goiTM('/nghi', { hoi: goc, biet: bietQuanh(kho, goc) })
+        const k = g?.cau?.length && kiemGoiY(kho, goc, g.cau)
+        if (k) { const sai = `Vậy điều đúng là gì? Bạn gõ câu đúng (ví dụ “${k.cau}” hay câu phủ định) để mình nhớ nhé.`; doanCho = { day: k.cau, sai, x: ra?.vat }; ra = { chu: k.chu, tt: 'gia_thuyet', vat: ra?.vat, nghi: { buoc: k.buoc, luat: [], cau: goc }, doan: { cach: 'doan_kt', goc: cau, cau: k.cau, ds: [k.cau], sai } } }
+      }
+    } catch (e) { console.error('Hỏi thầy khi bí lỗi', e) }
     try { const d = !dangThi && (HONG_RE.test(String(ra?.chu || '')) || ra?.tt === 'chua_biet') && doanKT(kho, String(cau).replace(/^\(Hiểu là[^\n]*\n/, ''))
       if (d) { doanCho = d; ra = { chu: d.chu, tt: 'gia_thuyet', vat: d.x, doan: { cach: 'doan_kt', goc: cau, cau: d.day, ds: [d.day], sai: d.sai } } } } catch (e) { console.error('Đoán lỗi', e) }
     try { ra = await thuNghia(cau, ra) } catch (e) { console.error('Nghĩa khác lỗi', e) }
@@ -1169,6 +1201,8 @@ export const API = {
     luotTruoc = { cau, chu: ra?.chu, vat: ra?.vat || ra?.ho_so || mach?.ct || null }
     return ra
   },
+  // Nút 💭 trong "Xem NOVA nghĩ": nghĩ đúng / sai → rút kinh nghiệm (vong-nghi.js).
+  async hocNghi(luat, tot, cau) { if (laKhach(kho)) return 0; const so = hocNghi(kho, luat, tot); if (!tot && cau) { const da = ghiCauChuaBiet(kho, cau); if (da) guiThaySau() } nghiCho = null; await kho.choLuu(); return so },
   // Chủ bấm 👍 / 👎 dưới câu trả lời: mối nối giữa các vật trong câu mạnh lên / yếu đi (Hebb).
   async chamDap(cap, tot) {
     for (const [a, b] of cap || []) if (kho.biet(a) && kho.biet(b)) ts.doiW(kho.khoaCua(a), kho.khoaCua(b), tot ? 0.3 : -0.4)

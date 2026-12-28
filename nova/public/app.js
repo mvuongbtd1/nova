@@ -284,6 +284,21 @@ function traLoi(r) {
     }
     d.appendChild(c)
   }
+  // 💭 Xem NOVA nghĩ (chủ 28/12): từng bước của vòng nghĩ; chủ chấm cách nghĩ đúng / sai.
+  if (r.nghi?.buoc?.length) {
+    const c = document.createElement('details'); c.className = 'nghi'
+    c.innerHTML = `<summary>💭 Xem NOVA nghĩ</summary><ol>${r.nghi.buoc.map((b) => `<li>${thoat(b)}</li>`).join('')}</ol>`
+    if (!laKhach && r.nghi.luat?.length) {
+      const h = document.createElement('div'); h.className = 'hang-nut'
+      for (const [chu, tot] of [['Nghĩ đúng', true], ['Nghĩ sai', false]]) {
+        const b = document.createElement('button'); b.className = 'nut nho' + (tot ? '' : ' phu'); b.textContent = chu
+        b.onclick = async () => { const so = await goi('hocNghi', r.nghi.luat, tot, r.nghi.cau); h.innerHTML = `<span class="mo">${tot ? `Đã nhớ: cách nghĩ này đúng (${so} luật mạnh lên).` : `Đã ghi: cách nghĩ này sai (${so} luật yếu đi), mình hỏi thầy AI.`}</span>` }
+        h.appendChild(b)
+      }
+      c.appendChild(h)
+    }
+    d.appendChild(c)
+  }
   // 👍 / 👎: mối nối giữa các vật trong câu mạnh lên / yếu đi (trực giác, chủ 23/12).
   if (r.cap?.length) {
     const c = document.createElement('span'); c.className = 'cham-dap'

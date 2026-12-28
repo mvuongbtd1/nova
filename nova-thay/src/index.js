@@ -381,6 +381,25 @@ async function taiMieng(req, env, loai) {
   return { cau: j && typeof j.cau === 'string' ? cat(j.cau, 150) : null }
 }
 
+// Gợi ý khi NOVA nghĩ bí (chủ 28/12 vòng nghĩ, cách C): thầy đưa 1–3 câu theo mẫu; NOVA tự kiểm lại bằng luật của nó
+// trước khi tin, và chỉ nhớ khi chủ bấm Đúng. Giới hạn như /tai /mieng (theo IP, hết hạn mức thì thôi).
+export const HE_NGHI = `Bạn giúp NOVA, một trí tuệ chỉ hiểu tiếng Việt có kiểm soát, khi nó nghĩ bí. Trả lời câu hỏi bằng 1–3 câu ngắn, mỗi câu theo ĐÚNG một mẫu: "X là Y.", "X không là Y.", "X có Y.", "X không có Y.", "X P." (P là một việc: "Chim bay."), "X không P.", "X ở Y.", "X dùng để Y.", "Thức ăn của X là Y.".
+Câu đầu tiên trả lời THẲNG câu hỏi (dùng đúng tên vật trong câu hỏi), các câu sau là lý do. X, Y là danh từ ngắn 1–4 từ. Chỉ viết điều CHẮC CHẮN đúng, kiến thức phổ thông; không chắc thì trả {"cau":[]}.
+Trả về đúng JSON: {"cau":["...", "..."]}`
+async function goiYNghi(req, env) {
+  if (env.GIOI_HAN) { const { success } = await env.GIOI_HAN.limit({ key: (req.headers.get('cf-connecting-ip') || 'x') + 'nghi' }); if (!success) return { loi: 'qua_nhanh' } }
+  const b = await req.json().catch(() => ({}))
+  const tt = await docTT(env)
+  if (hetNay(tt)) return { loi: 'het_han_muc' }
+  const cat = (x, n) => String(x || '').replace(/\s+/g, ' ').trim().slice(0, n)
+  const hoi = cat(b.hoi, 200)
+  if (hoi.length < 4) return { loi: 'rong' }
+  const biet = (Array.isArray(b.biet) ? b.biet : []).map((x) => cat(x, 120)).filter(Boolean).slice(0, 12)
+  const ra = await goiAI(env.AI, AI_SOAN, { messages: [{ role: 'system', content: HE_NGHI }, { role: 'user', content: `Câu hỏi: ${hoi}` + (biet.length ? `\nNOVA đã biết: ${biet.join(' ')}` : '') }], max_tokens: 800, reasoning_effort: 'low', response_format: { type: 'json_object' } }, { neuron: 0 })
+  const j = docJSON(ra)
+  return { cau: (Array.isArray(j?.cau) ? j.cau : []).map((c) => cat(c, 160)).filter((c) => c.length > 3).slice(0, 3) }
+}
+
 // Giáo án chủ nạp (AI bên ngoài soạn), chủ 20/12: "đưa nhiều thật nhiều câu nhưng xếp NOVA tiếp nhận từ từ".
 // /nap chỉ cất câu vào HÀNG CHỜ (KV 'cho:<giờ>', mỗi lần một khóa, không ghi 'tt', không tốn AI).
 // Mỗi lần cron lấy tối đa NAP_MOI_LAN câu đầu hàng: lọc như câu thầy viết → gemma chấm → câu đạt thành bài
@@ -532,6 +551,7 @@ export default {
       if (url.pathname === '/nap-thang' && req.method === 'POST') return json(req, await napThang(req, env))
       if (url.pathname === '/dong-nghia') return json(req, await dongNghia(req, env))
       if (url.pathname === '/nap' && req.method === 'POST') return json(req, await napGiaoAn(req, env))
+      if (url.pathname === '/nghi' && req.method === 'POST') return json(req, await goiYNghi(req, env))
       if ((url.pathname === '/tai' || url.pathname === '/mieng') && req.method === 'POST') return json(req, await taiMieng(req, env, url.pathname.slice(1)))
       if (url.pathname === '/bao-cao') return json(req, await baoCao(env, url.searchParams.get('hang') === '1'))
       if (url.pathname === '/vinh-danh') return json(req, await vinhDanh(env))

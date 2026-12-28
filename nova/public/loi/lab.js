@@ -32,6 +32,7 @@ import { danCua, themDan } from './ten-noi.js'
 import { doanKT } from './doan-kt.js'
 import { tuSuy, tuHoiThay } from './tu-hoc.js'
 import { timTheoDacDiem } from './giong.js'
+import { nghi, hocNghi, kiemGoiY } from './vong-nghi.js'
 import { keChuyen, KE_RE, DO_RE } from './vui.js'
 import { suaTenNoi, ghiTenNoi, tachNghia, theoNghia } from './loc-rac.js'
 import { troChuyen } from './tro-chuyen.js'
@@ -983,6 +984,24 @@ export const BAI = [
     const kn = moi(); daySo(kn, ['Pháp là quốc gia.', 'Thủ đô của Pháp là Pa-ri.', 'Cam là quả.', 'Nước cam là đồ uống.', 'Hồng là hoa.'])
     ok(kn.khoaCua('nước Pháp') === kn.khoaCua('Pháp') && kn.khoaCua('nước cam') !== kn.khoaCua('cam') && kn.khoaCua('sông Hồng') !== kn.khoaCua('hồng'), '“nước Pháp” = Pháp; “nước cam”, “sông Hồng” giữ nguyên')
     return Object.keys(mong).length + ' câu đọc đúng cấu trúc; câu ghép học đủ vế'
+  } },
+  { gd: 'thêm', so: 36, ten: 'Vòng nghĩ: hai loại rời nhau, ngoại lệ, loại trừ, "vừa … vừa …", rút kinh nghiệm', chay() {
+    const k = moi(); daySo(k, ['Cá là động vật.', 'Thú là động vật.', 'Chim là động vật.', 'Cá mập là cá.', 'Mèo là thú.', 'Chim cánh cụt là chim.', 'Sẻ là chim.', 'Vịt là chim.', 'Thú đẻ con.', 'Chim đẻ trứng.', 'Cá đẻ trứng.', 'Rùa đẻ trứng.', 'Chim bay.', 'Chim cánh cụt không bay.', 'Vịt bơi.', 'Cá bơi.'])
+    const a = nghi(k, 'Cá mập có phải là thú không?'); ok(a && /không phải là thú/i.test(a.chu) && a.nghi.luat.some((l) => l.startsWith('roi:')), a?.chu)
+    const b = nghi(k, 'Chim cánh cụt có bay không?'); ok(b && /không bay/i.test(b.chu) && b.nghi.buoc.some((x) => /ngoại lệ/.test(x)), b?.chu)
+    const c = nghi(k, 'Mèo có đẻ trứng không?'); ok(c && /không đẻ trứng/i.test(c.chu), c?.chu)
+    const d = nghi(k, 'Con gì vừa biết bay vừa biết bơi?'); ok(d && /vịt/i.test(d.chu) && !/chim cánh cụt|sẻ/i.test(d.chu), d?.chu)
+    const e = nghi(k, 'Con gì là chim mà không biết bay?'); ok(e && /chim cánh cụt/i.test(e.chu) && !/vịt|sẻ/i.test(e.chu), e?.chu)
+    hocNghi(k, a.nghi.luat, false); hocNghi(k, a.nghi.luat, false)
+    const a2 = nghi(k, 'Cá mập có phải là thú không?'); ok(!a2 || !a2.nghi.luat.some((l) => l.startsWith('roi:')), 'luật sai 2 lần thì bỏ')
+    // C: gợi ý của thầy trái với điều đã biết thì bỏ; câu đầu phải nói về đúng vật.
+    const k3 = moi(); daySo(k3, ['Cá là động vật.', 'Thú là động vật.', 'Cá mập là cá.', 'Mèo là thú.'])
+    const g = kiemGoiY(k3, 'Cá mập có vây không?', ['Cá mập là thú.', 'Cá mập có vây.'])
+    ok(g === null || !/là thú/.test(g.cau), 'bỏ "cá mập là thú"')
+    const g2 = kiemGoiY(k3, 'Mèo có râu không?', ['Mèo có râu.', 'Mèo là thú.'])
+    ok(g2 && g2.cau === 'Mèo có râu.' && /mình cũng biết: mèo là thú/i.test(g2.chu), g2?.chu)
+    ok(!kiemGoiY(k3, 'Mèo có râu không?', ['Chó có râu.']), 'không nói về đúng vật thì bỏ')
+    return d.chu
   } },
   { gd: 'thêm', so: 35, ten: 'Phân biệt giống: "là một giống gà", gà nào có…, con gà có … là gà gì', chay() {
     const k = moi(); daySo(k, ['Gà là gia cầm.', 'Gà có lông.', 'Gà ri là một giống gà.', 'Gà Đông Tảo là một giống gà.', 'Gà ác là một loại gà.', 'Gà Đông Tảo có chân to.', 'Gà ác có da đen.', 'Gà ác có xương đen.', 'Gà ác được dùng để hầm thuốc bắc.', 'Hổ là một loài thú.', 'Thú có lông.'])
