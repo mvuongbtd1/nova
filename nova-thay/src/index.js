@@ -417,6 +417,33 @@ async function napGiaoAn(req, env) {
   await env.KHO.put('cho:' + String(Date.now()).padStart(15, '0') + ':' + String(napDem++ % 1e6).padStart(6, '0') + Math.random().toString(36).slice(2, 6), JSON.stringify({ chu_de: chuDe, cau }), { metadata: { n: cau.length } })
   return { vao_hang: cau.length }
 }
+// Sao lưu não máy chủ (chủ 29/12, cách A): máy của chủ gửi tệp .nova đã nén gzip, KV 'sl:<ngày>' (mỗi ngày một bản,
+// gửi lại trong ngày thì ghi đè), giữ 7 bản. Chỉ mã chủ gửi / xem / tải. Không tốn AI.
+const SL_GIU = 7, SL_TOI_DA = 24 * 1024 * 1024
+const laNgay = (x) => /^\d{4}-\d{2}-\d{2}$/.test(x || '')
+async function saoLuu(req, env, url) {
+  if (!env.MA_CHU || req.headers.get('x-ma-chu') !== env.MA_CHU) return json(req, { loi: 'sai_ma' }, 403)
+  const ds = async () => (await env.KHO.list({ prefix: 'sl:' })).keys.map((k) => ({ ngay: k.name.slice(3), ...(k.metadata || {}) })).sort((a, b) => (a.ngay < b.ngay ? -1 : 1))
+  if (req.method === 'POST') {
+    const b = await req.arrayBuffer()
+    if (b.byteLength < 20) return json(req, { loi: 'tệp rỗng' }, 400)
+    if (b.byteLength > SL_TOI_DA) return json(req, { loi: 'bộ não quá lớn (' + Math.round(b.byteLength / 1048576) + ' MB nén)' }, 413)
+    const u8 = new Uint8Array(b, 0, 2)
+    if (u8[0] !== 0x1f || u8[1] !== 0x8b) return json(req, { loi: 'phải nén gzip' }, 400)
+    const ngay = laNgay(url.searchParams.get('ngay')) ? url.searchParams.get('ngay') : ngayVN(Date.now())
+    const meta = { luc: Date.now(), kb: Math.round(b.byteLength / 1024), dong: parseInt(url.searchParams.get('dong') || '0', 10) || 0 }
+    await env.KHO.put('sl:' + ngay, b, { metadata: meta })
+    let l = await ds()
+    for (const x of l.slice(0, Math.max(0, l.length - SL_GIU))) await env.KHO.delete('sl:' + x.ngay)
+    l = l.slice(-SL_GIU)
+    return json(req, { ok: true, ngay, ...meta, ds: l })
+  }
+  const ngay = url.searchParams.get('ngay')
+  if (!laNgay(ngay)) return json(req, { ds: await ds() })
+  const b = await env.KHO.get('sl:' + ngay, 'arrayBuffer')
+  if (!b) return json(req, { loi: 'không có bản ngày ' + ngay }, 404)
+  return new Response(b, { headers: { 'content-type': 'application/gzip', 'cache-control': 'no-store', ...cors(req) } })
+}
 // Từ đồng nghĩa chung (chủ 22/12): KV 'dong_nghia' = [{ tu, chuan }]. Ai cũng đọc được (GET /dong-nghia);
 // chỉ chủ (x-ma-chu) thêm / bỏ. Máy NOVA tải về khi mở và khi đồng bộ, đổi từ → từ chuẩn trước khi hiểu.
 const DN_TOI_DA = 5000
@@ -551,6 +578,7 @@ export default {
       if (url.pathname === '/vec' && req.method === 'POST') return json(req, await soNghia(req, env))
       if (url.pathname === '/nap-thang' && req.method === 'POST') return json(req, await napThang(req, env))
       if (url.pathname === '/dong-nghia') return json(req, await dongNghia(req, env))
+      if (url.pathname === '/sao-luu') return await saoLuu(req, env, url)
       if (url.pathname === '/nap' && req.method === 'POST') return json(req, await napGiaoAn(req, env))
       if (url.pathname === '/nghi' && req.method === 'POST') return json(req, await goiYNghi(req, env))
       if ((url.pathname === '/tai' || url.pathname === '/mieng') && req.method === 'POST') return json(req, await taiMieng(req, env, url.pathname.slice(1)))

@@ -1516,7 +1516,7 @@ export const API = {
     const o = await taiAnhMay(); if (!o) return { ok: false, loi: 'Không tải được não trên mây (mất mạng?)' }
     const vai = kho.cauHinh('vai', 'chu')
     const moi = Kho.tuAnh(o); moi.datCauHinh('vai', vai)
-    await kho.choLuu(); await thayNao(moi)
+    await kho.choLuu(); kho.nghe = null; await thayNao(moi)
     return { ok: true, so: moi.nhom.get('md:')?.size || 0 }
   },
   async hoanTac(nhom) { const ok = kho.hoanTacNhom(nhom); await kho.choLuu(); return ok },
@@ -1591,7 +1591,8 @@ export const API = {
   async datDiemLuu(ten) { kho.datDiemLuu(ten); await kho.choLuu(); return true },
   xuat() { return kho.xuat() },
   kiemTep(chu) { return Kho.nhap(chu).menhDe().length },
-  async thayNao(chu) { const moi = Kho.nhap(chu); await kho.choLuu(); await thayNao(moi); return true },
+  // Thay xong thì ngắt ghi của bộ não cũ (kho.nghe = null) cho tới khi trang tải lại: không lẫn dòng cũ vào não mới.
+  async thayNao(chu) { const moi = Kho.nhap(chu); await kho.choLuu(); kho.nghe = null; await thayNao(moi); return true },
   // ---------- thầy AI ----------
   // Gửi câu hỏi cho thầy, tải bài mới và học. Mất mạng thì thôi, lần sau học tiếp (nhớ chỗ đã học: 'thay_tu').
   async thiThu(ds) { return thiThu(ds) },

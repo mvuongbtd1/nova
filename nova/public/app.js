@@ -104,7 +104,8 @@ async function batDau() {
   setTimeout(chayNgam, 1500)
   // Học từ thầy AI: lúc mở và mỗi 15 phút khi app đang mở (điện thoại không cho chạy ngầm khi tắt app).
   setTimeout(hocThay, 3000)
-  setInterval(() => { if (!document.hidden) hocThay() }, 15 * 60e3)
+  setInterval(() => { if (!document.hidden) { hocThay(); saoLuuMay(true) } }, 15 * 60e3)
+  veSaoLuu(); setTimeout(() => saoLuuMay(true), 20000)
 }
 
 // ---------- thẻ ----------
@@ -522,6 +523,65 @@ $('taiMay').addEventListener('click', async () => {
   $('taiMay').disabled = true; $('taiMay').textContent = 'Đang tải…'
   const r = await goi('taiNaoMay')
   if (r.ok) location.reload(); else { alert(r.loi); $('taiMay').disabled = false; $('taiMay').textContent = 'Tải não mới từ mây' }
+})
+// ---------- Sao lưu não lên mây (chủ 29/12, cách A) ----------
+// Máy của chủ (đã nhập mã chủ) tự gửi bộ não (tệp .nova nén gzip) lên thầy AI mỗi ngày một lần; giữ 7 bản.
+// Khôi phục: chọn một ngày, tải về, kiểm tra mã rồi thay bộ não. Máy khách / chưa có mã thì không tự gửi.
+const ngayMayVN = () => new Date(Date.now() + 7 * 3600e3).toISOString().slice(0, 10)
+async function nenGzip(chu) { return new Response(new Blob([chu]).stream().pipeThrough(new CompressionStream('gzip'))).arrayBuffer() }
+async function moGzip(b) { return new Response(new Blob([b]).stream().pipeThrough(new DecompressionStream('gzip'))).text() }
+let dangSaoLuu = false
+async function saoLuuMay(tuDong) {
+  if (!san || dangSaoLuu || typeof CompressionStream !== 'function') return null
+  if (tuDong && (laKhach || localStorage.getItem('nova_sl_ngay') === ngayMayVN())) return null
+  const ma = tuDong ? localStorage.getItem('nova_ma_chu') : layMaChu()
+  if (!ma) return null
+  dangSaoLuu = true
+  try {
+    const chu = await goi('xuat')
+    let dong = 0; try { dong = JSON.parse(chu).so_dong || 0 } catch (e) {}
+    const b = await nenGzip(chu)
+    const r = await fetch(THAY_URL + '/sao-luu?dong=' + dong + '&ngay=' + ngayMayVN(), { method: 'POST', headers: { 'content-type': 'application/gzip', 'x-ma-chu': ma }, body: b })
+    const d = await r.json().catch(() => ({}))
+    if (d.loi === 'sai_ma') { localStorage.removeItem('nova_ma_chu'); return { loi: 'Mã chủ không đúng.' } }
+    if (!r.ok || !d.ok) return { loi: d.loi || 'máy chủ trả lỗi ' + r.status }
+    localStorage.setItem('nova_ma_chu', ma); localStorage.setItem('nova_sl_ngay', d.ngay); localStorage.setItem('nova_sl_tin', `${d.ngay} · ${soVN(d.kb)} KB nén`)
+    veSaoLuu()
+    return d
+  } catch (e) { return { loi: String(e.message || e) } } finally { dangSaoLuu = false }
+}
+function veSaoLuu() { const t = localStorage.getItem('nova_sl_tin'); $('slTin').textContent = t ? 'Bản gần nhất trên mây: ' + t : (laKhach ? 'Máy khách không sao lưu lên mây.' : 'Chưa sao lưu lên mây (cần mã chủ).') }
+$('slGui').addEventListener('click', async () => {
+  $('slGui').disabled = true; $('slTin').textContent = 'Đang nén và gửi…'
+  const r = await saoLuuMay(false)
+  $('slGui').disabled = false
+  if (!r) veSaoLuu(); else if (r.loi) $('slTin').textContent = 'Chưa sao lưu được: ' + r.loi; else veSaoLuu()
+})
+$('slKhoiPhuc').addEventListener('click', async () => {
+  const ds = $('slDs')
+  if (ds.childElementCount) { ds.innerHTML = ''; return }
+  const ma = layMaChu(); if (!ma) return
+  try {
+    const r = await fetch(THAY_URL + '/sao-luu', { headers: { 'x-ma-chu': ma } }); const d = await r.json()
+    if (d.loi === 'sai_ma') { localStorage.removeItem('nova_ma_chu'); alert('Mã chủ không đúng.'); return }
+    localStorage.setItem('nova_ma_chu', ma)
+    if (!d.ds || !d.ds.length) { ds.innerHTML = '<div class="mo">Trên mây chưa có bản sao lưu nào.</div>'; return }
+    ds.innerHTML = d.ds.slice().reverse().map((x) => `<button class="nut nho phu" data-ngay="${x.ngay}">${ten7(x.ngay)} · ${soVN(x.kb || 0)} KB</button>`).join('')
+  } catch (e) { alert('Không nối được máy chủ: ' + (e.message || e)) }
+})
+$('slDs').addEventListener('click', async (e) => {
+  const ngay = e.target.dataset?.ngay; if (!ngay) return
+  if (!confirm(`Thay bộ não trên máy này bằng bản sao lưu ngày ${ten7(ngay)}? Những gì dạy sau ngày đó trên máy này sẽ mất.`)) return
+  try {
+    e.target.disabled = true; e.target.textContent = 'Đang tải…'
+    const r = await fetch(THAY_URL + '/sao-luu?ngay=' + ngay, { headers: { 'x-ma-chu': localStorage.getItem('nova_ma_chu') || '' } })
+    if (!r.ok) throw new Error('máy chủ trả lỗi ' + r.status)
+    const chu = await moGzip(await r.arrayBuffer())
+    const n = await goi('kiemTep', chu)
+    await goi('thayNao', chu)
+    localStorage.setItem('nova_sl_ngay', ngayMayVN())
+    alert(`Đã khôi phục: ${soVN(n)} mệnh đề.`); location.reload()
+  } catch (er) { alert('Không khôi phục được: ' + (er.message || er)); e.target.disabled = false; e.target.textContent = ten7(ngay) }
 })
 $('nhap').addEventListener('change', async () => {
   const f = $('nhap').files[0]; if (!f) return

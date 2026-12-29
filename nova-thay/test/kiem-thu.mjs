@@ -319,4 +319,26 @@ await t('rút lại câu sai (bo) qua /nap-thang', async () => {
   assert.deepEqual(JSON.parse(kv8.get('bai:000000001')).bo, ['Vòng hoa là hoa.'])
   assert.equal(JSON.parse(kv8.get('tt')).seq, 1, 'bài chỉ có bo mà không lưu seq')
 })
+await t('sao lưu não: chỉ mã chủ, gzip, giữ 7 bản, tải lại đúng', async () => {
+  const kv = new Map()
+  const KHO = { async get(k, kieu) { const v = kv.get(k); return v == null ? null : kieu === 'arrayBuffer' ? v.v : kieu === 'json' ? JSON.parse(v.v) : v.v },
+    async put(k, v, o) { kv.set(k, { v, m: o?.metadata }) }, async delete(k) { kv.delete(k) },
+    async list({ prefix }) { return { keys: [...kv.keys()].filter((k) => k.startsWith(prefix)).sort().map((name) => ({ name, metadata: kv.get(name).m })) } } }
+  const env = { KHO, MA_CHU: 'ma-chu-thu' }
+  const { gzipSync, gunzipSync } = await import('node:zlib')
+  const goi = (path, o = {}) => W.fetch(new Request('https://x' + path, { ...o, headers: { origin: 'https://nova.mvuongweb.online', ...(o.headers || {}) } }), env)
+  const nen = gzipSync(Buffer.from('{"dinh_dang":"nova","nk":[1,2,3]}'))
+  assert.equal((await goi('/sao-luu', { method: 'POST', body: nen })).status, 403)
+  assert.equal((await goi('/sao-luu', { method: 'POST', body: nen, headers: { 'x-ma-chu': 'sai' } })).status, 403)
+  assert.equal((await goi('/sao-luu', { method: 'POST', body: 'không nén gì cả, chữ thường thôi', headers: { 'x-ma-chu': 'ma-chu-thu' } })).status, 400)
+  for (let d = 1; d <= 9; d++) { const r = await goi('/sao-luu?dong=3&ngay=2026-12-0' + d, { method: 'POST', body: nen, headers: { 'x-ma-chu': 'ma-chu-thu' } }); assert.equal(r.status, 200) }
+  const l = await (await goi('/sao-luu', { headers: { 'x-ma-chu': 'ma-chu-thu' } })).json()
+  assert.deepEqual(l.ds.map((x) => x.ngay), ['2026-12-03', '2026-12-04', '2026-12-05', '2026-12-06', '2026-12-07', '2026-12-08', '2026-12-09'])
+  assert.equal(l.ds[0].dong, 3)
+  const t = await goi('/sao-luu?ngay=2026-12-09', { headers: { 'x-ma-chu': 'ma-chu-thu' } })
+  assert.equal(t.headers.get('access-control-allow-origin'), 'https://nova.mvuongweb.online')
+  assert.equal(gunzipSync(Buffer.from(await t.arrayBuffer())).toString(), '{"dinh_dang":"nova","nk":[1,2,3]}')
+  assert.equal((await goi('/sao-luu?ngay=2026-12-01', { headers: { 'x-ma-chu': 'ma-chu-thu' } })).status, 404)
+  assert.equal((await goi('/sao-luu?ngay=2026-12-09')).status, 403, 'không mã thì không tải')
+})
 console.log(`Xong: ${ok} bài đạt`)
