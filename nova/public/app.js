@@ -230,7 +230,7 @@ function traLoi(r) {
   // Khung chỉ có câu trả lời (chủ 20/12). "(Hiểu là …)", độ chắc, "(… c = …)" và lý do: chạm vào khung mới hiện.
   const phu = [], chinh = []
   for (const dong of String(r.chu || '').split('\n')) (/^\((?:Hiểu là|Tai AI|Tai nơ-ron)/.test(dong) ? phu : chinh).push(dong.replace(/^\((.*)\)$/, '$1'))
-  let chu = chinh.join('\n')
+  let chu = (r.luoi && /^Lưới từ của/.test(String(r.chu || '')) ? chinh.filter((x) => !/^• /.test(x)) : chinh).join('\n')
   chu = chu.replace(/\s*\(([^()]*(?:c = [\d.]+|độ tin [\d.]+)[^()]*)\)/g, (_, x) => { phu.push(x); return '' }).replace(/\s+([.!?])/g, '$1')
   const d = bong('nova', thoat(chu))
   if (r.tt && TEN_TT[r.tt]) phu.unshift('Độ chắc: ' + TEN_TT[r.tt])
@@ -282,6 +282,16 @@ function traLoi(r) {
       b.onclick = async () => { await goi('chonBen', r.chon.cx, p.id); c.innerHTML = '<span class="mo">Đã ghi bên bạn chọn.</span>'; ve() }
       c.appendChild(b)
     }
+    d.appendChild(c)
+  }
+  // 🔗 Lưới từ (chủ 29/12): các từ nối với từ đang hỏi, chạm một từ để xem lưới của từ đó.
+  if (r.luoi?.tu && r.luoi.nhom) {
+    const c = document.createElement('details'); c.className = 'nghi luoi'
+    const TEN = { l: 'Thuộc loại', c: 'Loại con', d: 'Đồng nghĩa', t: 'Trái nghĩa', g: 'Liên quan', n: 'Trong nghĩa có' }
+    c.innerHTML = `<summary>🔗 Lưới từ: ${thoat(r.luoi.tu)}</summary>` + Object.entries(r.luoi.nhom).map(([k, ds]) =>
+      `<div class="nhom"><span class="mo">${TEN[k] || k}:</span> ${ds.map((w) => `<button class="tu" data-tu="${thoat(w)}">${thoat(w)}</button>`).join('')}</div>`).join('')
+    c.addEventListener('click', (e) => { const b = e.target.closest('button.tu'); if (!b) return; e.stopPropagation(); $('cau').value = 'lưới từ ' + b.dataset.tu; gui() })
+    if (/^Lưới từ của/.test(String(r.chu || ''))) c.open = true
     d.appendChild(c)
   }
   // 💭 Xem NOVA nghĩ (chủ 28/12): từng bước của vòng nghĩ; chủ chấm cách nghĩ đúng / sai.

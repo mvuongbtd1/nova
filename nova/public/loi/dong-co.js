@@ -30,6 +30,7 @@ import { KE_RE, keChuyen, DO_RE, raDo, chamDo, timConVat, noiVeThich } from './v
 import { taiNghia, daCo as daCoNghia, trangThai as ttNghia, doanYNghia, xoaNghia } from './nghia-gan.js'
 import { rutGon } from './rut-gon.js'
 import { traTu, noiTuDien, taiTuDien } from './tu-dien.js'
+import { taiLuoi, thayBang, noiLuoi, mucCua, TEN_MOI } from './luoi-tu.js'
 import { khongDau, themDauVoi, soKho, chuanKho, suaChuHoi, bienTheKhung } from './them-dau.js'
 import { chuanHoi, traLoiTuNhien } from './hoi-tu-nhien.js'
 import { suyDem } from './suy-dem.js'
@@ -497,6 +498,7 @@ async function hieuCau(cau, choDoan = true) {
   if (choDoan && ['co_khong', 'la_gi', 'o_dau', 'dem', 'phai_la'].includes(pt.kieu)) {
     const ct = String(pt.ve?.ct || pt.ct || '').trim()
     if (ct && !kho.biet(ct) && !/^(?:bạn|nova|cậu|em|mày|tôi|mình)$/i.test(ct)) { const k = await thuTaiNR(cau); if (k && k.tt !== 'chua_biet' && !k.chua_biet) return k }
+    if (ct && !kho.biet(ct) && !/^(?:bạn|nova|cậu|em|mày|tôi|mình)$/i.test(ct) && pt.kieu !== 'la_gi') { const k = await thuLuoi(cau, ct); if (k) return k }
   }
   if (pt.kieu === 'thieu_dau' || pt.kieu === 'chua_hieu' || pt.kieu === 'rong') {
     // Câu trò chuyện nói khác mẫu ("bạn rành tiếng Việt hông"): so chữ với câu ví dụ, trả lời luôn.
@@ -551,10 +553,15 @@ async function hieuCau(cau, choDoan = true) {
   if (ctMach && pt.kieu !== 'phan_thuc') mach = { ct: String(ctMach), cau: pt.cau }
   // "X là gì?" mà NOVA chưa có điều nào về X: tra từ điển mở (chủ 22/12).
   // Gặp từ lạ (chủ 23/12 "nova còn yếu từ vựng"): vẫn đọc nghĩa từ điển, và gửi "X là gì?" cho thầy dạy thành điều NOVA biết.
+  // Biết tên mà chưa biết đáp: lưới từ chỉ ra từ đồng nghĩa / loại cha đã biết thì hỏi theo từ đó (chủ 29/12).
+  if (r.chua_biet && choDoan && ['co_khong', 'o_dau', 'dem', 'phai_la', 'thuoc_tinh'].includes(pt.kieu)) {
+    const ct = String(pt.ve?.ct || pt.ct || '').trim()
+    if (ct && !/^(?:bạn|nova|cậu|em|mày|tôi|mình)$/i.test(ct)) { const k = await thuLuoi(cau, ct); if (k) return k }
+  }
   if (r.chua_biet && pt.kieu === 'la_gi') {
     const td = await traTu(pt.ct)
     if (td) {
-      const o = noiTuDien(td)
+      const o = await kemLuoi(noiTuDien(td), td.tu)
       if (!dangThi && !imLang && ghiCauChuaBiet(kho, `${hoa(String(pt.ct))} là gì?`)) { guiThaySau(); o.ly_do = [...(o.ly_do || []), 'Mình đã gửi từ này cho thầy AI, thầy sẽ dạy mình thêm.'] }
       return o
     }
@@ -606,6 +613,51 @@ export function gomCau(ten, ds) {
 }
 // Câu chỉ có một cái tên ("tây ninh?", "Bạc Liêu?", "gà?"): tìm trong điều đã biết → từ điển → trả lời luôn, không hỏi lại.
 const TU_HOI_TEN = /(?:^|\s)(?:gì|mấy|đâu|ai|nào|sao|bao nhiêu|là|có|ở|không|của|và|thì|với)(?:\s|$)/i
+// Lưới từ (chủ 29/12): thêm một dòng liên hệ dưới nghĩa từ điển, kèm nút xem lưới.
+async function kemLuoi(o, tu) {
+  const lt = await taiLuoi(), m = mucCua(lt, tu)
+  if (!m) return o
+  const dong = ['l', 'd', 't', 'g'].filter((k) => m.o[k] && m.o[k].length).map((k) => `${TEN_MOI[k].toLowerCase()}: ${m.o[k].slice(0, 4).join(', ')}`)
+  return { ...o, ...(dong.length ? { chu: o.chu + `\nLưới từ: ${dong.join(' · ')}.` } : {}), luoi: noiLuoi(lt, m.tu)?.luoi }
+}
+// Từ lạ trong câu hỏi: lưới từ chỉ ra từ đã biết đứng thay (đồng nghĩa, hoặc loại cha) → hỏi lại bằng từ đó, ghi rõ "theo lưới từ".
+async function thuLuoi(cau, ct) {
+  const lt = await taiLuoi()
+  const t = lt && thayBang(lt, ct, (w) => kho.biet(w))
+  if (!t) return null
+  const i = String(cau).toLowerCase().indexOf(String(ct).toLowerCase())
+  if (i < 0) return null
+  const c2 = hoa(String(cau).slice(0, i) + t.thay + String(cau).slice(i + String(ct).length))
+  const r = await hieuCau(c2, false)
+  if (!r || r.doan || r.chua_biet || r.tt === 'chua_biet' || /^(?:\([^\n]*\n)?(?:Mình chưa|Ý bạn là|Bạn gõ có dấu)/.test(String(r.chu || ''))) return null
+  const cach = t.cach === 'dong' ? `“${ct}” đồng nghĩa với “${t.thay}”` : `“${ct}” là một loại ${t.chuoi.slice(1).join(' → ')}`
+  return { ...r, chu: `(Theo lưới từ: ${cach}, nên mình trả lời theo ${t.thay}${t.cach === 'loai' ? ', chưa chắc' : ''}.)\n` + String(r.chu).replace(/^\(Hiểu là[^\n]*\n/, ''),
+    tt: t.cach === 'loai' ? 'gia_thuyet' : (r.tt === 'da_xac_minh' ? 'chua_chac' : r.tt), luoi: noiLuoi(lt, ct)?.luoi,
+    ly_do: [`Lưới từ (rút từ từ điển): ${t.chuoi.join(' → ')}.`, ...(r.ly_do || [])] }
+}
+// Hỏi về mối liên hệ của một từ: "lưới từ chó", "chó liên quan tới những từ nào", "từ đồng nghĩa với ô tô", "nóng trái nghĩa với gì".
+const LUOI_RE = [
+  [/^(?:xem\s+)?(?:lưới từ|liên hệ|mối liên hệ)(?:\s+của)?\s+(?:từ\s+)?["“]?(.+?)["”]?\s*\??$/i, null],
+  [/^(?:các\s+|những\s+)?từ\s+(?:liên quan|gần nghĩa|cùng nhóm)\s+(?:với|tới|đến)\s+["“]?(.+?)["”]?\s*\??$/i, ['g', 'n', 'l', 'c', 'd']],
+  [/^(?:từ\s+)?["“]?(.+?)["”]?\s+(?:liên quan|gần nghĩa|liên hệ)\s+(?:với|tới|đến)\s+(?:những\s+|các\s+)?(?:từ\s+)?(?:gì|nào)\s*\??$/i, ['g', 'n', 'l', 'c', 'd']],
+  [/^(?:các\s+|những\s+)?từ\s+đồng nghĩa\s+(?:với|của)\s+["“]?(.+?)["”]?(?:\s+là gì)?\s*\??$/i, ['d']],
+  [/^(?:từ\s+)?["“]?(.+?)["”]?\s+đồng nghĩa\s+(?:với\s+)?(?:từ\s+)?(?:gì|nào)\s*\??$/i, ['d']],
+  [/^(?:các\s+|những\s+)?từ\s+trái nghĩa\s+(?:với|của)\s+["“]?(.+?)["”]?(?:\s+là gì)?\s*\??$/i, ['t']],
+  [/^(?:từ\s+)?["“]?(.+?)["”]?\s+trái nghĩa\s+(?:với\s+)?(?:từ\s+)?(?:gì|nào)\s*\??$/i, ['t']],
+  [/^(?:có\s+)?(?:những\s+|các\s+)?loại\s+(.+?)\s+(?:nào|gì)\s+trong từ điển\s*\??$/i, ['c']],
+]
+async function hoiLuoi(cau) {
+  const s = String(cau).trim()
+  for (const [re, chi] of LUOI_RE) {
+    const m = s.match(re)
+    if (!m || m[1].split(/\s+/).length > 4) continue
+    const lt = await taiLuoi()
+    const o = lt && noiLuoi(lt, m[1], chi)
+    if (o) return { ...o, tt: 'tu_dien', ly_do: ['Lưới từ rút tự động từ Wiktionary tiếng Việt và ConceptNet (CC BY-SA 4.0). Đây là mối liên hệ giữa các TỪ, chưa phải điều mình đã học; thầy AI đang chấm dần.'] }
+    return { chu: `Lưới từ chưa có mối liên hệ ${chi && chi.length === 1 ? TEN_MOI[chi[0]].toLowerCase() + ' ' : ''}nào cho “${m[1]}”.`, tt: 'chua_biet' }
+  }
+  return null
+}
 async function hoiTen(cau, laTen = false) { // laTen: đã biết chắc là một cái tên (con vật), bỏ giới hạn số chữ
   const hoiDau = /\?\s*$/.test(cau)
   const x = String(cau).replace(/[?.!]+\s*$/, '').replace(/\s+(?:vậy|nhỉ|nhở|hả|à|ạ|thế|ta)\s*$/i, '').trim()
@@ -619,7 +671,7 @@ async function hoiTen(cau, laTen = false) { // laTen: đã biết chắc là m�
     if (chu) return { chu, tt: 'tra_cuu', ly_do: b.nguon.slice(0, 20) }
   }
   const td = await traTu(x)
-  if (td) return noiTuDien(td)
+  if (td) return kemLuoi(noiTuDien(td), td.tu)
   if (!hoiDau) return null
   if (!dangThi && !imLang && ghiCauChuaBiet(kho, `${x} là gì?`)) guiThaySau()
   return { chu: `Mình chưa biết về ${thuong1(x)}.`, tt: 'chua_biet', ly_do: ['Mình đã gửi tên này cho thầy AI, thầy sẽ dạy mình.'] }
@@ -666,7 +718,7 @@ async function traLoiBiet(pt, cau, choDoan) {
   if (g) return g
   if (!dangThi && !imLang && ghiCauChuaBiet(kho, cau.trim())) guiThaySau()
   const td = await traTu(x)
-  if (td) { const o = noiTuDien(td); return { ...o, chu: `Mình chưa học về ${thuong1(x)}, nhưng ${o.chu.replace(/^T/, 't')}` } }
+  if (td) { const o = await kemLuoi(noiTuDien(td), td.tu); return { ...o, chu: `Mình chưa học về ${thuong1(x)}, nhưng ${o.chu.replace(/^T/, 't')}` } }
   return { chu: `Mình chưa biết về ${thuong1(x)}.`, tt: 'chua_biet', ly_do: ['Mình đã gửi câu hỏi này cho thầy AI, thầy sẽ dạy mình.'] }
 }
 
@@ -1253,6 +1305,8 @@ export const API = {
     // Lời nhờ ("cho mình biết chút về ếch nhé", "hãy miêu tả…", "kể tên vài loại chó đi"): không phải câu dạy. Tai nghe ra câu hỏi
     // và bộ não trả lời được thì trả lời luôn, không để gui0 ghi nhớ nhầm (chủ 28/12).
     if (NHO_RE.test(String(cau).trim())) { const t = await taiTraLoi(cau); if (t) return t }
+    // Lưới từ (chủ 29/12): hỏi liên hệ / lưới của một từ thì trả lời từ lưới; đồng / trái nghĩa thì hỏi kho trước.
+    if (!/đồng nghĩa|trái nghĩa/i.test(cau)) { const l = await hoiLuoi(cau); if (l) return l }
     imLang = true
     let ra
     try { ra = await API.gui0(cau) } finally { imLang = false }
@@ -1261,6 +1315,7 @@ export const API = {
     const hong = !ra.doan && !HIEU_VAI_RE.test(String(ra.chu || '')) && !(/^\(Hiểu là/.test(String(ra.chu || '')) && ra.tt === 'chua_biet') && (ra.tt === 'chua_biet' || /^(?:\(Hiểu là[^\n]*\n)?(?:Mình chưa hiểu|Mình chưa biết|Bạn gõ có dấu)/.test(String(ra.chu || '')))
     // Đã "hiểu là" một câu khác (sửa chữ) mà chưa biết đáp: cách mới thử thêm, tìm ra cách hiểu trả lời được thì hỏi lại.
     if (!hong && ra.tt === 'chua_biet' && /^\(Hiểu là/.test(String(ra.chu || '')) && !ra.doan) { const t = await taiTraLoi(cau); if (t) return t; const m = await hieuMoi(cau, false); if (m) return m }
+    if (hong && /đồng nghĩa|trái nghĩa/i.test(cau)) { const l = await hoiLuoi(cau); if (l && l.tt !== 'chua_biet') return l }
     if (!hong) return ra
     // Cách mới (chắc): khuôn đã học khớp đúng.
     { const m = await hieuMoi(cau, true); if (m) return m }

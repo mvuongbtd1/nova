@@ -1,9 +1,13 @@
-tu-dien.json — dữ liệu từ điển của NOVA
+tu-dien.json và luoi-tu.json — dữ liệu từ điển và lưới từ của NOVA
 
-Nguồn: các định nghĩa có nguồn Wiktionary tiếng Việt (https://vi.wiktionary.org), lấy qua cơ sở dữ liệu
-của dự án minhqnd/dictionary (https://github.com/minhqnd/dictionary). Rút gọn bằng nova/cong-cu/tu-dien.py
-(chỉ giữ từ tiếng Việt, tối đa 2 nghĩa mỗi từ).
+Nguồn:
+- Các định nghĩa và quan hệ từ (đồng nghĩa, trái nghĩa, liên quan) có nguồn Wiktionary tiếng Việt (https://vi.wiktionary.org)
+  và Wiktionary tiếng Anh (phần từ tiếng Việt, https://en.wiktionary.org), lấy qua cơ sở dữ liệu của dự án
+  minhqnd/dictionary (https://github.com/minhqnd/dictionary).
+- Các cạnh tiếng Việt – tiếng Việt của ConceptNet 5.7 (https://conceptnet.io), giấy phép CC BY-SA 4.0.
+Dựng bằng nova/cong-cu/luoi-tu.py (chỉ giữ từ tiếng Việt, tối đa 5 nghĩa mỗi từ; mối "loại" rút tự động từ định nghĩa
+và từ ghép, có thể sai).
 
 Giấy phép: Creative Commons Ghi công – Chia sẻ tương tự 4.0 (CC BY-SA 4.0),
 https://creativecommons.org/licenses/by-sa/4.0/deed.vi
-Tệp này KHÔNG theo giấy phép MIT của mã nguồn NOVA. Dùng lại thì giữ ghi công và giấy phép trên.
+Hai tệp này KHÔNG theo giấy phép MIT của mã nguồn NOVA. Dùng lại thì giữ ghi công và giấy phép trên.

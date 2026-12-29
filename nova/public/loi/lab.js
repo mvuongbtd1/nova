@@ -17,6 +17,7 @@ import { apKhuon, noiDap, dungMach, LOAI_DAP, khuonHoiHopLe } from './cach-noi.j
 import { taiHopLe, miengHopLe } from './tai-mieng.js'
 import { locGiaoAn, tachDong, yeuCauSoan } from './huan-luyen.js'
 import { TaiNoRon } from './tai-no-ron.js'
+import { thayBang, noiLuoi, mucCua } from './luoi-tu.js'
 import { soMoi, ghiLuot, theoMach, traLy } from './mach-chuyen.js'
 import { traHoSo, chuanSoDo, hoSo, hoSoChu } from './ho-so.js'
 import { giaiDeBai, docDongNghia, apDongNghia, hocCau, gomCau } from './dong-co.js'
@@ -984,6 +985,20 @@ export const BAI = [
     const kn = moi(); daySo(kn, ['Pháp là quốc gia.', 'Thủ đô của Pháp là Pa-ri.', 'Cam là quả.', 'Nước cam là đồ uống.', 'Hồng là hoa.'])
     ok(kn.khoaCua('nước Pháp') === kn.khoaCua('Pháp') && kn.khoaCua('nước cam') !== kn.khoaCua('cam') && kn.khoaCua('sông Hồng') !== kn.khoaCua('hồng'), '“nước Pháp” = Pháp; “nước cam”, “sông Hồng” giữ nguyên')
     return Object.keys(mong).length + ' câu đọc đúng cấu trúc; câu ghép học đủ vế'
+  } },
+  { gd: 'thêm', so: 39, ten: 'Lưới từ: liên hệ giữa các từ (loại, loại con, đồng / trái nghĩa, liên quan); từ lạ mượn từ đồng nghĩa hoặc loại cha đã biết', chay() {
+    const lt = { 'mô-bi-lét': { l: ['xe đạp'] }, 'xe đạp': { l: ['xe'], c: ['mô-bi-lét'] }, 'xe hơi': { d: ['ô tô', 'xế hộp'] }, 'đẹp': { t: ['xấu'], g: ['xinh xắn'] }, 'chó lài': { l: ['chó'] }, 'cá lạ': { l: ['cá vây tia'] }, 'cá vây tia': { l: ['cá'] } }
+    const biet = (w) => ['xe đạp', 'ô tô', 'chó', 'cá'].includes(w)
+    ok(thayBang(lt, 'mô-bi-lét', biet)?.thay === 'xe đạp', 'loại cha')
+    ok(thayBang(lt, 'xe hơi', biet)?.thay === 'ô tô' && thayBang(lt, 'xe hơi', biet).cach === 'dong', 'đồng nghĩa (đúng một từ đã biết)')
+    ok(thayBang(lt, 'con chó lài', biet)?.thay === 'chó', 'bỏ chữ “con”')
+    { const t = thayBang(lt, 'cá lạ', biet); ok(t?.thay === 'cá' && t.chuoi.join('>') === 'cá lạ>cá vây tia>cá', 'leo hai bậc: ' + JSON.stringify(t)) }
+    ok(thayBang(lt, 'đẹp', biet) === null && thayBang(lt, 'không có', biet) === null, 'không có đường tới từ đã biết')
+    const o = noiLuoi(lt, 'đẹp'), d = noiLuoi(lt, 'xe hơi', ['d'])
+    ok(/Trái nghĩa: xấu/.test(o.chu) && /Liên quan: xinh xắn/.test(o.chu) && o.luoi.nhom.t[0] === 'xấu', o.chu)
+    ok(/Đồng nghĩa: ô tô, xế hộp/.test(d.chu) && !/Trái nghĩa/.test(d.chu), d.chu)
+    ok(noiLuoi(lt, 'đẹp', ['c']) === null && mucCua(null, 'đẹp') === null, 'không có nhóm thì null')
+    return 'loại / đồng nghĩa / leo bậc / câu nói lưới đúng'
   } },
   { gd: 'thêm', so: 38, ten: 'Câu "vì sao" theo vai từng chữ: bỏ chữ đệm "lại", tách hoàn cảnh, hiểu mà chưa biết thì nói rõ, trả lời bằng lý do đã dạy (vì / để)', chay() {
     const k = moi(); daySo(k, ['Sư tử là thú.', 'Sư tử gầm.', 'Chó là thú.', 'Gấu ngủ đông vì mùa đông thiếu thức ăn.', 'Mèo ngủ ban ngày để đi săn ban đêm.'])
