@@ -75,7 +75,7 @@ export const GIAO_TIEP_GOC = [
   { y: 'biet_bao_nhieu', mau: [r('{B} biết (?:được )?(?:bao nhiêu|mấy) (?:điều|thứ|câu|cái)(?: rồi)?'), r('{B} (?:đã )?học (?:được )?(?:bao nhiêu|mấy) (?:điều|thứ|câu|bài)(?: rồi)?')],
     dap: ['Hiện mình biết {so} điều, và mỗi ngày thầy AI dạy thêm.'] },
   { y: 'tinh_toan_hoi', mau: [r('{B} (?:có )?(?:biết|giỏi|làm được|làm) (?:làm )?(?:toán|tính|tính toán|tính nhẩm|phép tính)(?: (?:không|hông|ko|được không|chưa))?'), r('{B} (?:có )?(?:biết )?(?:cộng trừ nhân chia|đổi đơn vị)(?: (?:không|được không))?')],
-    dap: ['Có! Mình tính chính xác: cộng trừ nhân chia, ngoặc, phân số, phần trăm, lũy thừa, căn, đổi đơn vị, chẵn lẻ, số nguyên tố. Thử “(3 + 5) x 2 = ?” hay “3 km bằng bao nhiêu m?”, rồi bấm “Vì sao?” để xem từng bước. Bài toán có lời văn thì mình chưa làm được.'] },
+    dap: ['Có! Mình tính chính xác: cộng trừ nhân chia, ngoặc, phân số, phần trăm, lũy thừa, căn, đổi đơn vị, chẵn lẻ, số nguyên tố. Thử “(3 + 5) x 2 = ?” hay “3 km bằng bao nhiêu m?”, rồi bấm “Vì sao?” để xem từng bước. Toán có lời văn cộng trừ đơn giản cũng được, ví dụ “Lan có 5 quả táo, mẹ cho thêm 3 quả. Hỏi Lan có mấy quả?”.'] },
   { y: 'chatgpt', mau: [r('{B} (?:có )?(?:phải )?(?:là )?(?:chatgpt|chat gpt|gpt|gemini|claude|grok|deepseek|copilot)(?: (?:không|hả|à))?'), r('{B} (?:có )?(?:giống|khác|hơn|bằng|thua) (?:chatgpt|chat gpt|gpt|gemini|claude|grok|deepseek)(?: (?:không|thế nào|ở đâu|chỗ nào|gì))?'), r('{B} (?:dùng|chạy bằng|là) (?:mô hình|ai|trí tuệ nhân tạo) (?:gì|nào)'), r('{B} (?:có )?(?:phải )?là mạng nơ ron(?: không)?')],
     dap: ['Mình không phải ChatGPT. ChatGPT là mạng nơ-ron rất lớn chạy trên máy chủ, đoán chữ tiếp theo nên đôi khi bịa. Mình là trí tuệ biểu tượng chạy ngay trên máy: chỉ nói điều đã được dạy hoặc suy ra được, luôn nói mình chắc đến đâu, bấm “Vì sao?” là thấy từng bước. Đổi lại, mình biết ít hơn nhiều và chỉ hiểu câu theo mẫu.'] },
   { y: 'co_sai', mau: [r('{B} có (?:bao giờ )?(?:sai|nhầm|nói dối|bịa)(?: (?:không|bao giờ chưa|chưa))?'), r('{B} (?:có )?(?:đáng tin|chắc chắn|nói đúng)(?: không)?'), r('{B} (?:có )?trả lời đúng không')],
@@ -142,6 +142,8 @@ export const GIAO_TIEP_GOC = [
   { y: 'do_vui', mau: [r('(?:đố vui|câu đố|ra câu đố|đố {T} (?:đi|một câu|1 câu)|đố mẹo)(?: (?:đi|nào|nhé))*'), r('(?:chơi|thử) đố vui(?: (?:đi|không))*')],
     dap: ['Đố {ten}: Cái gì càng lau càng ướt? (Đáp án: cái khăn lau.)', 'Đố {ten}: Cái gì có chân mà không biết đi? (Đáp án: cái bàn.)', 'Đố {ten}: Cái gì có răng mà không cắn? (Đáp án: cái lược.)',
       'Đố {ten}: Cái gì của mình mà người khác dùng nhiều hơn mình? (Đáp án: cái tên.)', 'Đố {ten}: Cái gì đi thì nằm, đứng cũng nằm, nằm cũng nằm? (Đáp án: bàn chân.)'] },
+  { y: 'tho', mau: [r('{B} (?:có )?(?:biết|giỏi|có thể) (?:làm|sáng tác|viết|đặt) (?:thơ|bài thơ|vè|câu đối)(?: (?:không|hông|ko|được không|chưa))?'), r('(?:làm|đọc|viết|sáng tác|đặt) (?:một |1 )?(?:bài )?(?:thơ|vè)(?: (?:cho )?{T}(?: nghe)?)?(?: (?:đi|nào|nhé|được không))*'), r('{B} (?:có )?thuộc (?:bài )?thơ (?:nào )?không')],
+    dap: ['Mình chưa biết tự sáng tác thơ: mình chỉ nói điều đã được dạy, không bịa chữ. Mình thuộc vài câu nè: “Một con chim nhỏ, đậu trên cành tre; biết mình chưa biết, chăm chỉ lắng nghe.” {ten} dạy mình bài thơ nào hay đi!'] },
   { y: 'hat', mau: [r('(?:hát|ca|hát {T} nghe)(?: (?:một bài|bài gì|1 bài))?(?: (?:đi|nào|nhé))*'), r('{B} (?:có )?biết hát không')],
     dap: ['Mình không hát được, nhưng mình đọc thơ được nè: “Một con chim nhỏ, đậu trên cành tre; biết mình chưa biết, chăm chỉ lắng nghe.”'] },
   // ----- thời gian, thời tiết -----
@@ -189,12 +191,28 @@ export function dapTheoY(kho, y, ngay = new Date()) {
 // So chữ: đổi vài cách nói về một kiểu (hông / ko / chứ → không, rành → hiểu) để so cho công bằng.
 const SO_CHU = [[/(?:^|\s)(?:hông|hong|ko|k|hok|khum|chứ|hả|à|vậy|thế)$/, ' không'], [/(?:^|\s)rành(?=\s)/g, ' hiểu'], [/(?:^|\s)(?:được|có) (?=không$)/, ' ']]
 const deSo = (s) => SO_CHU.reduce((x, [m, t]) => x.replace(m, t), ' ' + chuanGT(s)).replace(/\s+/g, ' ').trim()
+// Chữ đệm / hư từ: thêm bớt không đổi ý. Còn lại là chữ chính: câu thừa một chữ chính VÀ câu mẫu thừa một chữ chính
+// (thay chữ) thì khác ý, trừ khi hai chữ chỉ khác dấu hoặc lệch một ký tự (gõ nhầm).
+const DEM_GT = new Set('có được không chưa đi nào nhé nha nhá vậy thế à ạ hả chứ rồi là thì mà ơi lắm thật nữa với cho đã đang sẽ ra lên'.split(' '))
+const boDau = (w) => w.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/đ/g, 'd')
+function lech1(a, b) {
+  if (Math.abs(a.length - b.length) > 1) return false
+  let i = 0; while (i < a.length && a[i] === b[i]) i++
+  return a.slice(i + 1) === b.slice(i + 1) || a.slice(i) === b.slice(i + 1) || a.slice(i + 1) === b.slice(i)
+}
+export function khacChuChinh(k, mau) {
+  const A = k.split(' '), M = mau.split(' ')
+  const du = A.filter((w) => !M.includes(w) && !DEM_GT.has(w)), thieu = M.filter((w) => !A.includes(w) && !DEM_GT.has(w))
+  return du.some((w) => !thieu.some((m) => boDau(m) === boDau(w) || (Math.min(m.length, w.length) >= 3 && lech1(boDau(m), boDau(w))))) && thieu.length > 0
+}
 export function doanGiaoTiep(kho, cau, giong, ngay = new Date()) {
   if (!coXungHo(cau)) return null
   const k = deSo(cau)
   const xep = viDuGT(kho).map((v) => ({ ...v, d: giong(k, deSo(v.cau)) })).sort((a, b) => b.d - a.d)
   const a = xep[0], b = xep.find((x) => x.y !== a.y)
   if (!a || a.d < 0.75 || (b && a.d - b.d < 0.05)) return null
+  // Giống mặt chữ mà khác chữ chính thì là ý khác: "biết làm thơ" ≠ "biết làm toán" (chủ 31/12).
+  if (khacChuChinh(k, deSo(a.cau))) return null
   return dapTheoY(kho, a.y, ngay)
 }
 

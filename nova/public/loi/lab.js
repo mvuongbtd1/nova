@@ -556,6 +556,9 @@ export const BAI = [
     for (const [c, y] of [['bạn rành tiếng việt hông', 'tieng_viet'], ['bạn hiểu được tiếng việt chứ', 'tieng_viet'], ['bạn biết tiếng việt ko', 'tieng_viet']]) {
       const g = doanGiaoTiep(k, c, giongChu); ok(g && g.giao_tiep === y, `đoán sai “${c}” → ${g && g.giao_tiep}`)
     }
+    for (const [c, r] of [['bạn biết làm thơ không', /sáng tác thơ/], ['Làm một bài thơ đi', /sáng tác thơ/]]) { const t = traLoiGiaoTiep(k, c); ok(t && r.test(t.chu), `“${c}” → ${t ? t.chu : 'không hiểu'}`) }
+    for (const c of ['bạn biết làm thơ ko', 'bạn biết làm bánh không', 'bạn biết làm vườn không']) { const g = doanGiaoTiep(k, c, giongChu); ok(!g || g.giao_tiep !== 'tinh_toan_hoi', `“${c}” bị hiểu là hỏi tính toán`) }
+    { const g = doanGiaoTiep(k, 'bạn biết lam toán hông', giongChu); ok(g && g.giao_tiep === 'tinh_toan_hoi', 'gõ thiếu dấu “lam toán” phải vẫn hiểu') }
     for (const c of ['Cá voi có hiểu tiếng người không?', 'bạn có biết hà nội không', 'Chó có biết bơi không?', 'tôi có nên đi học không'])
       ok(!doanGiaoTiep(k, c, giongChu), `bắt nhầm “${c}”`)
     ok(coXungHo('Bạn ơi') && !coXungHo('Sẻ có bay không?'), 'nhận xưng hô sai')
