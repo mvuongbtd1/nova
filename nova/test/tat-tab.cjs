@@ -72,11 +72,17 @@ const docNhatKy = (pg) => pg.evaluate(() => new Promise((ok, loi) => {
     await pg.exposeFunction('__nho', (t) => { const m = t.match(/^Đã nhớ: (.+?\.)(?=\s|$)/); if (m) daNho.add(m[1]) }).catch(() => {})
     await pg.evaluate(() => new MutationObserver((ds) => { for (const d of ds) for (const n of d.addedNodes) if (n.classList && n.classList.contains('nova')) window.__nho(n.firstChild ? n.firstChild.textContent : n.textContent) }).observe(document.getElementById('dong'), { childList: true }))
     // Dạy dồn dập rồi giết trình duyệt ở thời điểm ngẫu nhiên.
-    const giet = 80 + Math.random() * 700, t0 = Date.now()
-    // Mỗi đợt gửi 8 câu liền nhau, không chờ trả lời: lúc giết luôn có câu đang ghi dở.
+    const giet = 300 + Math.random() * 1700, t0 = Date.now()
+    // Mỗi đợt gửi 8 câu liền nhau, không chờ trả lời: lúc giết luôn có câu đang ghi dở. Giữ tối đa ~16 câu chờ
+    // (NOVA chỉ báo "Đã nhớ" sau khi lưu bền, các câu gửi cùng lúc được báo cùng một lượt; dồn hàng trăm câu thì
+    // chưa câu nào kịp báo trước khi giết, bài thử không đo được gì — 01/01).
+    const guiTruoc = so
     while (Date.now() - t0 < giet) {
-      const ds = Array.from({ length: 8 }, () => `Vật thử ${++so} có màu ${so % 7}.`)
-      await pg.evaluate((ds) => { const i = document.getElementById('cau'); for (const c of ds) { i.value = c; document.getElementById('o-go').requestSubmit() } }, ds).catch(() => {})
+      const traLoi = await pg.evaluate(() => document.querySelectorAll('#dong .bong.nova').length).catch(() => 0)
+      if (so - guiTruoc - traLoi < 16) {
+        const ds = Array.from({ length: 8 }, () => `Vật thử ${++so} có màu ${so % 7}.`)
+        await pg.evaluate((ds) => { const i = document.getElementById('cau'); for (const c of ds) { i.value = c; document.getElementById('o-go').requestSubmit() } }, ds).catch(() => {})
+      }
       await ngu(10)
     }
     p.kill('SIGKILL')
@@ -92,8 +98,9 @@ const docNhatKy = (pg) => pg.evaluate(() => new Promise((ok, loi) => {
   const coCau = new Set(nk.filter((d) => d.viec === 'tạo').map((d) => d.ly_do))
   const mat = [...daNho].filter((c) => !coCau.has(c))
   if (!nk.every((d, i) => d.seq === nk[0].seq + i) || mat.length) { sai++; console.log('✗ lần cuối: mất', mat.length, 'câu') }
-  await pg.fill('#cau', 'Vật thử 1 có màu 1 không?'); await pg.click('#o-go button'); await ngu(500)
-  const tl = await pg.$eval('.bong.nova:last-child', (e) => e.innerText)
+  await pg.fill('#cau', 'Vật thử 1 có màu 1 không?'); await pg.click('#o-go button')
+  await pg.waitForSelector('#dong .bong.nova', { timeout: 30000 }).catch(() => {})
+  const tl = await pg.$$eval('#dong .bong.nova', (ds) => ds.length ? ds[ds.length - 1].innerText : '(không trả lời)')
   p.kill('SIGKILL'); await b.close().catch(() => {}); may.close()
   // Dọn thư mục tạm: Chromium có thể còn ghi dở vài tệp, thử lại; dọn không được cũng không tính là bài thử hỏng.
   await ngu(1000)
